@@ -490,7 +490,7 @@
         if (otroTxt) listaExtras.push(`Nota: ${otroTxt}`);
 
         const payload = {
-          origen: 'trapillo_mayorista',
+          origen: 'mascotas_trapillo',
           cliente: (document.getElementById('cliente')?.value || '').trim(),
           contacto: (document.getElementById('contacto')?.value || '').trim(),
           tipoCombo: describirModalidad(info),
