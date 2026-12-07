@@ -160,14 +160,17 @@
 .product-thumb-wrap {
     background: #f9fcff;
     border-radius: 14px;
-    padding: 10px;
+    padding: 0;
+    overflow: hidden;
+    height: 200px;
     margin-bottom: 10px;
 }
 
 .product-thumb {
     width: 100%;
-    height: 150px;
-    object-fit: contain;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 14px;
     display: block;
     cursor: zoom-in;
 }
@@ -308,12 +311,12 @@
 }
 
 .extra-thumb {
-    width: 110px;
-    height: 110px;
-    object-fit: contain;
+    width: 120px;
+    height: 120px;
+    object-fit: cover;
     background: #f9fcff;
     border-radius: 14px;
-    padding: 6px;
+    padding: 0;
     flex-shrink: 0;
     cursor: zoom-in;
 }
