@@ -102,7 +102,7 @@
       });
     });
 
-    if (window.location.hash === '#mascotas' || window.location.hash === '#mayorista') {
+    if (window.location.hash === '#mascotas') {
       activarTab('mascotas');
     }
   }
