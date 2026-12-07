@@ -1,0 +1,1069 @@
+/* ==========================================================================
+   VICKY GURUMIS — TIENDA ONLINE UNIFICADA (Amigurumis, Hilados & Mascotas)
+   Estética E-commerce Artesanal Luminosa · Paleta Oficial Victoria (24 Colores)
+   ========================================================================== */
+
+:root {
+  --vic-bg-dark:        #0B3D2E;
+  --vic-bg-navy:        #0A2342;
+  --vic-bg-ocean:       #0A3D62;
+  --vic-card-emerald:   #1F6F5B;
+  --vic-card-slate:     #20547F;
+  --vic-card-teal:      #2C555C;
+  --vic-btn-primary:    #12A37A;
+  --vic-btn-teal:       #0D8B8F;
+  --vic-accent-mint:    #7FC8A9;
+  --vic-accent-aqua:    #7FE7C4;
+  --vic-border-soft:    #8ED5BD;
+  --vic-salvia:         #8E9F90;
+  --vic-salvia-dark:    #7E9181;
+  --vic-salvia-light:   #B7C5B9;
+  --vic-lavanda-deep:   #6A64A8;
+  --vic-lavanda-mid:    #AC97C8;
+  --vic-lavanda-light:  #EBDDF2;
+  --vic-lavanda-blue:   #8B9FE6;
+  --vic-lavanda-sky:    #BACBFA;
+  --vic-cremita:        #FDFBF7;
+  --vic-cream-alt:      #FFF3E6;
+  --vic-rosa-viejo:     #B76E79;
+  --vic-rosa-palido:    #FCE7F3;
+  --vic-surface-light:  #F2F6F4;
+  --vic-text-dark:      #0A2342;
+  --vic-text-light:     #F2F6F4;
+  --vic-text-muted:     #8ED5BD;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  background-color: var(--vic-cremita);
+  color: var(--vic-text-dark);
+  line-height: 1.55;
+  overflow-x: hidden;
+}
+
+h1, h2, h3, .brand-name {
+  font-family: 'Quicksand', 'Plus Jakarta Sans', sans-serif;
+}
+
+.shop-container {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0 18px;
+}
+
+/* ==========================================================================
+   NAVBAR STICKY LUMINOSA (Estilo E-commerce Vicky GurumiS)
+   ========================================================================== */
+.shop-navbar {
+  position: sticky;
+  top: 0;
+  z-index: 950;
+  background: rgba(253, 251, 247, 0.94);
+  backdrop-filter: blur(10px);
+  border-bottom: 1.5px solid var(--vic-lavanda-light);
+  box-shadow: 0 4px 18px rgba(10, 35, 66, 0.06);
+}
+
+.navbar-inner {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 10px 18px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.brand-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  text-decoration: none;
+  color: var(--vic-text-dark);
+}
+
+.brand-logo-img {
+  width: 52px;
+  height: 52px;
+  object-fit: contain;
+  border-radius: 12px;
+  background: #FFFFFF;
+  border: 1.5px solid var(--vic-lavanda-mid);
+  padding: 3px;
+}
+
+.brand-name {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--vic-bg-navy);
+  display: block;
+  line-height: 1.1;
+}
+
+.brand-tagline {
+  font-size: 0.76rem;
+  color: var(--vic-rosa-viejo);
+  font-weight: 700;
+}
+
+.shop-tabs-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.nav-tab-btn {
+  border: 1.5px solid var(--vic-salvia-light);
+  background: #FFFFFF;
+  color: var(--vic-text-dark);
+  padding: 9px 16px;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.18s ease;
+}
+
+.nav-tab-btn:hover {
+  border-color: var(--vic-lavanda-deep);
+  background: var(--vic-lavanda-light);
+  color: var(--vic-lavanda-deep);
+}
+
+.nav-tab-btn.active {
+  background: var(--vic-btn-primary);
+  border-color: var(--vic-btn-primary);
+  color: #FFFFFF;
+  box-shadow: 0 6px 16px rgba(18, 163, 122, 0.25);
+}
+
+.nav-social-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.nav-pill-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 13px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-decoration: none;
+  background: var(--vic-rosa-palido);
+  color: var(--vic-bg-navy);
+  border: 1px solid var(--vic-rosa-viejo);
+  transition: all 0.18s ease;
+}
+
+.nav-pill-link:hover {
+  background: var(--vic-rosa-viejo);
+  color: #FFFFFF;
+}
+
+.tab-panel[hidden] {
+  display: none;
+}
+
+/* ==========================================================================
+   HERO DE TIENDA LUMINOSO
+   ========================================================================== */
+.hero-boutique {
+  background: linear-gradient(135deg, var(--vic-rosa-palido) 0%, var(--vic-cremita) 48%, var(--vic-lavanda-light) 100%);
+  border-bottom: 1.5px solid var(--vic-lavanda-mid);
+  padding: 46px 18px 42px;
+  text-align: center;
+}
+
+.hero-boutique-mascotas {
+  background: linear-gradient(135deg, var(--vic-surface-light) 0%, var(--vic-cream-alt) 52%, var(--vic-lavanda-light) 100%);
+  border-bottom: 1.5px solid var(--vic-accent-mint);
+}
+
+.hero-inner {
+  max-width: 780px;
+  margin: 0 auto;
+}
+
+.hero-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #FFFFFF;
+  color: var(--vic-lavanda-deep);
+  border: 1px solid var(--vic-lavanda-mid);
+  padding: 5px 14px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  margin-bottom: 14px;
+}
+
+.hero-boutique h1 {
+  font-size: clamp(1.85rem, 4vw, 2.55rem);
+  font-weight: 700;
+  color: var(--vic-bg-navy);
+  margin-bottom: 10px;
+  line-height: 1.18;
+}
+
+.hero-lead {
+  font-size: 1.04rem;
+  color: var(--vic-card-teal);
+  margin-bottom: 8px;
+}
+
+.hero-quote {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--vic-rosa-viejo);
+  margin-bottom: 22px;
+}
+
+.hero-cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+
+/* ==========================================================================
+   BOTONES E-COMMERCE (Paleta Victoria)
+   ========================================================================== */
+.btn-shop-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  background: var(--vic-btn-primary);
+  color: #FFFFFF;
+  border: 1.5px solid var(--vic-btn-primary);
+  padding: 12px 24px;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 0.95rem;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  box-shadow: 0 6px 16px rgba(18, 163, 122, 0.22);
+  transition: all 0.18s ease;
+}
+
+.btn-shop-primary:hover:not(:disabled) {
+  background: var(--vic-card-emerald);
+  border-color: var(--vic-card-emerald);
+  transform: translateY(-1px);
+}
+
+.btn-shop-primary:disabled {
+  background: var(--vic-salvia-light);
+  border-color: var(--vic-salvia-light);
+  color: var(--vic-bg-navy);
+  opacity: 0.7;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.btn-shop-lavanda {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  background: var(--vic-lavanda-light);
+  color: var(--vic-lavanda-deep);
+  border: 1.5px solid var(--vic-lavanda-mid);
+  padding: 11px 22px;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 0.93rem;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.btn-shop-lavanda:hover {
+  background: var(--vic-lavanda-deep);
+  border-color: var(--vic-lavanda-deep);
+  color: #FFFFFF;
+}
+
+.btn-shop-rosa {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  background: var(--vic-rosa-palido);
+  color: var(--vic-bg-navy);
+  border: 1.5px solid var(--vic-rosa-viejo);
+  padding: 10px 18px;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.btn-shop-rosa:hover {
+  background: var(--vic-rosa-viejo);
+  color: #FFFFFF;
+}
+
+.btn-sm {
+  padding: 9px 14px;
+  font-size: 0.84rem;
+}
+
+.btn-full {
+  width: 100%;
+  padding: 15px 24px;
+  font-size: 1.02rem;
+}
+
+/* ==========================================================================
+   SECCIONES Y GRILLAS DE PRODUCTO
+   ========================================================================== */
+.shop-section {
+  padding: 40px 0;
+}
+
+.shop-section-alt {
+  background: var(--vic-surface-light);
+  border-top: 1px solid var(--vic-salvia-light);
+  border-bottom: 1px solid var(--vic-salvia-light);
+}
+
+.shop-section-cream {
+  background: var(--vic-cream-alt);
+  border-top: 1px solid var(--vic-lavanda-light);
+  border-bottom: 1px solid var(--vic-lavanda-light);
+}
+
+.section-header-center {
+  text-align: center;
+  max-width: 680px;
+  margin: 0 auto 24px;
+}
+
+.section-header-center h2 {
+  font-size: clamp(1.4rem, 3vw, 1.85rem);
+  font-weight: 700;
+  color: var(--vic-bg-navy);
+  margin-bottom: 6px;
+}
+
+.section-header-center p {
+  color: var(--vic-card-teal);
+  font-size: 0.95rem;
+}
+
+.color-swatches {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0 auto 24px;
+}
+
+.swatch-dot {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: 2px solid #FFFFFF;
+  box-shadow: 0 2px 8px rgba(10, 35, 66, 0.18);
+}
+
+.swatch-rose  { background: #ffd6e0; }
+.swatch-lilac { background: #cdb4db; }
+.swatch-sky   { background: #a2d2ff; }
+.swatch-cream { background: #fefae0; }
+.swatch-mint  { background: var(--vic-accent-mint); }
+
+.gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 20px;
+}
+
+.product-card {
+  background: #FFFFFF;
+  border: 1.5px solid var(--vic-salvia-light);
+  border-radius: 18px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 6px 18px rgba(10, 35, 66, 0.05);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.product-card:hover {
+  transform: translateY(-4px);
+  border-color: var(--vic-lavanda-mid);
+  box-shadow: 0 12px 26px rgba(106, 100, 168, 0.14);
+}
+
+.product-card.product-has-qty {
+  border-color: var(--vic-btn-primary);
+  box-shadow: 0 10px 24px rgba(18, 163, 122, 0.16);
+}
+
+.product-img-wrap {
+  position: relative;
+  background: var(--vic-surface-light);
+  overflow: hidden;
+}
+
+.product-img {
+  width: 100%;
+  height: 220px;
+  object-fit: cover;
+  display: block;
+  cursor: zoom-in;
+  transition: transform 0.28s ease;
+}
+
+.product-card:hover .product-img {
+  transform: scale(1.04);
+}
+
+.product-badge-corner {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  background: rgba(253, 251, 247, 0.94);
+  color: var(--vic-bg-navy);
+  border: 1px solid var(--vic-lavanda-mid);
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.product-body {
+  padding: 16px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.product-title {
+  font-family: 'Quicksand', sans-serif;
+  font-size: 1.06rem;
+  font-weight: 700;
+  color: var(--vic-bg-navy);
+}
+
+.product-desc {
+  font-size: 0.85rem;
+  color: var(--vic-salvia-dark);
+  margin-top: 4px;
+}
+
+.product-actions-row {
+  display: flex;
+  gap: 8px;
+}
+
+.product-actions-row > * {
+  flex: 1;
+}
+
+/* Precios escalonados (Mascotas) */
+.price-box {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.price-current {
+  font-size: 1.24rem;
+  font-weight: 800;
+  color: var(--vic-card-emerald);
+}
+
+.price-old {
+  font-size: 0.86rem;
+  color: var(--vic-salvia-dark);
+  text-decoration: line-through;
+  margin-left: 6px;
+}
+
+.price-old[hidden] {
+  display: none;
+}
+
+.price-tier-hint {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--vic-lavanda-deep);
+  background: var(--vic-lavanda-light);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+/* Control + / - estilo carrito */
+.qty-control {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--vic-surface-light);
+  border: 1.5px solid var(--vic-salvia-light);
+  border-radius: 999px;
+  padding: 4px;
+}
+
+.qty-btn {
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 999px;
+  background: var(--vic-btn-primary);
+  color: #FFFFFF;
+  font-size: 1.15rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background-color 0.16s ease;
+}
+
+.qty-btn:hover:not(:disabled) {
+  background: var(--vic-card-emerald);
+}
+
+.qty-btn:disabled {
+  background: var(--vic-salvia-light);
+  color: #FFFFFF;
+  cursor: not-allowed;
+}
+
+.qty-val {
+  font-weight: 800;
+  font-size: 1.02rem;
+  color: var(--vic-bg-navy);
+  min-width: 34px;
+  text-align: center;
+}
+
+/* ==========================================================================
+   ESCALA DE AHORRO "CUANTO MÁS LLEVÁS, MENOS PAGÁS"
+   ========================================================================== */
+.savings-banner {
+  background: #FFFFFF;
+  border: 1.5px solid var(--vic-accent-mint);
+  border-radius: 18px;
+  padding: 20px;
+  margin-bottom: 24px;
+  box-shadow: 0 8px 22px rgba(18, 163, 122, 0.08);
+}
+
+.savings-tiers-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.tier-pill-card {
+  background: var(--vic-surface-light);
+  border: 1.5px solid var(--vic-salvia-light);
+  border-radius: 12px;
+  padding: 12px 14px;
+  text-align: center;
+  transition: all 0.18s ease;
+}
+
+.tier-pill-card.active {
+  background: var(--vic-rosa-palido);
+  border-color: var(--vic-rosa-viejo);
+  box-shadow: 0 4px 12px rgba(183, 110, 121, 0.18);
+}
+
+.tier-pill-card.tier-best.active {
+  background: #E8F8F2;
+  border-color: var(--vic-btn-primary);
+}
+
+.tier-pill-card strong {
+  display: block;
+  color: var(--vic-bg-navy);
+  font-size: 0.95rem;
+}
+
+.tier-pill-card span {
+  font-size: 0.82rem;
+  color: var(--vic-card-teal);
+  font-weight: 600;
+}
+
+/* Packs Rápidos */
+.packs-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 14px;
+  margin-bottom: 22px;
+}
+
+.pack-shortcut-card {
+  background: #FFFFFF;
+  border: 1.5px solid var(--vic-lavanda-mid);
+  border-radius: 16px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  box-shadow: 0 4px 14px rgba(106, 100, 168, 0.08);
+}
+
+.pack-shortcut-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pack-shortcut-head strong {
+  font-size: 1.02rem;
+  color: var(--vic-bg-navy);
+}
+
+.pack-discount-tag {
+  background: var(--vic-btn-primary);
+  color: #FFFFFF;
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+
+.pack-desc {
+  font-size: 0.84rem;
+  color: var(--vic-card-teal);
+}
+
+.pack-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.pack-price {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--vic-card-emerald);
+}
+
+/* Aviso ilustrativo */
+.shop-notice-box {
+  background: var(--vic-cream-alt);
+  color: var(--vic-text-dark);
+  border: 1.5px solid var(--vic-rosa-viejo);
+  border-left: 5px solid var(--vic-lavanda-deep);
+  border-radius: 12px;
+  padding: 12px 16px;
+  font-size: 0.88rem;
+  margin-bottom: 22px;
+}
+
+/* ==========================================================================
+   CARRITO / CHECKOUT LIMPIO
+   ========================================================================== */
+.checkout-card {
+  background: #FFFFFF;
+  border: 1.5px solid var(--vic-accent-mint);
+  border-radius: 20px;
+  padding: 24px;
+  box-shadow: 0 10px 28px rgba(10, 35, 66, 0.08);
+  max-width: 820px;
+  margin: 0 auto;
+}
+
+.savings-meter-box {
+  background: var(--vic-surface-light);
+  border: 1px solid var(--vic-salvia-light);
+  border-radius: 14px;
+  padding: 14px 16px;
+  margin-bottom: 18px;
+}
+
+.savings-meter-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--vic-bg-navy);
+  margin-bottom: 8px;
+}
+
+.savings-badge-active {
+  background: var(--vic-lavanda-light);
+  color: var(--vic-lavanda-deep);
+  border: 1px solid var(--vic-lavanda-mid);
+  padding: 3px 11px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.savings-badge-active.is-max {
+  background: #DDF5EC;
+  color: var(--vic-bg-dark);
+  border-color: var(--vic-btn-primary);
+}
+
+.progress-track {
+  width: 100%;
+  height: 10px;
+  background: #E2EAE5;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, var(--vic-lavanda-deep) 0%, var(--vic-btn-primary) 100%);
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+
+.checkout-summary-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  background: var(--vic-cream-alt);
+  border: 1.5px solid var(--vic-rosa-viejo);
+  border-radius: 14px;
+  padding: 16px 18px;
+  margin-bottom: 18px;
+}
+
+.checkout-total-label {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--vic-rosa-viejo);
+  text-transform: uppercase;
+}
+
+.checkout-total-value {
+  font-size: 1.75rem;
+  font-weight: 800;
+  color: var(--vic-bg-navy);
+}
+
+.checkout-saved-note {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--vic-card-emerald);
+}
+
+.form-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.shop-label {
+  display: block;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--vic-bg-navy);
+  margin-bottom: 6px;
+}
+
+.shop-input {
+  width: 100%;
+  padding: 11px 14px;
+  border: 1.5px solid var(--vic-salvia-light);
+  border-radius: 11px;
+  background: var(--vic-cremita);
+  color: var(--vic-text-dark);
+  font-family: inherit;
+  font-size: 0.94rem;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.shop-input:focus {
+  outline: none;
+  border-color: var(--vic-btn-primary);
+  background: #FFFFFF;
+  box-shadow: 0 0 0 3px rgba(18, 163, 122, 0.16);
+}
+
+.form-field-gap {
+  margin-bottom: 14px;
+}
+
+/* Sobre mí */
+.about-box {
+  background: linear-gradient(135deg, var(--vic-lavanda-light) 0%, #FFFFFF 55%, var(--vic-rosa-palido) 100%);
+  border: 1.5px solid var(--vic-lavanda-mid);
+  border-radius: 20px;
+  padding: 28px 24px;
+  text-align: center;
+  max-width: 760px;
+  margin: 0 auto 28px;
+}
+
+.about-box h2 {
+  color: var(--vic-bg-navy);
+  margin-bottom: 8px;
+}
+
+.about-box p {
+  color: var(--vic-card-teal);
+  font-size: 1rem;
+}
+
+/* Pantalla Confirmación */
+.success-card {
+  background: #FFFFFF;
+  border: 1.5px solid var(--vic-btn-primary);
+  border-radius: 20px;
+  padding: 28px 22px;
+  text-align: center;
+  max-width: 680px;
+  margin: 20px auto 0;
+  box-shadow: 0 12px 28px rgba(18, 163, 122, 0.12);
+}
+
+.success-card h2 {
+  color: var(--vic-card-emerald);
+  margin-bottom: 8px;
+}
+
+.success-lead {
+  color: var(--vic-card-teal);
+  font-size: 0.94rem;
+  margin-bottom: 16px;
+}
+
+.order-receipt-box {
+  background: var(--vic-surface-light);
+  color: var(--vic-text-dark);
+  border: 1px solid var(--vic-salvia-light);
+  border-left: 5px solid var(--vic-btn-primary);
+  border-radius: 12px;
+  padding: 14px 16px;
+  text-align: left;
+  font-size: 0.88rem;
+  white-space: pre-wrap;
+  margin-bottom: 18px;
+}
+
+.success-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+/* Footer cálido */
+.shop-footer {
+  background: var(--vic-bg-navy);
+  color: var(--vic-surface-light);
+  padding: 36px 18px 28px;
+  text-align: center;
+  border-top: 4px solid var(--vic-btn-primary);
+}
+
+.footer-logo {
+  width: 66px;
+  height: 66px;
+  object-fit: contain;
+  border-radius: 14px;
+  background: var(--vic-cremita);
+  padding: 4px;
+  margin-bottom: 10px;
+}
+
+.shop-footer h3 {
+  font-size: 1.25rem;
+  color: var(--vic-cremita);
+}
+
+.footer-tagline {
+  color: var(--vic-rosa-palido);
+  font-size: 0.9rem;
+  margin: 4px 0 16px;
+}
+
+.footer-links {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 16px;
+}
+
+.footer-links a {
+  color: var(--vic-accent-aqua);
+  text-decoration: none;
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+.footer-links a:hover {
+  text-decoration: underline;
+}
+
+.footer-copy {
+  font-size: 0.78rem;
+  color: var(--vic-salvia-light);
+}
+
+/* Overlay de envío claro */
+.loading-overlay[hidden] {
+  display: none;
+}
+
+.loading-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1050;
+  background: rgba(10, 35, 66, 0.52);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.loading-card {
+  background: var(--vic-cremita);
+  border: 2px solid var(--vic-btn-primary);
+  border-radius: 18px;
+  padding: 24px 26px;
+  text-align: center;
+  color: var(--vic-bg-navy);
+  max-width: 350px;
+  width: 100%;
+  box-shadow: 0 16px 38px rgba(10, 35, 66, 0.28);
+}
+
+.loading-spinner {
+  width: 38px;
+  height: 38px;
+  margin: 0 auto 12px;
+  border-radius: 50%;
+  border: 3px solid var(--vic-salvia-light);
+  border-top-color: var(--vic-btn-primary);
+  animation: vicSpin 0.85s linear infinite;
+}
+
+.loading-sub {
+  font-size: 0.85rem;
+  color: var(--vic-card-teal);
+  margin-top: 4px;
+}
+
+@keyframes vicSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Lightbox Modal */
+.vic-lightbox[hidden] {
+  display: none;
+}
+
+.vic-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  background: rgba(10, 35, 66, 0.86);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 20px;
+  cursor: zoom-out;
+}
+
+.vic-lightbox img {
+  max-width: min(92vw, 760px);
+  max-height: 78vh;
+  border-radius: 16px;
+  border: 3px solid var(--vic-cremita);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.45);
+  background: #FFFFFF;
+}
+
+.vic-lightbox-caption {
+  color: var(--vic-cremita);
+  font-weight: 700;
+  font-size: 0.96rem;
+}
+
+/* Botón Flotante WhatsApp */
+.wa-float-btn {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 900;
+  width: 56px;
+  height: 56px;
+  border-radius: 999px;
+  background: var(--vic-btn-primary);
+  color: #FFFFFF;
+  border: 2px solid #FFFFFF;
+  box-shadow: 0 8px 22px rgba(18, 163, 122, 0.38);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.55rem;
+  text-decoration: none;
+  transition: transform 0.16s ease, background-color 0.16s ease;
+}
+
+.wa-float-btn:hover {
+  transform: translateY(-2px) scale(1.05);
+  background: var(--vic-card-emerald);
+}
+
+@media (max-width: 680px) {
+  .navbar-inner {
+    justify-content: center;
+  }
+
+  .nav-social-group {
+    display: none;
+  }
+
+  .checkout-card {
+    padding: 18px;
+  }
+}

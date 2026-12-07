@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" width="400" height="300">
+  <rect width="400" height="300" fill="#F2F6F4"/>
+  <circle cx="200" cy="120" r="56" fill="#EBDDF2" stroke="#6A64A8" stroke-width="2.5"/>
+  <path d="M162 120c14-18 62-18 76 0-14 18-62 18-76 0z" fill="#FDFBF7" stroke="#12A37A" stroke-width="3"/>
+  <circle cx="158" cy="120" r="10" fill="#1F6F5B"/>
+  <circle cx="242" cy="120" r="10" fill="#1F6F5B"/>
+  <text x="200" y="214" text-anchor="middle" fill="#0A2342" font-family="sans-serif" font-size="21" font-weight="700">PEQUEÑO (13 g)</text>
+  <text x="200" y="240" text-anchor="middle" fill="#7E9181" font-family="sans-serif" font-size="13" font-weight="600">Foto ilustrativa • Trapillo</text>
+</svg>

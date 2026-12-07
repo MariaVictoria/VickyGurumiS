@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vicky GurumiS — Amigurumis, Hilados &amp; Accesorios para Mascotas</title>
+    <meta name="description" content="Amigurumis tejidos a mano, hilados de algodón premium y accesorios en trapillo para mascotas. Cuanto más llevás, más ahorrás.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="./assets/css/styles.css">
+</head>
+
+<body>
+    <div id="loadingOverlay" class="loading-overlay" hidden role="status" aria-live="polite">
+        <div class="loading-card">
+            <div class="loading-spinner" aria-hidden="true"></div>
+            <div><strong>Registrando tu pedido...</strong></div>
+            <div class="loading-sub">Por favor no cierres esta ventana.</div>
+        </div>
+    </div>
+
+    <!-- NAVBAR PRINCIPAL -->
+    <header class="shop-navbar">
+        <div class="navbar-inner">
+            <a href="#tienda" class="brand-link js-go-tab" data-tab="tienda">
+                <img src="./assets/img/vicky/logo.png" alt="Logo Vicky GurumiS" class="brand-logo-img">
+                <div>
+                    <span class="brand-name">Vicky GurumiS</span>
+                    <span class="brand-tagline">Tejidos hechos a mano 💕</span>
+                </div>
+            </a>
+
+            <nav class="shop-tabs-nav" role="tablist" aria-label="Categorías de la tienda">
+                <button type="button" id="tabBtnTienda" class="nav-tab-btn active" role="tab" aria-selected="true" aria-controls="panelTienda" data-tab="tienda">
+                    🧶 Amigurumis e Hilados
+                </button>
+                <button type="button" id="tabBtnMascotas" class="nav-tab-btn" role="tab" aria-selected="false" aria-controls="panelMascotas" data-tab="mascotas">
+                    🐾 Accesorios para Mascotas
+                </button>
+            </nav>
+
+            <div class="nav-social-group">
+                <a href="https://www.instagram.com/vicky_gurumis/" target="_blank" rel="noopener noreferrer" class="nav-pill-link">📷 @vicky_gurumis</a>
+                <a href="https://wa.me/5493516665211?text=Hola!%20Quiero%20ver%20tus%20productos%20%F0%9F%92%95" target="_blank" rel="noopener noreferrer" class="nav-pill-link">💬 WhatsApp</a>
+            </div>
+        </div>
+    </header>
+
+    <!-- =====================================================================
+         PESTAÑA 1: AMIGURUMIS E HILADOS (Portada estilo Vicky GurumiS)
+         ===================================================================== -->
+    <div id="panelTienda" class="tab-panel" role="tabpanel" aria-labelledby="tabBtnTienda">
+        <section class="hero-boutique">
+            <div class="hero-inner">
+                <span class="hero-eyebrow">✨ Hecho a mano con amor en cada punto</span>
+                <h1>Amigurumis con amor 💕</h1>
+                <p class="hero-lead">Amigurumis, trapillo e hilados suaves, únicos para cada proyecto y para tus mascotas.</p>
+                <p class="hero-quote">El secreto de un buen tejido está en el material ✨</p>
+                <div class="hero-cta-row">
+                    <button type="button" class="btn-shop-primary js-go-tab" data-tab="mascotas">
+                        🐾 Ver Accesorios para Mascotas
+                    </button>
+                    <a href="https://wa.me/5493516665211?text=Hola!%20Quiero%20ver%20tus%20productos%20%F0%9F%92%95" target="_blank" rel="noopener noreferrer" class="btn-shop-lavanda">
+                        💬 Pedir por WhatsApp
+                    </a>
+                </div>
+            </div>
+        </section>
+
+        <section class="shop-section">
+            <div class="shop-container">
+                <div class="section-header-center">
+                    <h2>Trapillo</h2>
+                    <p>Ideal para cestas, bolsos, alfombras y proyectos llenos de color</p>
+                </div>
+
+                <div class="gallery-grid">
+                    <article class="product-card">
+                        <div class="product-img-wrap">
+                            <span class="product-badge-corner">Trapillo</span>
+                            <img class="product-img js-lightbox-img" src="./assets/img/vicky/algodon-liso.jpeg" alt="Trapillo Algodón liso">
+                        </div>
+                        <div class="product-body">
+                            <div>
+                                <h3 class="product-title">Algodón liso</h3>
+                                <p class="product-desc">Suave, parejo y resistente para cestas y tejidos.</p>
+                            </div>
+                            <div class="product-actions-row">
+                                <button type="button" class="btn-shop-primary btn-sm js-vicky-select" data-producto="Trapillo - Algodón liso">Consultar</button>
+                                <a href="https://wa.me/5493516665211?text=Hola!%20Quiero%20consultar%20por%20Algod%C3%B3n%20liso%20%F0%9F%92%95" target="_blank" rel="noopener noreferrer" class="btn-shop-lavanda btn-sm">WhatsApp</a>
+                            </div>
+                        </div>
+                    </article>
+
+                    <article class="product-card">
+                        <div class="product-img-wrap">
+                            <span class="product-badge-corner">Trapillo</span>
+                            <img class="product-img js-lightbox-img" src="./assets/img/vicky/algodon-degrade.jpeg" alt="Trapillo Algodón degradé">
+                        </div>
+                        <div class="product-body">
+                            <div>
+                                <h3 class="product-title">Algodón degradé</h3>
+                                <p class="product-desc">Transiciones suaves de color en cada ovillo.</p>
+                            </div>
+                            <div class="product-actions-row">
+                                <button type="button" class="btn-shop-primary btn-sm js-vicky-select" data-producto="Trapillo - Algodón degradé">Consultar</button>
+                                <a href="https://wa.me/5493516665211?text=Hola!%20Quiero%20consultar%20por%20Algod%C3%B3n%20degrad%C3%A9%20%F0%9F%92%95" target="_blank" rel="noopener noreferrer" class="btn-shop-lavanda btn-sm">WhatsApp</a>
+                            </div>
+                        </div>
+                    </article>
+
+                    <article class="product-card">
+                        <div class="product-img-wrap">
+                            <span class="product-badge-corner">Trapillo</span>
+                            <img class="product-img js-lightbox-img" src="./assets/img/vicky/algodon-matizado.jpeg" alt="Trapillo Algodón matizado">
+                        </div>
+                        <div class="product-body">
+                            <div>
+                                <h3 class="product-title">Algodón matizado</h3>
+                                <p class="product-desc">Combinaciones artesanales llenas de textura.</p>
+                            </div>
+                            <div class="product-actions-row">
+                                <button type="button" class="btn-shop-primary btn-sm js-vicky-select" data-producto="Trapillo - Algodón matizado">Consultar</button>
+                                <a href="https://wa.me/5493516665211?text=Hola!%20Quiero%20consultar%20por%20Algod%C3%B3n%20matizado%20%F0%9F%92%95" target="_blank" rel="noopener noreferrer" class="btn-shop-lavanda btn-sm">WhatsApp</a>
+                            </div>
+                        </div>
+                    </article>
+
+                    <article class="product-card">
+                        <div class="product-img-wrap">
+                            <span class="product-badge-corner">Trapillo</span>
+                            <img class="product-img js-lightbox-img" src="./assets/img/vicky/lycra-matizado.jpeg" alt="Trapillo Lycra matizado">
+                        </div>
+                        <div class="product-body">
+                            <div>
+                                <h3 class="product-title">Lycra matizado</h3>
+                                <p class="product-desc">Liviano, elástico y con acabado uniforme.</p>
+                            </div>
+                            <div class="product-actions-row">
+                                <button type="button" class="btn-shop-primary btn-sm js-vicky-select" data-producto="Trapillo - Lycra matizado">Consultar</button>
+                                <a href="https://wa.me/5493516665211?text=Hola!%20Quiero%20consultar%20por%20Lycra%20matizado%20%F0%9F%92%95" target="_blank" rel="noopener noreferrer" class="btn-shop-lavanda btn-sm">WhatsApp</a>
+                            </div>
+                        </div>
+                    </article>
+                </div>
+            </div>
+        </section>
+
+        <section class="shop-section shop-section-alt">
+            <div class="shop-container">
+                <div class="section-header-center">
+                    <h2>Hilados de Algodón Premium Peinado &amp; Amigurumis</h2>
+                    <p>Colores suaves, materiales nobles y diseños tejidos punto por punto</p>
+                </div>
+
+                <div class="color-swatches" aria-label="Tonos disponibles según stock">
+                    <span class="swatch-dot swatch-rose" title="Rosa pastel"></span>
+                    <span class="swatch-dot swatch-lilac" title="Lila suave"></span>
+                    <span class="swatch-dot swatch-sky" title="Celeste pastel"></span>
+                    <span class="swatch-dot swatch-cream" title="Crema natural"></span>
+                    <span class="swatch-dot swatch-mint" title="Menta"></span>
+                </div>
+
+                <div class="gallery-grid">
+                    <article class="product-card">
+                        <div class="product-img-wrap">
+                            <span class="product-badge-corner">Hilado Premium</span>
+                            <img class="product-img js-lightbox-img" src="./assets/img/vicky/hilo-algodon.jpeg" alt="Algodón liso Premium peinado">
+                        </div>
+                        <div class="product-body">
+                            <div>
+                                <h3 class="product-title">Algodón Premium Peinado</h3>
+                                <p class="product-desc">Ideal para ajuar de bebé y amigurumis suaves.</p>
+                            </div>
+                            <div class="product-actions-row">
+                                <button type="button" class="btn-shop-primary btn-sm js-vicky-select" data-producto="Hilado Algodón Premium Peinado">Consultar</button>
+                            </div>
+                        </div>
+                    </article>
+
+                    <article class="product-card">
+                        <div class="product-img-wrap">
+                            <span class="product-badge-corner">Amigurumi</span>
+                            <img class="product-img js-lightbox-img" src="./assets/img/vicky/amigurumi-destacado.png" alt="Amigurumi artesanal destacado">
+                        </div>
+                        <div class="product-body">
+                            <div>
+                                <h3 class="product-title">Amigurumis a Pedido</h3>
+                                <p class="product-desc">Tejidos a mano con algodón hipoalergénico.</p>
+                            </div>
+                            <div class="product-actions-row">
+                                <button type="button" class="btn-shop-primary btn-sm js-vicky-select" data-producto="Amigurumi personalizado">Consultar</button>
+                            </div>
+                        </div>
+                    </article>
+
+                    <article class="product-card">
+                        <div class="product-img-wrap">
+                            <span class="product-badge-corner">Amigurumi</span>
+                            <img class="product-img js-lightbox-img" src="./assets/img/vicky/amigurumi-1.png" alt="Amigurumi artesanal diseño 1">
+                        </div>
+                        <div class="product-body">
+                            <div>
+                                <h3 class="product-title">Diseño Artesanal #1</h3>
+                                <p class="product-desc">Regalos únicos, muñecos de apego y souvenirs.</p>
+                            </div>
+                            <div class="product-actions-row">
+                                <button type="button" class="btn-shop-primary btn-sm js-vicky-select" data-producto="Amigurumi personalizado">Consultar</button>
+                            </div>
+                        </div>
+                    </article>
+
+                    <article class="product-card">
+                        <div class="product-img-wrap">
+                            <span class="product-badge-corner">Amigurumi</span>
+                            <img class="product-img js-lightbox-img" src="./assets/img/vicky/amigurumi-2.png" alt="Amigurumi artesanal diseño 2">
+                        </div>
+                        <div class="product-body">
+                            <div>
+                                <h3 class="product-title">Diseño Artesanal #2</h3>
+                                <p class="product-desc">Colores y detalles a elección según disponibilidad.</p>
+                            </div>
+                            <div class="product-actions-row">
+                                <button type="button" class="btn-shop-primary btn-sm js-vicky-select" data-producto="Amigurumi personalizado">Consultar</button>
+                            </div>
+                        </div>
+                    </article>
+
+                    <article class="product-card">
+                        <div class="product-img-wrap">
+                            <span class="product-badge-corner">Amigurumi</span>
+                            <img class="product-img js-lightbox-img" src="./assets/img/vicky/amigurumi-3.png" alt="Amigurumi artesanal diseño 3">
+                        </div>
+                        <div class="product-body">
+                            <div>
+                                <h3 class="product-title">Diseño Artesanal #3</h3>
+                                <p class="product-desc">Consultá stock o tiempo de elaboración.</p>
+                            </div>
+                            <div class="product-actions-row">
+                                <button type="button" class="btn-shop-primary btn-sm js-vicky-select" data-producto="Amigurumi personalizado">Consultar</button>
+                            </div>
+                        </div>
+                    </article>
+                </div>
+            </div>
+        </section>
+
+        <section class="shop-section">
+            <div class="shop-container">
+                <div class="about-box">
+                    <h2>Sobre mí 💕</h2>
+                    <p>Soy Vicky y creo cada amigurumi y accesorio a mano, con amor en cada punto.</p>
+                </div>
+
+                <form id="vickyForm" class="checkout-card" aria-label="Consulta o pedido Vicky GurumiS">
+                    <div class="section-header-center">
+                        <h2>📩 Hacé tu pedido o consulta</h2>
+                        <p>Dejanos tus datos y registramos tu consulta al instante en nuestro sistema</p>
+                    </div>
+                    <div class="form-grid-2">
+                        <div>
+                            <label class="shop-label" for="vickyCliente">Tu Nombre *</label>
+                            <input class="shop-input" type="text" id="vickyCliente" required placeholder="Ej: Lucía Gómez">
+                        </div>
+                        <div>
+                            <label class="shop-label" for="vickyContacto">WhatsApp o Email *</label>
+                            <input class="shop-input" type="text" id="vickyContacto" required placeholder="Ej: 351-600-0000">
+                        </div>
+                    </div>
+                    <div class="form-field-gap">
+                        <label class="shop-label" for="vickyProducto">Producto / Categoría</label>
+                        <select class="shop-input" id="vickyProducto">
+                            <option value="Amigurumi personalizado">Amigurumi personalizado</option>
+                            <option value="Hilado Algodón Premium Peinado">Hilado Algodón Premium Peinado</option>
+                            <option value="Trapillo - Algodón liso">Trapillo - Algodón liso</option>
+                            <option value="Trapillo - Algodón degradé">Trapillo - Algodón degradé</option>
+                            <option value="Trapillo - Algodón matizado">Trapillo - Algodón matizado</option>
+                            <option value="Trapillo - Lycra matizado">Trapillo - Lycra matizado</option>
+                            <option value="Otro / Ajuar de bebé">Otro / Ajuar de bebé</option>
+                        </select>
+                    </div>
+                    <div class="form-field-gap">
+                        <label class="shop-label" for="vickyDetalle">Detalle de tu consulta o pedido *</label>
+                        <textarea class="shop-input" id="vickyDetalle" rows="2" required placeholder="Contanos qué te gustaría encargar, cantidades o colores de referencia..."></textarea>
+                    </div>
+                    <button type="submit" class="btn-shop-primary btn-full" id="vickySubmitBtn">Enviar Consulta</button>
+                </form>
+
+                <div class="success-card" id="vickySuccessScreen" hidden aria-live="polite">
+                    <h2 id="vickySuccessTitle">✅ ¡Consulta registrada!</h2>
+                    <p id="vickySuccessLead" class="success-lead">Revisá el detalle y envialo por WhatsApp si querés agilizar tu pedido.</p>
+                    <pre class="order-receipt-box" id="vickyReceipt"></pre>
+                    <div class="success-actions">
+                        <a id="vickyWaBtn" class="btn-shop-primary" target="_blank" rel="noopener noreferrer">💬 Enviar por WhatsApp</a>
+                        <button type="button" id="vickyCopyBtn" class="btn-shop-lavanda">📋 Copiar resumen</button>
+                        <button type="button" id="vickyNewBtn" class="btn-shop-rosa">🔄 Nueva consulta</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <!-- =====================================================================
+         PESTAÑA 2: ACCESORIOS PARA MASCOTAS (Escala: cuanto más llevás, más ahorrás)
+         ===================================================================== -->
+    <div id="panelMascotas" class="tab-panel" role="tabpanel" aria-labelledby="tabBtnMascotas" hidden>
+        <section class="hero-boutique hero-boutique-mascotas">
+            <div class="hero-inner">
+                <span class="hero-eyebrow">🐾 Juguetes artesanales tejidos en trapillo</span>
+                <h1>Accesorios para Mascotas</h1>
+                <p class="hero-lead">Llevá desde 1 unidad o armá tu surtido. <strong>Cuanto más llevás, menos pagás</strong> automáticamente.</p>
+                <p class="hero-quote">Colores, formas y diseños surtidos hechos a mano ✨</p>
+                <div class="hero-cta-row">
+                    <a href="#catalogoMascotas" class="btn-shop-primary">🛍️ Elegir juguetes</a>
+                    <button type="button" class="btn-shop-lavanda js-go-tab" data-tab="tienda">🧶 Volver a Amigurumis e Hilados</button>
+                </div>
+            </div>
+        </section>
+
+        <section class="shop-section" id="catalogoMascotas">
+            <div class="shop-container">
+                <!-- ESCALA DE AHORRO AUTOMÁTICO -->
+                <div class="savings-banner">
+                    <div class="section-header-center">
+                        <h2>✨ Cuanto más llevás, más ahorrás</h2>
+                        <p>Sumá los tamaños que quieras: el descuento se aplica solo en todo tu carrito de juguetes.</p>
+                    </div>
+                    <div class="savings-tiers-grid">
+                        <div class="tier-pill-card active" id="tierCardBase">
+                            <strong>1 a 9 juguetes</strong>
+                            <span>Precio por unidad</span>
+                        </div>
+                        <div class="tier-pill-card" id="tierCard15">
+                            <strong>10 a 19 juguetes</strong>
+                            <span>🎉 15% OFF en cada unidad</span>
+                        </div>
+                        <div class="tier-pill-card tier-best" id="tierCard30">
+                            <strong>20 juguetes o más</strong>
+                            <span>🔥 30% OFF (mejor precio)</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- PACKS RÁPIDOS OPCIONALES (-30%) -->
+                <div class="section-header-center">
+                    <h2>⚡ Packs listos con 30% OFF (opcional)</h2>
+                    <p>Si querés armar rápido un combo de 20 unidades, elegí uno con 1 clic y después ajustalo como quieras.</p>
+                </div>
+                <div class="packs-grid">
+                    <article class="pack-shortcut-card">
+                        <div class="pack-shortcut-head">
+                            <strong>Pack Surtido x20</strong>
+                            <span class="pack-discount-tag">-30% OFF</span>
+                        </div>
+                        <p class="pack-desc">5 Pequeños, 5 Medianos, 5 Grandes y 5 Gigantes.</p>
+                        <div class="pack-foot">
+                            <span class="pack-price">$75.500</span>
+                            <button type="button" class="btn-shop-lavanda btn-sm js-apply-pack" data-pack="Pack Surtido (x20)">Elegir Pack</button>
+                        </div>
+                    </article>
+
+                    <article class="pack-shortcut-card">
+                        <div class="pack-shortcut-head">
+                            <strong>Pack Variado x20</strong>
+                            <span class="pack-discount-tag">-30% OFF</span>
+                        </div>
+                        <p class="pack-desc">8 Pequeños, 6 Medianos, 4 Grandes y 2 Gigantes.</p>
+                        <div class="pack-foot">
+                            <span class="pack-price">$61.400</span>
+                            <button type="button" class="btn-shop-lavanda btn-sm js-apply-pack" data-pack="Pack Variado (x20)">Elegir Pack</button>
+                        </div>
+                    </article>
+                </div>
+
+                <!-- AVISO ILUSTRATIVO -->
+                <div class="shop-notice-box" role="note">
+                    ℹ️ <strong>Aviso importante:</strong> Las fotos, colores, formas y tamaños mostrados en las imágenes son <strong>ilustrativos</strong> y varían <strong>según disponibilidad</strong> artesanal. <strong>Lo elegible en tu pedido es el tamaño</strong> (Pequeño, Mediano, Grande o Gigante).
+                </div>
+
+                <!-- 4 TAMAÑOS -->
+                <div class="section-header-center">
+                    <h2>🦴 Juguetes Trenzados por Tamaño</h2>
+                    <p>Elegí la cantidad de cada tamaño (los precios bajan solos a partir de 10 y 20 unidades)</p>
+                </div>
+
+                <div class="gallery-grid">
+                    <article class="product-card" id="card-P">
+                        <div class="product-img-wrap">
+                            <span class="product-badge-corner">13 g</span>
+                            <img class="product-img js-lightbox-img" src="./assets/img/pequeno.svg" alt="Juguete de trapillo Pequeño (13 g)">
+                        </div>
+                        <div class="product-body">
+                            <div>
+                                <h3 class="product-title">Pequeño (13 g)</h3>
+                                <p class="product-desc">Ideal para gatos y cachorros.</p>
+                            </div>
+                            <div>
+                                <div class="price-box">
+                                    <div>
+                                        <span class="price-current" id="price-P">$2.700</span>
+                                        <span class="price-old" id="oldPrice-P" hidden>$2.700</span>
+                                    </div>
+                                    <span class="price-tier-hint" id="hint-P">x1 u.</span>
+                                </div>
+                                <div class="qty-control">
+                                    <button type="button" class="qty-btn js-qty-size" data-size="P" data-delta="-1" aria-label="Restar Pequeño">-</button>
+                                    <span class="qty-val" id="val-P">0</span>
+                                    <button type="button" class="qty-btn js-qty-size" data-size="P" data-delta="1" aria-label="Sumar Pequeño">+</button>
+                                </div>
+                            </div>
+                        </div>
+                    </article>
+
+                    <article class="product-card" id="card-M">
+                        <div class="product-img-wrap">
+                            <span class="product-badge-corner">20 g</span>
+                            <img class="product-img js-lightbox-img" src="./assets/img/mediano.svg" alt="Juguete de trapillo Mediano (20 g)">
+                        </div>
+                        <div class="product-body">
+                            <div>
+                                <h3 class="product-title">Mediano (20 g)</h3>
+                                <p class="product-desc">Ideal para perros chicos.</p>
+                            </div>
+                            <div>
+                                <div class="price-box">
+                                    <div>
+                                        <span class="price-current" id="price-M">$3.700</span>
+                                        <span class="price-old" id="oldPrice-M" hidden>$3.700</span>
+                                    </div>
+                                    <span class="price-tier-hint" id="hint-M">x1 u.</span>
+                                </div>
+                                <div class="qty-control">
+                                    <button type="button" class="qty-btn js-qty-size" data-size="M" data-delta="-1" aria-label="Restar Mediano">-</button>
+                                    <span class="qty-val" id="val-M">0</span>
+                                    <button type="button" class="qty-btn js-qty-size" data-size="M" data-delta="1" aria-label="Sumar Mediano">+</button>
+                                </div>
+                            </div>
+                        </div>
+                    </article>
+
+                    <article class="product-card" id="card-G">
+                        <div class="product-img-wrap">
+                            <span class="product-badge-corner">58 g</span>
+                            <img class="product-img js-lightbox-img" src="./assets/img/grande.svg" alt="Juguete de trapillo Grande (58 g)">
+                        </div>
+                        <div class="product-body">
+                            <div>
+                                <h3 class="product-title">Grande (58 g)</h3>
+                                <p class="product-desc">Ideal para perros medianos.</p>
+                            </div>
+                            <div>
+                                <div class="price-box">
+                                    <div>
+                                        <span class="price-current" id="price-G">$6.700</span>
+                                        <span class="price-old" id="oldPrice-G" hidden>$6.700</span>
+                                    </div>
+                                    <span class="price-tier-hint" id="hint-G">x1 u.</span>
+                                </div>
+                                <div class="qty-control">
+                                    <button type="button" class="qty-btn js-qty-size" data-size="G" data-delta="-1" aria-label="Restar Grande">-</button>
+                                    <span class="qty-val" id="val-G">0</span>
+                                    <button type="button" class="qty-btn js-qty-size" data-size="G" data-delta="1" aria-label="Sumar Grande">+</button>
+                                </div>
+                            </div>
+                        </div>
+                    </article>
+
+                    <article class="product-card" id="card-GG">
+                        <div class="product-img-wrap">
+                            <span class="product-badge-corner">68 g</span>
+                            <img class="product-img js-lightbox-img" src="./assets/img/gigante.svg" alt="Juguete de trapillo Gigante (68 g)">
+                        </div>
+                        <div class="product-body">
+                            <div>
+                                <h3 class="product-title">Gigante (68 g)</h3>
+                                <p class="product-desc">Para perros grandes y mordida fuerte.</p>
+                            </div>
+                            <div>
+                                <div class="price-box">
+                                    <div>
+                                        <span class="price-current" id="price-GG">$8.400</span>
+                                        <span class="price-old" id="oldPrice-GG" hidden>$8.400</span>
+                                    </div>
+                                    <span class="price-tier-hint" id="hint-GG">x1 u.</span>
+                                </div>
+                                <div class="qty-control">
+                                    <button type="button" class="qty-btn js-qty-size" data-size="GG" data-delta="-1" aria-label="Restar Gigante">-</button>
+                                    <span class="qty-val" id="val-GG">0</span>
+                                    <button type="button" class="qty-btn js-qty-size" data-size="GG" data-delta="1" aria-label="Sumar Gigante">+</button>
+                                </div>
+                            </div>
+                        </div>
+                    </article>
+                </div>
+            </div>
+        </section>
+
+        <!-- PELOTAS TEJIDAS -->
+        <section class="shop-section shop-section-cream">
+            <div class="shop-container">
+                <div class="section-header-center">
+                    <h2>🧶 Pelotas Tejidas en Trapillo</h2>
+                    <p>Sumalas a tu pedido para completar la diversión</p>
+                </div>
+                <div class="gallery-grid">
+                    <article class="product-card" id="card-pelotaChica">
+                        <div class="product-img-wrap">
+                            <span class="product-badge-corner">Pelota</span>
+                            <img class="product-img js-lightbox-img" src="./assets/img/pelota-chica.svg" alt="Pelota de trapillo Chica / Mediana">
+                        </div>
+                        <div class="product-body">
+                            <div>
+                                <h3 class="product-title">Pelota Chica / Mediana</h3>
+                                <p class="product-desc">Tejida firme en trapillo para lanzar.</p>
+                            </div>
+                            <div>
+                                <div class="price-box">
+                                    <span class="price-current">$2.200</span>
+                                    <span class="price-tier-hint">c/u</span>
+                                </div>
+                                <div class="qty-control">
+                                    <button type="button" class="qty-btn js-qty-extra" data-extra="pelotaChica" data-delta="-1" aria-label="Restar Pelota Chica">-</button>
+                                    <span class="qty-val" id="val-pelotaChica">0</span>
+                                    <button type="button" class="qty-btn js-qty-extra" data-extra="pelotaChica" data-delta="1" aria-label="Sumar Pelota Chica">+</button>
+                                </div>
+                            </div>
+                        </div>
+                    </article>
+
+                    <article class="product-card" id="card-pelotaGrande">
+                        <div class="product-img-wrap">
+                            <span class="product-badge-corner">Pelota XL</span>
+                            <img class="product-img js-lightbox-img" src="./assets/img/pelota-grande.svg" alt="Pelota de trapillo Grande XL">
+                        </div>
+                        <div class="product-body">
+                            <div>
+                                <h3 class="product-title">Pelota Grande XL</h3>
+                                <p class="product-desc">Ideal para perros medianos y grandes.</p>
+                            </div>
+                            <div>
+                                <div class="price-box">
+                                    <span class="price-current">$3.600</span>
+                                    <span class="price-tier-hint">c/u</span>
+                                </div>
+                                <div class="qty-control">
+                                    <button type="button" class="qty-btn js-qty-extra" data-extra="pelotaGrande" data-delta="-1" aria-label="Restar Pelota Grande XL">-</button>
+                                    <span class="qty-val" id="val-pelotaGrande">0</span>
+                                    <button type="button" class="qty-btn js-qty-extra" data-extra="pelotaGrande" data-delta="1" aria-label="Sumar Pelota Grande XL">+</button>
+                                </div>
+                            </div>
+                        </div>
+                    </article>
+                </div>
+            </div>
+        </section>
+
+        <!-- CHECKOUT / RESUMEN DEL PEDIDO -->
+        <section class="shop-section">
+            <div class="shop-container">
+                <form id="orderForm" class="checkout-card" aria-label="Finalizar pedido de accesorios para mascotas">
+                    <div class="section-header-center">
+                        <h2>🛒 Tu Pedido</h2>
+                        <p>Podés pedir desde 1 unidad y el descuento por cantidad se calcula solo</p>
+                    </div>
+
+                    <div class="savings-meter-box">
+                        <div class="savings-meter-top">
+                            <span id="savingsHintText">Agregá juguetes para empezar tu pedido</span>
+                            <span id="discountBadge" class="savings-badge-active">0% OFF</span>
+                        </div>
+                        <div class="progress-track">
+                            <div id="savingsProgress" class="progress-fill"></div>
+                        </div>
+                    </div>
+
+                    <div class="checkout-summary-row">
+                        <div>
+                            <div>Juguetes seleccionados: <strong id="totalUnits">0</strong> u. &bull; Pelotas: <strong id="totalBalls">0</strong> u.</div>
+                            <div class="checkout-saved-note" id="savedAmountText"></div>
+                        </div>
+                        <div>
+                            <div class="checkout-total-label">Total Estimado</div>
+                            <div class="checkout-total-value" id="totalPrice">$0</div>
+                        </div>
+                    </div>
+
+                    <div class="form-grid-2">
+                        <div>
+                            <label class="shop-label" for="cliente">Tu Nombre o Local *</label>
+                            <input class="shop-input" type="text" id="cliente" required placeholder="Ej: Sofía / Pet Shop Huellitas">
+                        </div>
+                        <div>
+                            <label class="shop-label" for="contacto">WhatsApp o Email *</label>
+                            <input class="shop-input" type="text" id="contacto" required placeholder="Ej: 351-600-0000">
+                        </div>
+                    </div>
+
+                    <div class="form-field-gap">
+                        <label class="shop-label" for="otrosProductos">¿Alguna preferencia o consulta adicional? (Orientativo, sujeto a disponibilidad)</label>
+                        <textarea class="shop-input" id="otrosProductos" rows="2" placeholder="Ej: preferencia por tonos alegres o consulta por soga/hueso según disponibilidad..."></textarea>
+                    </div>
+
+                    <button type="submit" class="btn-shop-primary btn-full" id="submitBtn" disabled>Confirmar Pedido</button>
+                </form>
+
+                <div class="success-card" id="successScreen" hidden aria-live="polite">
+                    <h2 id="successTitle">✅ ¡Pedido registrado con éxito!</h2>
+                    <p id="successLead" class="success-lead">Revisá tu comprobante y envialo por WhatsApp para coordinar el pago y la entrega.</p>
+                    <pre class="order-receipt-box" id="orderReceipt"></pre>
+                    <div class="success-actions">
+                        <a id="whatsappOrderBtn" class="btn-shop-primary" target="_blank" rel="noopener noreferrer">💬 Enviar por WhatsApp</a>
+                        <button type="button" id="copyOrderBtn" class="btn-shop-lavanda">📋 Copiar resumen</button>
+                        <button type="button" id="newOrderBtn" class="btn-shop-rosa">🔄 Hacer otro pedido</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <!-- FOOTER UNIFICADO -->
+    <footer class="shop-footer">
+        <img src="./assets/img/vicky/logo.png" alt="Logo Vicky GurumiS" class="footer-logo">
+        <h3>Vicky GurumiS</h3>
+        <p class="footer-tagline">Tejidos hechos con amor 💕 &bull; Colores, formas y fotos ilustrativos según disponibilidad</p>
+        <div class="footer-links">
+            <a href="https://wa.me/5493516665211" target="_blank" rel="noopener noreferrer">WhatsApp</a>
+            <a href="https://www.instagram.com/vicky_gurumis/" target="_blank" rel="noopener noreferrer">Instagram (@vicky_gurumis)</a>
+        </div>
+        <p class="footer-copy">© 2026 Desarrollado por Victoria Urcola - Todos los derechos reservados</p>
+    </footer>
+
+    <!-- BOTÓN FLOTANTE WHATSAPP -->
+    <a href="https://wa.me/5493516665211?text=Hola%20Vicky!%20Quiero%20hacer%20una%20consulta%20%F0%9F%92%95" class="wa-float-btn" target="_blank" rel="noopener noreferrer" aria-label="Escribir por WhatsApp">💬</a>
+
+    <!-- LIGHTBOX MODAL -->
+    <div id="imgLightbox" class="vic-lightbox" hidden role="dialog" aria-modal="true" aria-label="Vista ampliada de producto">
+        <img id="lightboxImg" src="" alt="">
+        <div id="lightboxCaption" class="vic-lightbox-caption"></div>
+    </div>
+
+    <script src="./assets/js/app.js" defer></script>
+</body>
+
+</html>

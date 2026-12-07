@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" width="400" height="300">
+  <rect width="400" height="300" fill="#FCE7F3"/>
+  <circle cx="200" cy="120" r="62" fill="#FDFBF7" stroke="#B76E79" stroke-width="2.5"/>
+  <path d="M140 120c24-26 96-26 120 0-24 26-96 26-120 0z" fill="#EBDDF2" stroke="#0A2342" stroke-width="3"/>
+  <circle cx="136" cy="120" r="13" fill="#B76E79"/>
+  <circle cx="264" cy="120" r="13" fill="#B76E79"/>
+  <text x="200" y="214" text-anchor="middle" fill="#0A2342" font-family="sans-serif" font-size="21" font-weight="700">GIGANTE (68 g)</text>
+  <text x="200" y="240" text-anchor="middle" fill="#7E9181" font-family="sans-serif" font-size="13" font-weight="600">Foto ilustrativa • Trapillo</text>
+</svg>
