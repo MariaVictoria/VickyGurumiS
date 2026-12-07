@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Vicky GurumiS — Accesorios para Mascotas</title>
+
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="assets/css/mascotas.css">
+</head>
+
+<body>
+
+    <nav class="navbar">
+        <div class="brand">
+            <img src="img/logo.png" class="logo-img" alt="Vicky GurumiS">
+        </div>
+        <div class="nav-tabs" role="navigation" aria-label="Secciones de Vicky GurumiS">
+            <a href="index.html" class="nav-tab">🧶 Amigurumis e Hilados</a>
+            <a href="mascotas.html" class="nav-tab active" aria-current="page">🐾 Accesorios para Mascotas</a>
+        </div>
+    </nav>
+
+    <section class="hero hero-mascotas">
+        <span class="hero-pill">✨ Cuanto más llevás, más ahorrás — desde 1 unidad</span>
+        <h1>Accesorios para Mascotas 🐾</h1>
+        <p class="hero-subtitle">
+            Juguetes tejidos a mano en trapillo, resistentes, lavables y llenos de color para acompañar cada juego.
+        </p>
+
+        <div class="hero-actions">
+            <a href="#catalogo" class="btn btn-secondary">Armar mi pedido</a>
+            <a href="https://wa.me/5493516665211?text=Hola!%20Quiero%20consultar%20por%20los%20juguetes%20para%20mascotas%20%F0%9F%90%BE"
+                target="_blank" rel="noopener" class="btn">
+                Consultar por WhatsApp
+            </a>
+        </div>
+    </section>
+
+    <main class="mascotas-main">
+
+        <div class="notice-banner" role="note">
+            <span class="notice-icon" aria-hidden="true">📸</span>
+            <div>
+                <strong>Importante sobre tus productos:</strong> Las fotos, colores, formas y tamaños mostrados son
+                <strong>ilustrativos</strong> y varían según la disponibilidad artesanal del taller.
+                <strong>Lo elegible es el tamaño</strong> de cada juguete.
+            </div>
+        </div>
+
+        <!-- ESCALA PROGRESIVA -->
+        <section class="section-mascotas" aria-labelledby="escalaTitulo">
+            <h2 id="escalaTitulo">Cuanto más llevás, menos pagás</h2>
+            <p class="section-lead">
+                Podés pedir desde <strong>1 sola unidad</strong> o combinar distintos tamaños como prefieras: el
+                descuento se aplica automáticamente en tu carrito.
+            </p>
+
+            <div class="tiers-grid">
+                <article id="tierCardBase" class="tier-card active">
+                    <span class="tier-tag">Precio por unidad</span>
+                    <h3>1 a 9 u.</h3>
+                    <p>Desde $2.700 hasta $8.400 según el tamaño elegido.</p>
+                </article>
+
+                <article id="tierCard15" class="tier-card">
+                    <span class="tier-tag">15% OFF automático</span>
+                    <h3>10 a 19 u.</h3>
+                    <p>Bajás el precio de todos tus juguetes desde $2.300 c/u.</p>
+                </article>
+
+                <article id="tierCard30" class="tier-card">
+                    <span class="tier-tag">30% OFF automático</span>
+                    <h3>20 u. o más</h3>
+                    <p>Máximo ahorro en todo el pedido desde $1.900 c/u.</p>
+                </article>
+            </div>
+        </section>
+
+        <!-- CATÁLOGO POR TAMAÑO -->
+        <section id="catalogo" class="section-mascotas" aria-labelledby="catalogoTitulo">
+            <h2 id="catalogoTitulo">Elegí por tamaño</h2>
+            <p class="section-lead">
+                Sumá libremente los tamaños que quieras. Hacé clic en cualquier imagen para verla en grande.
+            </p>
+
+            <div class="catalog-grid">
+                <article id="card-P" class="product-card">
+                    <div>
+                        <div class="product-thumb-wrap">
+                            <img src="assets/img/pequeno.svg" alt="Juguete tamaño Pequeño (imagen ilustrativa)"
+                                class="product-thumb js-lightbox-img">
+                        </div>
+                        <span class="product-badge">Tamaño P</span>
+                        <h3>Pequeño</h3>
+                        <p class="product-desc">Ideal para cachorros y mascotas chicas (colores surtidos según stock).</p>
+                    </div>
+                    <div>
+                        <div class="price-row">
+                            <span id="price-P" class="price-now">$2.700</span>
+                            <span id="oldPrice-P" class="price-old" hidden>$2.700</span>
+                            <span id="hint-P" class="price-hint">x1 u.</span>
+                        </div>
+                        <div class="qty-stepper">
+                            <button type="button" class="qty-btn qty-btn-minus js-qty-size" data-size="P"
+                                data-delta="-1" aria-label="Restar un juguete pequeño">−</button>
+                            <span id="val-P" class="qty-val">0</span>
+                            <button type="button" class="qty-btn js-qty-size" data-size="P" data-delta="1"
+                                aria-label="Sumar un juguete pequeño">+</button>
+                        </div>
+                    </div>
+                </article>
+
+                <article id="card-M" class="product-card">
+                    <div>
+                        <div class="product-thumb-wrap">
+                            <img src="assets/img/mediano.svg" alt="Juguete tamaño Mediano (imagen ilustrativa)"
+                                class="product-thumb js-lightbox-img">
+                        </div>
+                        <span class="product-badge">Tamaño M</span>
+                        <h3>Mediano</h3>
+                        <p class="product-desc">El clásico todoterreno para perros medianos y juegos diarios.</p>
+                    </div>
+                    <div>
+                        <div class="price-row">
+                            <span id="price-M" class="price-now">$3.700</span>
+                            <span id="oldPrice-M" class="price-old" hidden>$3.700</span>
+                            <span id="hint-M" class="price-hint">x1 u.</span>
+                        </div>
+                        <div class="qty-stepper">
+                            <button type="button" class="qty-btn qty-btn-minus js-qty-size" data-size="M"
+                                data-delta="-1" aria-label="Restar un juguete mediano">−</button>
+                            <span id="val-M" class="qty-val">0</span>
+                            <button type="button" class="qty-btn js-qty-size" data-size="M" data-delta="1"
+                                aria-label="Sumar un juguete mediano">+</button>
+                        </div>
+                    </div>
+                </article>
+
+                <article id="card-G" class="product-card">
+                    <div>
+                        <div class="product-thumb-wrap">
+                            <img src="assets/img/grande.svg" alt="Juguete tamaño Grande (imagen ilustrativa)"
+                                class="product-thumb js-lightbox-img">
+                        </div>
+                        <span class="product-badge">Tamaño G</span>
+                        <h3>Grande</h3>
+                        <p class="product-desc">Trenzado reforzado de trapillo para mordidas intensas y tironeos.</p>
+                    </div>
+                    <div>
+                        <div class="price-row">
+                            <span id="price-G" class="price-now">$6.700</span>
+                            <span id="oldPrice-G" class="price-old" hidden>$6.700</span>
+                            <span id="hint-G" class="price-hint">x1 u.</span>
+                        </div>
+                        <div class="qty-stepper">
+                            <button type="button" class="qty-btn qty-btn-minus js-qty-size" data-size="G"
+                                data-delta="-1" aria-label="Restar un juguete grande">−</button>
+                            <span id="val-G" class="qty-val">0</span>
+                            <button type="button" class="qty-btn js-qty-size" data-size="G" data-delta="1"
+                                aria-label="Sumar un juguete grande">+</button>
+                        </div>
+                    </div>
+                </article>
+
+                <article id="card-GG" class="product-card">
+                    <div>
+                        <div class="product-thumb-wrap">
+                            <img src="assets/img/gigante.svg" alt="Juguete tamaño Gigante (imagen ilustrativa)"
+                                class="product-thumb js-lightbox-img">
+                        </div>
+                        <span class="product-badge">Tamaño GG</span>
+                        <h3>Gigante</h3>
+                        <p class="product-desc">Formato extra resistente pensado para razas grandes y mucha energía.</p>
+                    </div>
+                    <div>
+                        <div class="price-row">
+                            <span id="price-GG" class="price-now">$8.400</span>
+                            <span id="oldPrice-GG" class="price-old" hidden>$8.400</span>
+                            <span id="hint-GG" class="price-hint">x1 u.</span>
+                        </div>
+                        <div class="qty-stepper">
+                            <button type="button" class="qty-btn qty-btn-minus js-qty-size" data-size="GG"
+                                data-delta="-1" aria-label="Restar un juguete gigante">−</button>
+                            <span id="val-GG" class="qty-val">0</span>
+                            <button type="button" class="qty-btn js-qty-size" data-size="GG" data-delta="1"
+                                aria-label="Sumar un juguete gigante">+</button>
+                        </div>
+                    </div>
+                </article>
+            </div>
+        </section>
+
+        <!-- PACKS SUGERIDOS CON 1 CLIC -->
+        <section class="section-mascotas" aria-labelledby="packsTitulo">
+            <h2 id="packsTitulo">¿Querés llevar por cantidad? Cargalos en 1 clic</h2>
+            <p class="section-lead">
+                Ambos packs ya activan el <strong>30% OFF</strong> automático y luego podés seguir ajustando cada tamaño.
+            </p>
+
+            <div class="packs-grid">
+                <article class="pack-card">
+                    <div>
+                        <div class="pack-head">
+                            <h3>Pack Surtido (x20)</h3>
+                            <span class="pack-pill">30% OFF aplicado</span>
+                        </div>
+                        <p class="pack-detail">
+                            Equilibrado para regalar, compartir o tener stock: <strong>5 Pequeños + 5 Medianos + 5 Grandes + 5 Gigantes</strong>.
+                        </p>
+                    </div>
+                    <div class="pack-footer">
+                        <span class="pack-price">$75.500</span>
+                        <button type="button" class="btn-pack js-apply-pack" data-pack="Pack Surtido (x20)">
+                            Cargar Pack Surtido
+                        </button>
+                    </div>
+                </article>
+
+                <article class="pack-card">
+                    <div>
+                        <div class="pack-head">
+                            <h3>Pack Variado (x20)</h3>
+                            <span class="pack-pill">30% OFF aplicado</span>
+                        </div>
+                        <p class="pack-detail">
+                            Más juguetes chicos y medianos para el día a día: <strong>8 Pequeños + 6 Medianos + 4 Grandes + 2 Gigantes</strong>.
+                        </p>
+                    </div>
+                    <div class="pack-footer">
+                        <span class="pack-price">$61.400</span>
+                        <button type="button" class="btn-pack js-apply-pack" data-pack="Pack Variado (x20)">
+                            Cargar Pack Variado
+                        </button>
+                    </div>
+                </article>
+            </div>
+        </section>
+
+        <!-- PELOTAS ADICIONALES -->
+        <section class="section-mascotas" aria-labelledby="pelotasTitulo">
+            <h2 id="pelotasTitulo">Pelotas de Trapillo</h2>
+            <p class="section-lead">
+                Sumalas solas o junto con tus juguetes. Suaves para la boca, firmes para picar y perseguir.
+            </p>
+
+            <div class="extras-grid">
+                <article id="card-pelotaChica" class="extra-card">
+                    <img src="assets/img/pelota-chica.svg" alt="Pelota de trapillo Chica / Mediana (ilustrativa)"
+                        class="extra-thumb js-lightbox-img">
+                    <div class="extra-body">
+                        <h3>Pelota Chica / Mediana</h3>
+                        <p>Liviana, rebota suave y no raya pisos ni muebles.</p>
+                        <div class="extra-actions">
+                            <span class="price-now">$2.200</span>
+                            <div class="qty-stepper">
+                                <button type="button" class="qty-btn qty-btn-minus js-qty-extra"
+                                    data-extra="pelotaChica" data-delta="-1"
+                                    aria-label="Restar pelota chica">−</button>
+                                <span id="val-pelotaChica" class="qty-val">0</span>
+                                <button type="button" class="qty-btn js-qty-extra" data-extra="pelotaChica"
+                                    data-delta="1" aria-label="Sumar pelota chica">+</button>
+                            </div>
+                        </div>
+                    </div>
+                </article>
+
+                <article id="card-pelotaGrande" class="extra-card">
+                    <img src="assets/img/pelota-grande.svg" alt="Pelota de trapillo Grande XL (ilustrativa)"
+                        class="extra-thumb js-lightbox-img">
+                    <div class="extra-body">
+                        <h3>Pelota Grande XL</h3>
+                        <p>Tamaño XL tejido compacto para perros medianos y grandes.</p>
+                        <div class="extra-actions">
+                            <span class="price-now">$3.600</span>
+                            <div class="qty-stepper">
+                                <button type="button" class="qty-btn qty-btn-minus js-qty-extra"
+                                    data-extra="pelotaGrande" data-delta="-1"
+                                    aria-label="Restar pelota grande">−</button>
+                                <span id="val-pelotaGrande" class="qty-val">0</span>
+                                <button type="button" class="qty-btn js-qty-extra" data-extra="pelotaGrande"
+                                    data-delta="1" aria-label="Sumar pelota grande">+</button>
+                            </div>
+                        </div>
+                    </div>
+                </article>
+            </div>
+        </section>
+
+        <!-- TU PEDIDO / CHECKOUT -->
+        <section id="pedido" class="section-mascotas" aria-labelledby="pedidoTitulo">
+            <h2 id="pedidoTitulo">Confirmá tu pedido</h2>
+            <p class="section-lead">
+                Completá tus datos para registrar el pedido y coordinar el envío o retiro por WhatsApp.
+            </p>
+
+            <form id="orderForm" class="checkout-card">
+                <div class="savings-box">
+                    <div class="savings-top">
+                        <span id="savingsHintText" class="savings-hint">Agregá juguetes o pelotas para armar tu pedido</span>
+                        <span id="discountBadge" class="discount-badge">0% OFF</span>
+                    </div>
+                    <div class="progress-track" aria-hidden="true">
+                        <div id="savingsProgress" class="progress-fill"></div>
+                    </div>
+                </div>
+
+                <div class="summary-bar">
+                    <div>
+                        <div class="summary-counts">
+                            <span>🐾 Juguetes: <strong id="totalUnits">0</strong> u.</span>
+                            <span>🧶 Pelotas: <strong id="totalBalls">0</strong> u.</span>
+                        </div>
+                        <div id="savedAmountText" class="summary-saved"></div>
+                    </div>
+                    <div class="summary-total">
+                        <span class="summary-total-label">Total estimado</span>
+                        <span id="totalPrice" class="summary-total-value">$0</span>
+                    </div>
+                </div>
+
+                <div class="form-grid">
+                    <div class="form-field">
+                        <label for="cliente">Tu nombre o tienda *</label>
+                        <input id="cliente" name="cliente" type="text" required
+                            placeholder="Ej: Sofía López / Patitas Felices">
+                    </div>
+
+                    <div class="form-field">
+                        <label for="contacto">WhatsApp o teléfono de contacto *</label>
+                        <input id="contacto" name="contacto" type="text" required
+                            placeholder="Ej: 351 600 0000">
+                    </div>
+
+                    <div class="form-field form-field-full">
+                        <label for="otrosProductos">Notas del pedido (opcional)</label>
+                        <textarea id="otrosProductos" name="otrosProductos" rows="3"
+                            placeholder="Ej: Si hay colores neutros o pasteles, zona de envío, horario preferido..."></textarea>
+                    </div>
+                </div>
+
+                <div class="submit-row">
+                    <p class="submit-note">
+                        Recordá que colores y formas son ilustrativos según disponibilidad artesanal.
+                    </p>
+                    <button id="submitBtn" type="submit" class="btn-submit" disabled>
+                        Confirmar Pedido
+                    </button>
+                </div>
+            </form>
+
+            <div id="successScreen" class="success-card" hidden>
+                <h3 id="successTitle">✅ ¡Pedido registrado con éxito!</h3>
+                <p id="successLead" class="success-lead">
+                    Revisá el resumen y envialo por WhatsApp para coordinar la entrega.
+                </p>
+                <pre id="orderReceipt" class="order-receipt"></pre>
+                <div class="success-actions">
+                    <a id="whatsappOrderBtn" href="#" target="_blank" rel="noopener" class="btn-wa">
+                        💬 Enviar por WhatsApp
+                    </a>
+                    <button id="copyOrderBtn" type="button" class="btn-outline">
+                        📋 Copiar resumen
+                    </button>
+                    <button id="newOrderBtn" type="button" class="btn-outline">
+                        🔄 Armar otro pedido
+                    </button>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <footer id="contactoFooter">
+        <div class="footer-top">
+            <img src="img/logo.png" class="footer-logo" alt="Vicky GurumiS">
+            <h3>Vicky GurumiS</h3>
+            <p style="color:#713600;">Tejidos hechos con amor 💕</p>
+        </div>
+        <a href="https://wa.me/5493516665211?text=Hola!%20Quiero%20hacer%20un%20pedido%20💕" target="_blank"
+            rel="noopener" class="btn">
+            Hacer pedido
+        </a>
+        <div class="footer-links">
+            <a href="index.html">Amigurumis e Hilados</a>
+            <a href="https://wa.me/5493516665211" target="_blank" rel="noopener">WhatsApp</a>
+            <a href="https://www.instagram.com/vicky_gurumis/" target="_blank" rel="noopener">Instagram</a>
+        </div>
+
+        <p class="footer-copy">
+            © 2026 Desarrollado por Victoria Urcola - Todos los derechos reservados
+        </p>
+    </footer>
+
+    <a href="https://wa.me/5493516665211" class="whatsapp" target="_blank" rel="noopener"
+        aria-label="Escribir por WhatsApp">💬</a>
+
+    <div id="loadingOverlay" class="loading-overlay" hidden>
+        <div class="loading-spinner" aria-hidden="true"></div>
+        <span>Guardando tu pedido...</span>
+    </div>
+
+    <div id="imgLightbox" class="img-lightbox" hidden>
+        <img id="lightboxImg" src="" alt="">
+        <p id="lightboxCaption"></p>
+    </div>
+
+    <a href="#" class="backtotop" aria-label="Volver arriba"><span>↑</span></a>
+
+    <script src="assets/js/app.js"></script>
+</body>
+
+</html>

@@ -7,10 +7,12 @@
 
         .navbar {
             display: flex;
+            flex-direction: column;
             justify-content: center;
-            /* centra todo */
             align-items: center;
+            gap: 14px;
             padding: 15px 20px;
+            background: linear-gradient(180deg, #e4fff9 0%, #ecfaff 100%);
         }
 
         /* BLOQUE LOGO + TEXTO */
@@ -253,4 +255,78 @@
         /* corregir la flecha */
         .backtotop span {
             transform: rotate(45deg);
+        }
+
+        /* =================================================================
+           NAVEGACION POR PESTAÑAS Y BOTON SECUNDARIO (Estética Vicky GurumiS)
+           ================================================================= */
+        .nav-tabs {
+            display: inline-flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 10px;
+            padding: 6px;
+            background: #ffffff;
+            border-radius: 999px;
+            box-shadow: 0 6px 20px rgba(18, 163, 122, 0.12);
+            border: 1px solid #d5eee8;
+        }
+
+        .nav-tab {
+            padding: 10px 22px;
+            border-radius: 999px;
+            text-decoration: none;
+            font-weight: 700;
+            font-size: 15px;
+            color: #713600;
+            transition: all 0.2s ease;
+        }
+
+        .nav-tab:hover {
+            background: #e4fff9;
+        }
+
+        .nav-tab.active {
+            background: linear-gradient(135deg, #12A37A, #5dc7d3);
+            color: #ffffff;
+            box-shadow: 0 4px 12px rgba(18, 163, 122, 0.28);
+        }
+
+        .hero-actions {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 12px;
+            margin: 16px 0;
+        }
+
+        .hero-actions .btn {
+            margin-top: 0;
+        }
+
+        .btn-secondary {
+            background: #12A37A;
+            color: #ffffff;
+            transition: background 0.2s ease, transform 0.15s ease;
+        }
+
+        .btn-secondary:hover {
+            background: #1F6F5B;
+            transform: translateY(-1px);
+        }
+
+        @media (max-width: 640px) {
+            .logo-img {
+                height: 150px;
+            }
+
+            .nav-tab {
+                font-size: 13px;
+                padding: 9px 14px;
+            }
+
+            .gallery {
+                grid-template-columns: 1fr;
+                padding: 12px;
+            }
         }

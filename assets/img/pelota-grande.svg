@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" width="400" height="300">
+  <rect width="400" height="300" fill="#F2F6F4"/>
+  <circle cx="200" cy="118" r="56" fill="#FFF3E6" stroke="#1F6F5B" stroke-width="3"/>
+  <path d="M156 100c24 18 64 18 88 0M156 136c24-18 64-18 88 0" fill="none" stroke="#B76E79" stroke-width="3" stroke-linecap="round"/>
+  <text x="200" y="212" text-anchor="middle" fill="#0A2342" font-family="sans-serif" font-size="20" font-weight="700">PELOTA GRANDE XL</text>
+  <text x="200" y="238" text-anchor="middle" fill="#1F6F5B" font-family="sans-serif" font-size="13" font-weight="600">Foto ilustrativa • Trapillo</text>
+</svg>

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" width="400" height="300">
+  <rect width="400" height="300" fill="#EBDDF2"/>
+  <circle cx="200" cy="118" r="46" fill="#FDFBF7" stroke="#6A64A8" stroke-width="3"/>
+  <path d="M164 104c20 14 52 14 72 0M164 132c20-14 52-14 72 0" fill="none" stroke="#12A37A" stroke-width="3" stroke-linecap="round"/>
+  <text x="200" y="210" text-anchor="middle" fill="#0A2342" font-family="sans-serif" font-size="20" font-weight="700">PELOTA CHICA / MED.</text>
+  <text x="200" y="236" text-anchor="middle" fill="#6A64A8" font-family="sans-serif" font-size="13" font-weight="600">Foto ilustrativa • Trapillo</text>
+</svg>

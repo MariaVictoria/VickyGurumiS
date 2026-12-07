@@ -1,0 +1,29 @@
+# Vicky GurumiS — Amigurumis, Hilados & Accesorios para Mascotas
+
+Tienda online oficial de **Vicky GurumiS** (`https://mariavictoria.github.io/VickyGurumiS/`), diseñada con estética e-commerce luminosa usando la paleta de colores oficial Victoria y persistencia automática en **Google Sheets** + **Google Drive**.
+
+## Qué incluye la tienda
+
+1. **🧶 Amigurumis e Hilados (Portada):**
+   - Catálogo visual de Trapillo (`Algodón liso`, `Algodón degradé`, `Algodón matizado`, `Lycra matizado`), Hilados de Algodón Premium Peinado y Amigurumis tejidos a mano.
+   - Zoom lightbox al hacer clic en cualquier imagen y formulario de consulta conectado a Google Sheets + Drive.
+2. **🐾 Accesorios para Mascotas:**
+   - Compra libre desde **1 unidad** o mediante packs armados (`Pack Surtido x20` / `Pack Variado x20`).
+   - Escala automática **"Cuanto más llevás, menos pagás"**:
+     - `1 a 9 u.` → Precio por unidad
+     - `10 a 19 u.` → **15% OFF automático**
+     - `20 u. o más` → **30% OFF automático**
+   - Aviso claro de que fotos, colores, formas y tamaños mostrados son ilustrativos según disponibilidad artesanal (lo elegible es el tamaño).
+3. **Doble Base de Datos Automática (`apps-script/Code.gs`):**
+   - Registra cada pedido en la planilla `1iamNsMN3AyCfDtbGYGTjkFgLNGwKpQAaT6RwxJPedA0` (`gid=1003` / `Pedidos Clientes`, `Consultas VickyGurumiS` y `BaseDatos_Log`).
+   - Guarda respaldo acumulativo JSON + CSV en Google Drive (`VickyGurumiS_BaseDatos/base_datos_pedidos.json` y `.csv`).
+
+## Publicación en GitHub (`MariaVictoria/VickyGurumiS`)
+
+Este repositorio apunta únicamente a `https://github.com/MariaVictoria/VickyGurumiS.git`. Para publicar los cambios en `https://mariavictoria.github.io/VickyGurumiS/`:
+
+```powershell
+git push -u origin main
+```
+
+*(Si GitHub Pages ya está activado en la rama `main` / `/ (root)` del repositorio `MariaVictoria/VickyGurumiS`, la web se actualiza en ~1 minuto y ya queda vinculada al mismo Google Sheet y Drive porque el puente `/exec` vive dentro de `assets/js/app.js`.)*
