@@ -43,7 +43,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
   <script src="https://unpkg.com/lucide@latest"></script>
-  <link rel="stylesheet" href="assets/css/mascotas.css?v=8">
+  <link rel="stylesheet" href="assets/css/mascotas.css?v=15">
 </head>
 
 <body>
@@ -73,6 +73,13 @@
           <i data-lucide="sparkles" class="icon-sm"></i> Amigurumis &amp; Hilados
         </a>
       </nav>
+
+      <button id="headerCartBtn" type="button" class="header-cart-btn" aria-label="Abrir carrito de compras">
+        <i data-lucide="shopping-bag" class="icon-sm"></i>
+        <span class="header-cart-label">Carrito</span>
+        <span id="headerCartCount" class="header-cart-badge">0</span>
+        <span id="headerCartTotal" class="header-cart-total">$0</span>
+      </button>
     </div>
   </header>
 
@@ -83,6 +90,10 @@
       </div>
       <h1>Accesorios &amp; Pelotas de Trapillo</h1>
       <p>Juguetes y mordillos tejidos a mano: suaves, resistentes y seguros para perros y gatos. Elegí el tamaño ideal y sumá descuento automático por cantidad.</p>
+      <div id="demoraNoticeBar" class="production-notice">
+        <i data-lucide="clock" class="icon-rose-sm"></i>
+        <span>Elaboración artesanal a pedido: demora estimada actual de <strong id="demoraDiasLabel">7 días hábiles</strong> (mínimo 7 días hábiles) una vez abonado e impactado el pago.</span>
+      </div>
     </section>
 
     <div id="catalogoState" class="catalog-state" aria-live="polite">
@@ -102,25 +113,33 @@
     <div id="catalogoDinamico"></div>
 
     <section id="packsSection" class="packs-block" aria-labelledby="packsTitulo" hidden>
-      <div class="section-title">
-        <h3 id="packsTitulo">
-          <i data-lucide="package" class="icon-rose"></i> Packs Sugeridos en 1 Clic
-        </h3>
-        <span>Precargalos directo en tu carrito con descuento mayorista</span>
+      <div id="packsFijosWrap">
+        <div class="section-title">
+          <h3 id="packsTitulo">
+            <i data-lucide="package" class="icon-rose"></i> Packs Sugeridos en 1 Clic
+          </h3>
+          <span>Precargalos directo en tu carrito con descuento mayorista</span>
+        </div>
+        <div id="packsDinamicos" class="packs-section"></div>
       </div>
-      <div id="packsDinamicos" class="packs-section"></div>
 
       <article id="packRandomBox" class="pack-random-card">
         <div class="pack-random-head">
           <div>
+            <span class="pack-random-kicker">✨ NOVEDAD · RULETA DE PACKS</span>
             <h4>🎲 ¡Armame un pack sorpresa!</h4>
             <p>Giramos la ruleta combinando los tamaños con stock real para vos y guardamos tu mix en la tienda.</p>
           </div>
           <div class="roulette-controls">
             <div class="roulette-sizes" role="group" aria-label="Cantidad de unidades del pack sorpresa">
+              <button type="button" class="roulette-size-btn" data-units="3">3 u.</button>
               <button type="button" class="roulette-size-btn" data-units="5">5 u.</button>
+              <button type="button" class="roulette-size-btn" data-units="7">7 u.</button>
+              <button type="button" class="roulette-size-btn" data-units="9">9 u.</button>
               <button type="button" class="roulette-size-btn is-active" data-units="10">10 u.</button>
+              <button type="button" class="roulette-size-btn" data-units="15">15 u.</button>
               <button type="button" class="roulette-size-btn" data-units="20">20 u.</button>
+              <button type="button" class="roulette-size-btn" data-units="25">25 u.</button>
             </div>
             <button id="spinPackBtn" type="button" class="pack-btn">
               <i data-lucide="shuffle" class="icon-sm"></i>
@@ -135,6 +154,7 @@
             <span id="roulettePrice" class="roulette-combo-price">$0</span>
           </div>
           <ul id="rouletteItemsList" class="roulette-items-list"></ul>
+          <p id="rouletteStockNote" class="roulette-stock-note" hidden></p>
           <div class="roulette-actions">
             <button id="respinPackBtn" type="button" class="btn-outline" hidden>🎲 Girar de nuevo</button>
             <button id="confirmRandomPackBtn" type="button" class="pack-btn" hidden>
@@ -144,7 +164,46 @@
           </div>
         </div>
       </article>
+
+      <div id="packsRandomSection" class="packs-random-winners" hidden>
+        <div class="section-title">
+          <h3>
+            <i data-lucide="award" class="icon-rose"></i> 🏆 Packs ganadores de ruletas de otros clientes
+          </h3>
+          <span>Elegí un mix ya armado por otros clientes y sumalo a tu carrito</span>
+        </div>
+        <div id="packsRandomFilters" class="catalog-filters packs-random-filters" role="group" aria-label="Ordenar packs ganadores">
+          <span class="filters-label">Ordenar packs:</span>
+          <button type="button" class="filter-pill is-active" data-pack-sort="recientes">Novedades / Recientes</button>
+          <button type="button" class="filter-pill" data-pack-sort="precio_asc">Menor precio</button>
+          <button type="button" class="filter-pill" data-pack-sort="precio_desc">Mayor precio</button>
+          <button type="button" class="filter-pill" data-pack-sort="unidades_asc">Menos unidades</button>
+          <button type="button" class="filter-pill" data-pack-sort="unidades_desc">Más unidades</button>
+          <button type="button" class="filter-pill" data-pack-sort="fecha_asc">Fecha (más antiguos)</button>
+        </div>
+        <div id="packsRandomDinamicos" class="packs-section"></div>
+      </div>
     </section>
+
+    <div id="cartBar" class="cart-bar" hidden>
+      <div class="cart-summary">
+        <div class="cart-icon-wrapper">
+          <i data-lucide="shopping-bag" class="icon-md"></i>
+          <div class="cart-counter" id="cartCount">0</div>
+        </div>
+        <div>
+          <div id="cartTierHint" class="cart-tier-hint">Total Estimado</div>
+          <div id="cartTotal" class="cart-total-val">$0</div>
+        </div>
+      </div>
+      <div class="cart-bar-actions">
+        <button id="openSidebarFromBarBtn" type="button" class="btn-cart-detail">Ver detalle</button>
+        <button id="openCheckoutBtn" type="button" class="btn-checkout">
+          <span>Finalizar Pedido</span>
+          <i data-lucide="arrow-right" class="icon-sm"></i>
+        </button>
+      </div>
+    </div>
 
     <section id="comunidadSection" class="community-block" aria-labelledby="comunidadTitulo">
       <div class="section-title">
@@ -220,22 +279,37 @@
 
   <div id="packToast" class="pack-toast" role="status" hidden></div>
 
-  <div id="cartBar" class="cart-bar" hidden>
-    <div class="cart-summary">
-      <div class="cart-icon-wrapper">
-        <i data-lucide="shopping-bag" class="icon-md"></i>
-        <div class="cart-counter" id="cartCount">0</div>
+  <div id="cartSidebarBackdrop" class="cart-sidebar-backdrop" hidden></div>
+  <aside id="cartSidebar" class="cart-sidebar" aria-label="Tu carrito de compras" aria-hidden="true">
+    <div class="cart-sidebar-header">
+      <div class="cart-sidebar-title-group">
+        <h3>Tu Carrito</h3>
+        <span id="sidebarCountBadge" class="sidebar-count-badge">0 u.</span>
       </div>
-      <div>
-        <div id="cartTierHint" class="cart-tier-hint">Total Estimado</div>
-        <div id="cartTotal" class="cart-total-val">$0</div>
+      <div class="cart-sidebar-header-actions">
+        <button id="clearCartBtn" type="button" class="sidebar-clear-btn" hidden>Vaciar</button>
+        <button id="closeCartSidebarBtn" type="button" class="modal-close-btn" aria-label="Cerrar carrito">×</button>
       </div>
     </div>
-    <button id="openCheckoutBtn" type="button" class="btn-checkout">
-      <span>Finalizar Pedido</span>
-      <i data-lucide="arrow-right" class="icon-sm"></i>
-    </button>
-  </div>
+    <div id="sidebarDiscountHint" class="cart-sidebar-discount">
+      Sumá productos para activar descuentos por cantidad (hasta 30% OFF).
+    </div>
+    <div id="sidebarItemsList" class="cart-sidebar-items"></div>
+    <div class="cart-sidebar-footer">
+      <div id="sidebarSavingsRow" class="sidebar-savings-row" hidden>
+        <span>Ahorro por cantidad</span>
+        <strong id="sidebarSavingsVal">$0</strong>
+      </div>
+      <div class="sidebar-total-row">
+        <span>Total estimado</span>
+        <strong id="sidebarTotal">$0</strong>
+      </div>
+      <button id="sidebarCheckoutBtn" type="button" class="btn-checkout btn-checkout-full" disabled>
+        <span>Finalizar Pedido</span>
+        <i data-lucide="arrow-right" class="icon-sm"></i>
+      </button>
+    </div>
+  </aside>
 
   <div id="checkoutModal" class="modal-overlay" aria-hidden="true">
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="checkoutTitle">
@@ -255,13 +329,22 @@
         </div>
 
         <div class="input-group">
-          <label for="contacto">WhatsApp o Teléfono de Contacto *</label>
-          <input id="contacto" name="contacto" type="text" required placeholder="Ej: 351 218 2548">
+          <label for="contacto">Tu WhatsApp (para enviarte el link de pago) *</label>
+          <input id="contacto" name="contacto" type="tel" required placeholder="Ej: 351 218 2548">
+        </div>
+
+        <div class="input-group">
+          <label for="clienteEmail">Tu Email (te enviamos copia del pedido) *</label>
+          <input id="clienteEmail" name="email" type="email" required placeholder="Ej: sofia@gmail.com">
         </div>
 
         <div class="input-group">
           <label for="otrosProductos">Preferencias de Colores o Notas (Opcional)</label>
           <textarea id="otrosProductos" name="otrosProductos" rows="2" placeholder="Ej: Tonos neutros o pasteles, zona de envío, horario preferido..."></textarea>
+        </div>
+
+        <div id="checkoutDelayNotice" class="checkout-payment-notice">
+          <strong>💳 Cómo confirmamos tu pedido:</strong> te enviamos copia a tu email y al nuestro, y al tocar el botón se abre WhatsApp para que nos reenvíes el resumen (sin costo). Por ahí te pasamos el <strong>link de pago</strong>: una vez abonado e impactado el pago comenzamos a prepararlo con demora estimada de <strong id="checkoutDelayDays">7 días hábiles</strong> (mínimo 7 días hábiles).
         </div>
 
         <input type="text" id="websiteHp" name="website" autocomplete="off" tabindex="-1" aria-hidden="true" class="hp-field">
@@ -270,18 +353,19 @@
 
         <button id="submitBtn" type="submit" class="btn-checkout btn-checkout-full">
           <i data-lucide="send" class="icon-sm"></i>
-          <span>Confirmar y Enviar por WhatsApp</span>
+          <span>Confirmar y Preparar WhatsApp</span>
         </button>
       </form>
 
       <div id="successScreen" class="success-panel" hidden>
         <h4 id="successTitle">✅ ¡Pedido registrado con éxito!</h4>
-        <p id="successLead" class="success-lead">Revisá el resumen y envialo por WhatsApp para coordinar la entrega.</p>
+        <p id="successLead" class="success-lead">Revisá el resumen y reenvialo por WhatsApp para que te pasemos el link de pago.</p>
+        <p id="successEmailNote" class="success-email-note" hidden></p>
         <pre id="orderReceipt" class="order-receipt"></pre>
         <div class="success-actions">
           <a id="whatsappOrderBtn" href="#" target="_blank" rel="noopener" class="btn-checkout btn-checkout-full">
             <i data-lucide="message-circle" class="icon-sm"></i>
-            <span>Enviar Pedido por WhatsApp</span>
+            <span>Reenviar Pedido por WhatsApp (Gratis)</span>
           </a>
           <div class="success-secondary-row">
             <button id="copyOrderBtn" type="button" class="btn-outline">📋 Copiar resumen</button>
@@ -310,7 +394,7 @@
     </div>
   </div>
 
-  <script src="assets/js/app.js?v=9"></script>
+  <script src="assets/js/app.js?v=15"></script>
 </body>
 
 </html>
