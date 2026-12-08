@@ -1,6 +1,6 @@
 {
   "status": "ok",
-  "generadoEn": "2026-12-08T01:25:25.146725+00:00",
+  "generadoEn": "2026-12-08T01:37:43.785407+00:00",
   "catalogo": [
     {
       "codigo": "P",
@@ -13,7 +13,7 @@
       "off30": 1900,
       "aplicaDescuento": true,
       "stock": 22,
-      "fotoUrl": "",
+      "fotoUrl": "img/mascotas/pequeno.jpeg",
       "activo": true
     },
     {
