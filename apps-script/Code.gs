@@ -660,8 +660,9 @@ function guardarPedido(datos) {
     } else {
       hojaDestino = obtenerHojaMayorista_(ss);
 
-      // Buscar la primera fila vacía en la columna C (Cliente), desde la fila 8
-      const colC = hojaDestino.getRange('C8:C200').getValues();
+      // Buscar la primera fila vacía en la columna C (Cliente), desde la fila 8 hasta fila 1000
+      const maxFilaEscaneo = Math.min(1000, Math.max(8, hojaDestino.getMaxRows ? hojaDestino.getMaxRows() : 1000));
+      const colC = hojaDestino.getRange(8, 3, maxFilaEscaneo - 7, 1).getValues();
       for (let i = 0; i < colC.length; i++) {
         if (colC[i][0] === '' || colC[i][0] === null) {
           filaDestino = 8 + i;
@@ -669,7 +670,7 @@ function guardarPedido(datos) {
         }
       }
       if (filaDestino === null) {
-        filaDestino = Math.max(201, hojaDestino.getLastRow() + 1);
+        filaDestino = Math.max(maxFilaEscaneo + 1, hojaDestino.getLastRow() + 1);
       }
 
       // Columnas B a K: Fecha, Cliente, Contacto, Tipo Combo, P, M, G, GG, Adicionales, Monto Adicional
