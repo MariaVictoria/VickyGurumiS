@@ -756,6 +756,15 @@ function leerPreciosObjeto_(ss) {
   return leerPreciosDetalle_(ss).objeto;
 }
 
+function esCatalogoUnificado_(hojaCatalogo) {
+  if (!hojaCatalogo || hojaCatalogo.getLastRow() < 4 || hojaCatalogo.getLastColumn() < 11) {
+    return false;
+  }
+  const hB3 = String(hojaCatalogo.getRange('B3').getValue() || '').trim().toLowerCase();
+  const hG3 = String(hojaCatalogo.getRange('G3').getValue() || '').trim().toLowerCase();
+  return (hB3 === 'código' || hB3 === 'codigo') && hG3.indexOf('precio') !== -1;
+}
+
 function sincronizarFormulasPreciosYPacks_(ss) {
   const hojaPrecio = ss.getSheetByName('PRECIO');
   const hojaCatalogo = ss.getSheetByName('Catálogo Visual');
@@ -776,13 +785,13 @@ function sincronizarFormulasPreciosYPacks_(ss) {
     'stock', 'foto_url', 'activo',
   ];
 
-  // Preservar foto_url ya cargada y filas personalizadas agregadas por fuera de los 6 códigos base
+  // Preservar foto_url ya cargada y filas personalizadas agregadas en Precios Web
   const colsAct = mapearColumnasPrecios_(hojaPrecios);
   const lastRowP = hojaPrecios.getLastRow();
   const lastColP = Math.max(1, hojaPrecios.getLastColumn());
   const fotosPrevias = {};
-  const filasExtra = [];
-  const baseCodes = { P: true, M: true, G: true, GG: true, pelotaChica: true, pelotaGrande: true };
+  const filasPreviasPorCod = {};
+  const ordenPrevioCod = [];
 
   if (lastRowP >= 2) {
     const valsP = hojaPrecios.getRange(2, 1, lastRowP - 1, lastColP).getValues();
@@ -791,67 +800,156 @@ function sincronizarFormulasPreciosYPacks_(ss) {
       const cod = colsAct.codigo ? String(valsP[i][colsAct.codigo - 1] || '').trim() : '';
       if (!cod) continue;
       const foto = colsAct.foto_url ? String(valsP[i][colsAct.foto_url - 1] || '').trim() : '';
-      if (baseCodes[cod]) {
-        if (foto) fotosPrevias[cod] = foto;
-      } else {
-        const filaMapeada = [];
-        for (let k = 0; k < colsEsperadas.length; k++) {
-          const colIdx = colsAct[colsEsperadas[k]];
-          if (colIdx) {
-            const frm = frmsP[i][colIdx - 1];
-            filaMapeada.push(frm || valsP[i][colIdx - 1]);
-          } else {
-            filaMapeada.push('');
-          }
+      if (foto) fotosPrevias[cod] = foto;
+
+      const filaMapeada = [];
+      for (let k = 0; k < colsEsperadas.length; k++) {
+        const colIdx = colsAct[colsEsperadas[k]];
+        if (colIdx) {
+          const frm = frmsP[i][colIdx - 1];
+          filaMapeada.push(frm || valsP[i][colIdx - 1]);
+        } else {
+          filaMapeada.push('');
         }
-        filasExtra.push(filaMapeada);
+      }
+      if (!filasPreviasPorCod[cod]) {
+        ordenPrevioCod.push(cod);
+      }
+      filasPreviasPorCod[cod] = filaMapeada;
+    }
+  }
+
+  const esUnificado = esCatalogoUnificado_(hojaCatalogo);
+  let todasPrecios = [colsEsperadas];
+  let filasPacks = null;
+  const colsPacks = ['codigo', 'titulo', 'etiqueta', 'descripcion', 'items', 'precio_fijo', 'activo'];
+
+  if (esUnificado) {
+    const catLastRow = hojaCatalogo.getLastRow();
+    const catLastCol = Math.max(11, hojaCatalogo.getLastColumn());
+    const catRows = hojaCatalogo.getRange(1, 1, catLastRow, catLastCol).getValues();
+    const etiquetasBase = { P: 'Tamaño P', M: 'Tamaño M', G: 'Tamaño G', GG: 'Tamaño GG' };
+    const codigosEnCatalogo = {};
+
+    for (let r = 3; r < catRows.length; r++) {
+      const colA = String(catRows[r][0] || '').trim().toLowerCase();
+      if (colA.indexOf('packs web') === 0 || colA.indexOf('combos mayoristas') === 0 || colA === 'código' || colA === 'codigo') {
+        break;
+      }
+      const cod = String(catRows[r][1] || '').trim();
+      if (!cod) continue;
+      const filaExcel = r + 1;
+      codigosEnCatalogo[cod] = true;
+      todasPrecios.push([
+        cod,
+        `='Catálogo Visual'!C${filaExcel}`,
+        etiquetasBase[cod] || '',
+        `='Catálogo Visual'!D${filaExcel}`,
+        `='Catálogo Visual'!E${filaExcel}`,
+        `='Catálogo Visual'!G${filaExcel}`,
+        `='Catálogo Visual'!H${filaExcel}`,
+        `='Catálogo Visual'!I${filaExcel}`,
+        'SI',
+        `='Catálogo Visual'!J${filaExcel}`,
+        fotosPrevias[cod] || '',
+        `='Catálogo Visual'!K${filaExcel}`,
+      ]);
+    }
+
+    for (let i = 0; i < ordenPrevioCod.length; i++) {
+      const codPrev = ordenPrevioCod[i];
+      if (!codigosEnCatalogo[codPrev] && filasPreviasPorCod[codPrev]) {
+        todasPrecios.push(filasPreviasPorCod[codPrev]);
+      }
+    }
+
+    // Buscar sección embebida "Packs Web" dentro de Catálogo Visual
+    let hdrPacksIdx = -1;
+    for (let r = 0; r < catRows.length; r++) {
+      const cA = String(catRows[r][0] || '').trim().toLowerCase();
+      const cB = String(catRows[r][1] || '').trim().toLowerCase();
+      if ((cA === 'código' || cA === 'codigo') && (cB === 'título' || cB === 'titulo')) {
+        hdrPacksIdx = r;
+        break;
+      }
+    }
+    if (hdrPacksIdx !== -1) {
+      const tempPacks = [colsPacks];
+      for (let r = hdrPacksIdx + 1; r < catRows.length; r++) {
+        const codPk = String(catRows[r][0] || '').trim();
+        const lowA = codPk.toLowerCase();
+        if (!codPk || lowA.indexOf('combos mayoristas') === 0 || lowA.indexOf('tarifario') === 0) {
+          break;
+        }
+        const filaPk = r + 1;
+        tempPacks.push([
+          codPk,
+          `='Catálogo Visual'!B${filaPk}`,
+          `='Catálogo Visual'!C${filaPk}`,
+          `='Catálogo Visual'!D${filaPk}`,
+          `='Catálogo Visual'!E${filaPk}`,
+          `='Catálogo Visual'!F${filaPk}`,
+          `='Catálogo Visual'!G${filaPk}`,
+        ]);
+      }
+      if (tempPacks.length > 1) {
+        filasPacks = tempPacks;
+      }
+    }
+  } else {
+    const baseCodes = { P: true, M: true, G: true, GG: true, pelotaChica: true, pelotaGrande: true };
+    const refP = function (filaPrecio, filaCat, filaStk, cod, cat, etq, prod, desc, fallbackBase, fallback30, fallbackStk) {
+      let pBase = fallbackBase;
+      let p30 = fallback30;
+      if (hojaPrecio && filaPrecio) {
+        pBase = `=PRECIO!E${filaPrecio}`;
+        p30 = `=PRECIO!F${filaPrecio}`;
+      } else if (hojaCatalogo) {
+        pBase = `='Catálogo Visual'!E${filaCat}`;
+        p30 = `='Catálogo Visual'!F${filaCat}`;
+      }
+      const p15 = (hojaPrecio || hojaCatalogo) ? '' : Math.round((fallbackBase * 0.85) / 50) * 50;
+      const stk = hojaStock ? `='Stock e Inventario'!G${filaStk}` : fallbackStk;
+      const act = hojaCatalogo ? `='Catálogo Visual'!G${filaCat}` : 'SI';
+      return [cod, cat, etq, prod, desc, pBase, p15, p30, 'SI', stk, fotosPrevias[cod] || '', act];
+    };
+
+    todasPrecios = [
+      colsEsperadas,
+      refP(3, 4, 8, 'P', 'Elegí por tamaño', 'Tamaño P', 'Pequeño', 'Ideal para gatos, cachorros y mascotas chicas.', 2800, 1900, 25),
+      refP(4, 5, 9, 'M', 'Elegí por tamaño', 'Tamaño M', 'Mediano', 'El clásico todoterreno para mascotas medianas y juegos diarios.', 3800, 2600, 25),
+      refP(5, 6, 10, 'G', 'Elegí por tamaño', 'Tamaño G', 'Grande', 'Trenzado reforzado de trapillo para juegos intensos y tironeos.', 6800, 4700, 15),
+      refP(6, 7, 11, 'GG', 'Elegí por tamaño', 'Tamaño GG', 'Gigante', 'Formato extra resistente pensado para mascotas grandes y con mucha energía.', 8500, 5900, 10),
+      refP(null, 8, 12, 'pelotaChica', 'Pelotas de Trapillo', '', 'Pelota Chica / Mediana', 'Liviana, ideal para gatos y mascotas chicas; rebota suave y no raya pisos.', 3200, 2200, 12),
+      refP(null, 9, 13, 'pelotaGrande', 'Pelotas de Trapillo', '', 'Pelota Grande XL', 'Tamaño XL tejido compacto para mascotas medianas y grandes.', 5200, 3600, 8),
+    ];
+
+    for (let i = 0; i < ordenPrevioCod.length; i++) {
+      const codPrev = ordenPrevioCod[i];
+      if (!baseCodes[codPrev] && filasPreviasPorCod[codPrev]) {
+        todasPrecios.push(filasPreviasPorCod[codPrev]);
       }
     }
   }
 
-  const refP = function (filaPrecio, filaCat, filaStk, cod, cat, etq, prod, desc, fallbackBase, fallback30, fallbackStk) {
-    let pBase = fallbackBase;
-    let p30 = fallback30;
-    if (hojaPrecio && filaPrecio) {
-      pBase = `=PRECIO!E${filaPrecio}`;
-      p30 = `=PRECIO!F${filaPrecio}`;
-    } else if (hojaCatalogo) {
-      pBase = `='Catálogo Visual'!E${filaCat}`;
-      p30 = `='Catálogo Visual'!F${filaCat}`;
-    }
-    const p15 = (hojaPrecio || hojaCatalogo) ? '' : Math.round((fallbackBase * 0.85) / 50) * 50;
-    const stk = hojaStock ? `='Stock e Inventario'!G${filaStk}` : fallbackStk;
-    const act = hojaCatalogo ? `='Catálogo Visual'!G${filaCat}` : 'SI';
-    return [cod, cat, etq, prod, desc, pBase, p15, p30, 'SI', stk, fotosPrevias[cod] || '', act];
-  };
-
-  const filasBase = [
-    colsEsperadas,
-    refP(3, 4, 8, 'P', 'Elegí por tamaño', 'Tamaño P', 'Pequeño', 'Ideal para gatos, cachorros y mascotas chicas.', 2800, 1900, 25),
-    refP(4, 5, 9, 'M', 'Elegí por tamaño', 'Tamaño M', 'Mediano', 'El clásico todoterreno para mascotas medianas y juegos diarios.', 3800, 2600, 25),
-    refP(5, 6, 10, 'G', 'Elegí por tamaño', 'Tamaño G', 'Grande', 'Trenzado reforzado de trapillo para juegos intensos y tironeos.', 6800, 4700, 15),
-    refP(6, 7, 11, 'GG', 'Elegí por tamaño', 'Tamaño GG', 'Gigante', 'Formato extra resistente pensado para mascotas grandes y con mucha energía.', 8500, 5900, 10),
-    refP(null, 8, 12, 'pelotaChica', 'Pelotas de Trapillo', '', 'Pelota Chica / Mediana', 'Liviana, ideal para gatos y mascotas chicas; rebota suave y no raya pisos.', 3200, 2200, 12),
-    refP(null, 9, 13, 'pelotaGrande', 'Pelotas de Trapillo', '', 'Pelota Grande XL', 'Tamaño XL tejido compacto para mascotas medianas y grandes.', 5200, 3600, 8),
-  ];
-  const todasPrecios = filasBase.concat(filasExtra);
   hojaPrecios.clearContents();
   hojaPrecios.getRange(1, 1, todasPrecios.length, colsEsperadas.length).setValues(todasPrecios);
   hojaPrecios.setFrozenRows(1);
 
   const hojaPacks = obtenerOCrearHojaPacks_(ss);
-  const colsPacks = ['codigo', 'titulo', 'etiqueta', 'descripcion', 'items', 'precio_fijo', 'activo'];
-  const filasPacks = [
-    colsPacks,
-    ['pack_surtido', 'Mix Parejo (x20)', '30% OFF aplicado', '5 de cada tamaño (equilibrado: 5 Pequeños + 5 Medianos + 5 Grandes + 5 Gigantes).', 'P:5, M:5, G:5, GG:5', '', 'SI'],
-    ['pack_variado', 'Mix Comercial (x20)', '30% OFF aplicado', 'Mayor rotación (8 Pequeños + 6 Medianos + 4 Grandes + 2 Gigantes).', 'P:8, M:6, G:4, GG:2', '', 'SI'],
-  ];
+  if (!filasPacks) {
+    filasPacks = [
+      colsPacks,
+      ['pack_surtido', 'Mix Parejo (x20)', '30% OFF aplicado', '5 de cada tamaño (equilibrado: 5 Pequeños + 5 Medianos + 5 Grandes + 5 Gigantes).', 'P:5, M:5, G:5, GG:5', '', 'SI'],
+      ['pack_variado', 'Mix Comercial (x20)', '30% OFF aplicado', 'Mayor rotación (8 Pequeños + 6 Medianos + 4 Grandes + 2 Gigantes).', 'P:8, M:6, G:4, GG:2', '', 'SI'],
+    ];
+  }
   hojaPacks.clearContents();
   hojaPacks.getRange(1, 1, filasPacks.length, colsPacks.length).setValues(filasPacks);
   hojaPacks.setFrozenRows(1);
 
   SpreadsheetApp.flush();
-  return { vinculado: true, filasPrecios: todasPrecios.length - 1, filasPacks: filasPacks.length - 1 };
+  return { vinculado: true, unificado: esUnificado, filasPrecios: todasPrecios.length - 1, filasPacks: filasPacks.length - 1 };
 }
 
 function sincronizarPreciosConExcel() {
@@ -883,7 +981,12 @@ function probarConexionYCrearDB() {
 
   const detalle = leerPreciosDetalle_(ss);
   const packs = leerPacksActivos_(ss);
-  const resumenPrecios = detalle.catalogo.map((p) => p.codigo + ': $' + p.base + ' / 30% $' + p.off30 + ' (stk ' + p.stock + ')');
+  const hojaCatalogo = ss.getSheetByName('Catálogo Visual');
+  const origenPrecios = esCatalogoUnificado_(hojaCatalogo)
+    ? 'Catálogo Visual Unificado (G/H/I/J/K + Packs)'
+    : (ss.getSheetByName('PRECIO') ? 'PRECIO (P..GG) + Catálogo Visual (Pelotas)' : 'Catálogo Visual');
+  const resumenPrecios = detalle.catalogo.map((p) => p.codigo + ': $' + p.base + ' / 15% $' + p.off15 + ' / 30% $' + p.off30 + ' (stk ' + p.stock + ')');
+  const resumenPacks = packs.map((pk) => pk.titulo + ': ' + (pk.precioFijo ? ('$' + pk.precioFijo) : 'Auto'));
 
   const resumen = {
     ok: true,
@@ -892,10 +995,11 @@ function probarConexionYCrearDB() {
     gid: hoja.getSheetId(),
     hojaPrecios: PRECIOS_SHEET_NAME,
     hojaPacks: PACKS_SHEET_NAME,
-    origenPrecios: ss.getSheetByName('PRECIO') ? 'PRECIO (P..GG) + Catálogo Visual (Pelotas)' : 'Catálogo Visual',
+    origenPrecios: origenPrecios,
     productosActivos: detalle.catalogo.length,
     packsActivos: packs.length,
     resumenPrecios: resumenPrecios,
+    resumenPacks: resumenPacks,
     adminTokenConfigurado: Boolean(PropertiesService.getScriptProperties().getProperty('ADMIN_TOKEN')),
     driveFolder: carpeta.getName(),
     driveUrl: carpeta.getUrl(),

@@ -1,32 +1,118 @@
 {
   "status": "ok",
-  "generadoEn": "2026-12-08T02:19:25.918575+00:00",
+  "generadoEn": "2026-12-08T03:09:22.775567+00:00",
   "catalogo": [
     {
       "codigo": "P",
       "categoria": "Elegí por tamaño",
-      "etiqueta": "",
-      "producto": "Pequeño",
-      "descripcion": "",
-      "base": 2800,
-      "off15": 2400,
-      "off30": 1900,
+      "etiqueta": "Tamaño P",
+      "producto": "Pequeño (gatos / cachorros)",
+      "descripcion": "Ideal para gatos y cachorros. Tejido artesanal en trapillo resistente.",
+      "base": 3600,
+      "off15": 3100,
+      "off30": 2600,
       "aplicaDescuento": true,
-      "stock": 25,
+      "stock": 22,
+      "fotoUrl": "img/mascotas/pequeno.jpeg",
+      "activo": true
+    },
+    {
+      "codigo": "M",
+      "categoria": "Elegí por tamaño",
+      "etiqueta": "Tamaño M",
+      "producto": "Mediano (perros chicos)",
+      "descripcion": "Ideal para perros chicos. Mordillo trenzado suave y lavable.",
+      "base": 4100,
+      "off15": 3500,
+      "off30": 2900,
+      "aplicaDescuento": true,
+      "stock": 24,
+      "fotoUrl": "",
+      "activo": true
+    },
+    {
+      "codigo": "G",
+      "categoria": "Elegí por tamaño",
+      "etiqueta": "Tamaño G",
+      "producto": "Grande (perros medianos)",
+      "descripcion": "Ideal para perros medianos. Mayor grosor y resistencia.",
+      "base": 7200,
+      "off15": 6200,
+      "off30": 5100,
+      "aplicaDescuento": true,
+      "stock": 13,
+      "fotoUrl": "",
+      "activo": true
+    },
+    {
+      "codigo": "GG",
+      "categoria": "Elegí por tamaño",
+      "etiqueta": "Tamaño GG",
+      "producto": "Gigante (perros grandes/mordida fuerte)",
+      "descripcion": "Para perros grandes o mordida fuerte. Trenzado extra reforzado.",
+      "base": 8000,
+      "off15": 6800,
+      "off30": 5600,
+      "aplicaDescuento": true,
+      "stock": 10,
+      "fotoUrl": "",
+      "activo": true
+    },
+    {
+      "codigo": "pelotaChica",
+      "categoria": "Pelotas de Trapillo",
+      "etiqueta": "",
+      "producto": "Pelota de Trapillo (Chica / Mediana)",
+      "descripcion": "Pelota tejida artesanalmente en trapillo, ideal para lanzar y morder.",
+      "base": 3200,
+      "off15": 2800,
+      "off30": 2300,
+      "aplicaDescuento": true,
+      "stock": 12,
+      "fotoUrl": "",
+      "activo": true
+    },
+    {
+      "codigo": "pelotaGrande",
+      "categoria": "Pelotas de Trapillo",
+      "etiqueta": "",
+      "producto": "Pelota de Trapillo (Grande)",
+      "descripcion": "Pelota tejida XL para perros medianos y grandes, rebote suave.",
+      "base": 5200,
+      "off15": 4500,
+      "off30": 3700,
+      "aplicaDescuento": true,
+      "stock": 8,
       "fotoUrl": "",
       "activo": true
     }
   ],
   "packs": [
     {
-      "codigo": "pk1",
-      "titulo": "Mix Test",
+      "codigo": "pack_surtido",
+      "titulo": "Mix Parejo (x20)",
       "etiqueta": "30% OFF aplicado",
-      "descripcion": "",
+      "descripcion": "5 de cada tamaño (equilibrado: 5 Pequeños + 5 Medianos + 5 Grandes + 5 Gigantes).",
       "items": {
-        "P": 2
+        "P": 5,
+        "M": 5,
+        "G": 5,
+        "GG": 5
       },
-      "precioFijo": null
+      "precioFijo": 81000
+    },
+    {
+      "codigo": "pack_variado",
+      "titulo": "Mix Comercial (x20)",
+      "etiqueta": "30% OFF aplicado",
+      "descripcion": "Mayor rotación (8 Pequeños + 6 Medianos + 4 Grandes + 2 Gigantes).",
+      "items": {
+        "P": 8,
+        "M": 6,
+        "G": 4,
+        "GG": 2
+      },
+      "precioFijo": 69800
     }
   ]
 }
