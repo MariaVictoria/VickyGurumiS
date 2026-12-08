@@ -74,10 +74,18 @@
     return SVG_KNOWN[codigo] || PLACEHOLDER_SVG_URI;
   }
 
+  function optimizarUrlFoto(url) {
+    // Fotos de Drive (lh3.googleusercontent.com/d/ID): pedirlas redimensionadas para carga rápida
+    if (/^https:\/\/lh3\.googleusercontent\.com\/d\/[^=?]+$/i.test(url)) {
+      return url + '=w900';
+    }
+    return url;
+  }
+
   function getPrimaryImg(item) {
     const foto = String(item.fotoUrl || '').trim();
     if (foto && (/^(https?:|img\/|assets\/)/i).test(foto)) {
-      return foto;
+      return optimizarUrlFoto(foto);
     }
     return `img/mascotas/${imgSlug(item.codigo)}.jpg`;
   }
@@ -151,10 +159,45 @@
     }
   }
 
+  const TRAMOS_DESCUENTO = [
+    { min: 20, pct: 30, key: 'off30' },
+    { min: 15, pct: 22, key: 'off22' },
+    { min: 10, pct: 15, key: 'off15' },
+    { min: 9, pct: 13, key: 'off13' },
+    { min: 7, pct: 11, key: 'off11' },
+    { min: 5, pct: 8, key: 'off8' },
+    { min: 3, pct: 5, key: 'off5' },
+  ];
+
+  function precioTramoItem(item, tier) {
+    const unitBase = Number(item.base) || 0;
+    if (!item.aplicaDescuento || !tier || tier.pct === 0) return unitBase;
+    const explicit = Number(item[tier.key]);
+    if (explicit > 0) return explicit;
+    return Math.ceil(Math.round(unitBase * (100 - tier.pct)) / 10000) * 100;
+  }
+
   function obtenerTier(totalConDescuento) {
-    if (totalConDescuento >= 20) return { pct: 30, key: 'off30' };
-    if (totalConDescuento >= 10) return { pct: 15, key: 'off15' };
-    return { pct: 0, key: 'base' };
+    for (let i = 0; i < TRAMOS_DESCUENTO.length; i++) {
+      if (totalConDescuento >= TRAMOS_DESCUENTO[i].min) {
+        const prev = i > 0 ? TRAMOS_DESCUENTO[i - 1] : null;
+        return {
+          min: TRAMOS_DESCUENTO[i].min,
+          pct: TRAMOS_DESCUENTO[i].pct,
+          key: TRAMOS_DESCUENTO[i].key,
+          nextMin: prev ? prev.min : null,
+          nextPct: prev ? prev.pct : null,
+        };
+      }
+    }
+    const primero = TRAMOS_DESCUENTO[TRAMOS_DESCUENTO.length - 1];
+    return {
+      min: 1,
+      pct: 0,
+      key: 'base',
+      nextMin: primero.min,
+      nextPct: primero.pct,
+    };
   }
 
   function calcularTotales() {
@@ -179,7 +222,7 @@
       if (c <= 0) return;
 
       const unitBase = Number(item.base) || 0;
-      const unitFinal = item.aplicaDescuento ? (Number(item[tier.key]) || unitBase) : unitBase;
+      const unitFinal = precioTramoItem(item, tier);
 
       subtotalBase += c * unitBase;
       subtotalFinal += c * unitFinal;
@@ -232,7 +275,7 @@
             const primarySrc = escapeHtml(getPrimaryImg(item));
             const fallbackSrc = escapeHtml(getFallbackImg(code));
             const wholesaleText = item.aplicaDescuento
-              ? `20+ u.: ${formatARS(item.off30)}`
+              ? `3+: ${formatARS(precioTramoItem(item, { pct: 5, key: 'off5' }))} · 20+: ${formatARS(precioTramoItem(item, { pct: 30, key: 'off30' }))}`
               : 'Precio directo';
 
             return `
@@ -420,7 +463,7 @@
       const oldEl = document.getElementById('oldPrice-' + k);
       const wholesaleEl = document.getElementById('wholesale-' + k);
 
-      const unitPrice = item.aplicaDescuento ? item[tier.key] : item.base;
+      const unitPrice = precioTramoItem(item, tier);
       if (valEl) valEl.textContent = String(c);
       if (cardEl) cardEl.classList.toggle('product-has-qty', c > 0);
       if (priceEl) priceEl.textContent = formatARS(unitPrice);
@@ -429,14 +472,16 @@
         oldEl.hidden = !item.aplicaDescuento || tier.pct === 0;
       }
       if (wholesaleEl) {
+        const p30 = precioTramoItem(item, { pct: 30, key: 'off30' });
+        const p5 = precioTramoItem(item, { pct: 5, key: 'off5' });
         if (!item.aplicaDescuento) {
           wholesaleEl.textContent = 'Precio directo';
         } else if (tier.pct === 30) {
           wholesaleEl.textContent = '30% OFF activo';
-        } else if (tier.pct === 15) {
-          wholesaleEl.textContent = `15% OFF · 20+: ${formatARS(item.off30)}`;
+        } else if (tier.pct > 0) {
+          wholesaleEl.textContent = `${tier.pct}% OFF · 20+: ${formatARS(p30)}`;
         } else {
-          wholesaleEl.textContent = `10+: ${formatARS(item.off15)} · 20+: ${formatARS(item.off30)}`;
+          wholesaleEl.textContent = `3+: ${formatARS(p5)} · 20+: ${formatARS(p30)}`;
         }
       }
       actualizarStockCard(item);
@@ -459,10 +504,10 @@
     if (cartTierHint) {
       if (tier.pct === 30) {
         cartTierHint.textContent = `30% OFF aplicado · Ahorrás ${formatARS(ahorro)}`;
-      } else if (tier.pct === 15) {
-        cartTierHint.textContent = `15% OFF activo · Sumá ${20 - totalConDescuento} u. para 30% OFF`;
-      } else if (totalConDescuento > 0) {
-        cartTierHint.textContent = `Sumá ${10 - totalConDescuento} u. más para activar 15% OFF`;
+      } else if (tier.pct > 0 && tier.nextMin) {
+        cartTierHint.textContent = `${tier.pct}% OFF activo · Sumá ${tier.nextMin - totalConDescuento} u. para ${tier.nextPct}% OFF`;
+      } else if (totalConDescuento > 0 && tier.nextMin) {
+        cartTierHint.textContent = `Sumá ${tier.nextMin - totalConDescuento} u. más para activar ${tier.nextPct}% OFF`;
       } else {
         cartTierHint.textContent = 'Total Estimado';
       }
@@ -481,7 +526,7 @@
     catalogo.forEach((item) => {
       const c = Number(cantidades[item.codigo]) || 0;
       if (c <= 0) return;
-      const unit = item.aplicaDescuento ? item[info.tier.key] : item.base;
+      const unit = precioTramoItem(item, info.tier);
       const sub = c * unit;
       lines.push(
         `<li class="summary-item-line"><span>${c}x ${escapeHtml(item.producto)}</span><strong>${formatARS(sub)}</strong></li>`
@@ -571,8 +616,8 @@
     const packCoincide = encontrarPackCoincidente();
     if (packCoincide) return packCoincide.titulo;
     if (info.tier.pct === 30) return 'Surtido 30% OFF (20+ u.)';
-    if (info.tier.pct === 15) return 'Surtido 15% OFF (10-19 u.)';
-    return 'Por unidad (1-9 u.)';
+    if (info.tier.pct > 0) return `Escala ${info.tier.pct}% OFF (${info.tier.min}+ u.)`;
+    return 'Por unidad (1-2 u.)';
   }
 
   function construirResumenMascotas(payload, info, pedidoId) {

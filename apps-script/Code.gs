@@ -36,6 +36,31 @@ const DRIVE_DB_JSON_NAME = 'base_datos_pedidos.json';
 const DRIVE_DB_CSV_NAME = 'base_datos_pedidos.csv';
 const DRIVE_CATALOGO_JSON_NAME = 'catalogo_backup.json';
 
+const TRAMOS_DESCUENTO = [
+  { min: 20, pct: 30, key: 'off30' },
+  { min: 15, pct: 22, key: 'off22' },
+  { min: 10, pct: 15, key: 'off15' },
+  { min: 9, pct: 13, key: 'off13' },
+  { min: 7, pct: 11, key: 'off11' },
+  { min: 5, pct: 8, key: 'off8' },
+  { min: 3, pct: 5, key: 'off5' },
+];
+
+function redondearArriba100_(valor) {
+  const n = Number(valor) || 0;
+  if (n <= 0) return 0;
+  return Math.ceil(Math.round(n * 100) / 10000) * 100;
+}
+
+function obtenerTramoDescuento_(cantConDesc) {
+  for (let i = 0; i < TRAMOS_DESCUENTO.length; i++) {
+    if (cantConDesc >= TRAMOS_DESCUENTO[i].min) {
+      return TRAMOS_DESCUENTO[i];
+    }
+  }
+  return { min: 1, pct: 0, key: 'base' };
+}
+
 function jsonResponse_(payload) {
   return ContentService
     .createTextOutput(JSON.stringify(payload))
@@ -332,8 +357,9 @@ function guardarPedido(datos) {
         if (item.aplicaDescuento) totalConDescuento += cant;
       }
 
-      // Recalcular totales reales del lado del servidor con los precios actuales de Precios Web
-      const tierKey = totalConDescuento >= 20 ? 'off30' : (totalConDescuento >= 10 ? 'off15' : 'base');
+      // Recalcular totales reales del lado del servidor con los precios actuales de Precios Web (escala 3..20+ u.)
+      const tier = obtenerTramoDescuento_(totalConDescuento);
+      const tierKey = tier.key;
       let totalRecalculado = 0;
       let montoAdicionalReal = 0;
       const listaExtrasReales = [];
@@ -520,6 +546,7 @@ function obtenerOCrearHojaPrecios_(ss) {
     'codigo', 'categoria', 'etiqueta', 'producto', 'descripcion',
     'precio_base', 'precio_15_off', 'precio_30_off', 'aplica_descuento',
     'stock', 'foto_url', 'activo',
+    'precio_5_off', 'precio_8_off', 'precio_11_off', 'precio_13_off', 'precio_22_off',
   ];
   if (!hoja) {
     hoja = ss.insertSheet(PRECIOS_SHEET_NAME);
@@ -638,7 +665,12 @@ function leerPreciosDetalle_(ss) {
 
     const nombre = cols.producto ? (String(row[cols.producto - 1] || '').trim() || codigo) : codigo;
     const base = cols.precio_base ? parsearNumero_(row[cols.precio_base - 1]) : 0;
+    const raw5 = cols.precio_5_off ? parsearNumero_(row[cols.precio_5_off - 1]) : 0;
+    const raw8 = cols.precio_8_off ? parsearNumero_(row[cols.precio_8_off - 1]) : 0;
+    const raw11 = cols.precio_11_off ? parsearNumero_(row[cols.precio_11_off - 1]) : 0;
+    const raw13 = cols.precio_13_off ? parsearNumero_(row[cols.precio_13_off - 1]) : 0;
     const raw15 = cols.precio_15_off ? parsearNumero_(row[cols.precio_15_off - 1]) : 0;
+    const raw22 = cols.precio_22_off ? parsearNumero_(row[cols.precio_22_off - 1]) : 0;
     const raw30 = cols.precio_30_off ? parsearNumero_(row[cols.precio_30_off - 1]) : 0;
     const rawFoto = cols.foto_url ? String(row[cols.foto_url - 1] || '').trim() : '';
     const rawStockCell = cols.stock ? row[cols.stock - 1] : '';
@@ -656,8 +688,18 @@ function leerPreciosDetalle_(ss) {
     const rawDesc = cols.descripcion ? String(row[cols.descripcion - 1] || '').trim() : '';
     const descripcion = rawDesc || descDefault[codigo] || '';
 
-    const off15 = aplicaDescuento ? (raw15 > 0 ? raw15 : Math.round((base * 0.85) / 50) * 50) : base;
-    const off30 = aplicaDescuento ? (raw30 > 0 ? raw30 : Math.round((base * 0.70) / 50) * 50) : base;
+    const calcDesc = function (rawVal, pct) {
+      if (!aplicaDescuento) return base;
+      if (rawVal > 0) return rawVal;
+      return redondearArriba100_(Math.round(base * (100 - pct)) / 100);
+    };
+    const off5 = calcDesc(raw5, 5);
+    const off8 = calcDesc(raw8, 8);
+    const off11 = calcDesc(raw11, 11);
+    const off13 = calcDesc(raw13, 13);
+    const off15 = calcDesc(raw15, 15);
+    const off22 = calcDesc(raw22, 22);
+    const off30 = calcDesc(raw30, 30);
 
     if (base > 0) {
       const entryObj = {
@@ -667,7 +709,12 @@ function leerPreciosDetalle_(ss) {
         producto: nombre,
         descripcion: descripcion,
         base: base,
+        off5: off5,
+        off8: off8,
+        off11: off11,
+        off13: off13,
         off15: off15,
+        off22: off22,
         off30: off30,
         aplicaDescuento: aplicaDescuento,
         stock: stock,
@@ -679,7 +726,12 @@ function leerPreciosDetalle_(ss) {
         row: i + 2,
         nombre: nombre,
         base: base,
+        off5: off5,
+        off8: off8,
+        off11: off11,
+        off13: off13,
         off15: off15,
+        off22: off22,
         off30: off30,
         aplicaDescuento: aplicaDescuento,
         stock: stock,
@@ -765,6 +817,91 @@ function esCatalogoUnificado_(hojaCatalogo) {
   return (hB3 === 'código' || hB3 === 'codigo') && hG3.indexOf('precio') !== -1;
 }
 
+function hexMd5_(bytes) {
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, bytes)
+    .map(function (b) { return ('0' + (b & 0xff).toString(16)).slice(-2); })
+    .join('');
+}
+
+function guardarFotoEnDrive_(codigo, bytes, mimeType) {
+  const extMap = { 'image/jpeg': '.jpg', 'image/jpg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif' };
+  const mime = String(mimeType || 'image/jpeg').toLowerCase();
+  const ext = extMap[mime] || '.jpg';
+  const mimeFinal = extMap[mime] ? mime : 'image/jpeg';
+  const slug = String(codigo).replace(/[^A-Za-z0-9_-]/g, '_');
+  const carpetaFotos = obtenerOCrearCarpetaFotos_();
+
+  // Elimina fotos previas de ese código para mantener la carpeta limpia
+  const viejos = carpetaFotos.getFiles();
+  while (viejos.hasNext()) {
+    const f = viejos.next();
+    if (f.getName().indexOf(slug + '_foto.') === 0) {
+      f.setTrashed(true);
+    }
+  }
+
+  const blob = Utilities.newBlob(bytes, mimeFinal, slug + '_foto' + ext);
+  const archivo = carpetaFotos.createFile(blob);
+  archivo.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  return { fotoUrl: 'https://lh3.googleusercontent.com/d/' + archivo.getId(), fileId: archivo.getId() };
+}
+
+/**
+ * Lee las imágenes insertadas "en celda" (columna A de Catálogo Visual), las publica en Drive
+ * (carpeta fotos_catalogo) y devuelve { fotos: {codigo: url}, resumen }.
+ * Nunca falla: ante cualquier problema deja foto_url como estaba.
+ */
+function importarImagenesCeldasCatalogo_(hoja, catRows, desdeIdx, hastaIdx, fotosPrevias) {
+  const salida = { fotos: {}, resumen: { importadas: 0, sinCambios: 0, errores: [] } };
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const valoresA = hoja.getRange(desdeIdx + 1, 1, Math.max(1, hastaIdx - desdeIdx), 1).getValues();
+    for (let i = 0; i < valoresA.length; i++) {
+      const celda = valoresA[i][0];
+      const cod = String((catRows[desdeIdx + i] || [])[1] || '').trim();
+      if (!cod || !celda || typeof celda !== 'object' || typeof celda.getContentUrl !== 'function') continue;
+      try {
+        let blob = null;
+        const contentUrl = celda.getContentUrl();
+        if (contentUrl) {
+          const resp = UrlFetchApp.fetch(contentUrl, {
+            headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },
+            muteHttpExceptions: true,
+          });
+          if (resp.getResponseCode() === 200) blob = resp.getBlob();
+        }
+        if (!blob) {
+          const urlOrigen = typeof celda.getUrl === 'function' ? String(celda.getUrl() || '') : '';
+          if (/^https?:\/\//i.test(urlOrigen)) {
+            const resp2 = UrlFetchApp.fetch(urlOrigen, { muteHttpExceptions: true });
+            if (resp2.getResponseCode() === 200) blob = resp2.getBlob();
+          }
+        }
+        if (!blob) {
+          salida.resumen.errores.push(cod + ': no se pudo leer la imagen de la celda');
+          continue;
+        }
+        const bytes = blob.getBytes();
+        const hash = hexMd5_(bytes);
+        const claveHash = 'IMG_HASH_' + cod;
+        if (props.getProperty(claveHash) === hash && fotosPrevias[cod]) {
+          salida.resumen.sinCambios++;
+          continue;
+        }
+        const guardada = guardarFotoEnDrive_(cod, bytes, blob.getContentType());
+        salida.fotos[cod] = guardada.fotoUrl;
+        props.setProperty(claveHash, hash);
+        salida.resumen.importadas++;
+      } catch (errImg) {
+        salida.resumen.errores.push(cod + ': ' + (errImg && errImg.message ? errImg.message : String(errImg)));
+      }
+    }
+  } catch (errGlobal) {
+    salida.resumen.errores.push('general: ' + (errGlobal && errGlobal.message ? errGlobal.message : String(errGlobal)));
+  }
+  return salida;
+}
+
 function sincronizarFormulasPreciosYPacks_(ss) {
   const hojaPrecio = ss.getSheetByName('PRECIO');
   const hojaCatalogo = ss.getSheetByName('Catálogo Visual');
@@ -783,6 +920,7 @@ function sincronizarFormulasPreciosYPacks_(ss) {
     'codigo', 'categoria', 'etiqueta', 'producto', 'descripcion',
     'precio_base', 'precio_15_off', 'precio_30_off', 'aplica_descuento',
     'stock', 'foto_url', 'activo',
+    'precio_5_off', 'precio_8_off', 'precio_11_off', 'precio_13_off', 'precio_22_off',
   ];
 
   // Preservar foto_url ya cargada y filas personalizadas agregadas en Precios Web
@@ -790,7 +928,9 @@ function sincronizarFormulasPreciosYPacks_(ss) {
   const lastRowP = hojaPrecios.getLastRow();
   const lastColP = Math.max(1, hojaPrecios.getLastColumn());
   const fotosPrevias = {};
+  const fotosPreviasPorNombre = {};
   const filasPreviasPorCod = {};
+  let resumenImagenes = null;
   const ordenPrevioCod = [];
 
   if (lastRowP >= 2) {
@@ -800,7 +940,11 @@ function sincronizarFormulasPreciosYPacks_(ss) {
       const cod = colsAct.codigo ? String(valsP[i][colsAct.codigo - 1] || '').trim() : '';
       if (!cod) continue;
       const foto = colsAct.foto_url ? String(valsP[i][colsAct.foto_url - 1] || '').trim() : '';
-      if (foto) fotosPrevias[cod] = foto;
+      if (foto) {
+        fotosPrevias[cod] = foto;
+        const nomPrev = colsAct.producto ? String(valsP[i][colsAct.producto - 1] || '').trim().toLowerCase() : '';
+        if (nomPrev) fotosPreviasPorNombre[nomPrev] = foto;
+      }
 
       const filaMapeada = [];
       for (let k = 0; k < colsEsperadas.length; k++) {
@@ -831,17 +975,33 @@ function sincronizarFormulasPreciosYPacks_(ss) {
     const etiquetasBase = { P: 'Tamaño P', M: 'Tamaño M', G: 'Tamaño G', GG: 'Tamaño GG' };
     const codigosEnCatalogo = {};
 
+    // Fin de la sección de productos (antes del bloque "Packs Web")
+    let finProductos = catRows.length;
     for (let r = 3; r < catRows.length; r++) {
-      const colA = String(catRows[r][0] || '').trim().toLowerCase();
-      if (colA.indexOf('packs web') === 0 || colA.indexOf('combos mayoristas') === 0 || colA === 'código' || colA === 'codigo') {
+      const colA0 = String(catRows[r][0] || '').trim().toLowerCase();
+      if (colA0.indexOf('packs web') === 0 || colA0.indexOf('combos mayoristas') === 0 || colA0 === 'código' || colA0 === 'codigo') {
+        finProductos = r;
         break;
       }
+    }
+
+    // Imágenes insertadas "en celda" (col. A) -> se publican en Drive y quedan en foto_url
+    const imagenesCeldas = importarImagenesCeldasCatalogo_(hojaCatalogo, catRows, 3, finProductos, fotosPrevias);
+    resumenImagenes = imagenesCeldas.resumen;
+
+    // TODAS las filas del catálogo (incluidas las vacías de autollenado) quedan vinculadas por fórmula:
+    // cuando cargues un producto nuevo en el Excel/Sheet, aparece solo en la web.
+    for (let r = 3; r < finProductos; r++) {
       const cod = String(catRows[r][1] || '').trim();
-      if (!cod) continue;
+      const nombreFila = String(catRows[r][3] || '').trim().toLowerCase();
       const filaExcel = r + 1;
-      codigosEnCatalogo[cod] = true;
+      if (cod) codigosEnCatalogo[cod] = true;
+      const fotoFila = cod
+        ? (imagenesCeldas.fotos[cod] || fotosPrevias[cod] || fotosPreviasPorNombre[nombreFila] || '')
+        : '';
+      const tieneEscalaExtra = catLastCol >= 16;
       todasPrecios.push([
-        cod,
+        `='Catálogo Visual'!B${filaExcel}`,
         `='Catálogo Visual'!C${filaExcel}`,
         etiquetasBase[cod] || '',
         `='Catálogo Visual'!D${filaExcel}`,
@@ -851,8 +1011,13 @@ function sincronizarFormulasPreciosYPacks_(ss) {
         `='Catálogo Visual'!I${filaExcel}`,
         'SI',
         `='Catálogo Visual'!J${filaExcel}`,
-        fotosPrevias[cod] || '',
+        fotoFila,
         `='Catálogo Visual'!K${filaExcel}`,
+        tieneEscalaExtra ? `='Catálogo Visual'!L${filaExcel}` : '',
+        tieneEscalaExtra ? `='Catálogo Visual'!M${filaExcel}` : '',
+        tieneEscalaExtra ? `='Catálogo Visual'!N${filaExcel}` : '',
+        tieneEscalaExtra ? `='Catálogo Visual'!O${filaExcel}` : '',
+        tieneEscalaExtra ? `='Catálogo Visual'!P${filaExcel}` : '',
       ]);
     }
 
@@ -911,7 +1076,7 @@ function sincronizarFormulasPreciosYPacks_(ss) {
       const p15 = (hojaPrecio || hojaCatalogo) ? '' : Math.round((fallbackBase * 0.85) / 50) * 50;
       const stk = hojaStock ? `='Stock e Inventario'!G${filaStk}` : fallbackStk;
       const act = hojaCatalogo ? `='Catálogo Visual'!G${filaCat}` : 'SI';
-      return [cod, cat, etq, prod, desc, pBase, p15, p30, 'SI', stk, fotosPrevias[cod] || '', act];
+      return [cod, cat, etq, prod, desc, pBase, p15, p30, 'SI', stk, fotosPrevias[cod] || '', act, '', '', '', '', ''];
     };
 
     todasPrecios = [
@@ -949,7 +1114,25 @@ function sincronizarFormulasPreciosYPacks_(ss) {
   hojaPacks.setFrozenRows(1);
 
   SpreadsheetApp.flush();
-  return { vinculado: true, unificado: esUnificado, filasPrecios: todasPrecios.length - 1, filasPacks: filasPacks.length - 1 };
+  return {
+    vinculado: true,
+    unificado: esUnificado,
+    filasPrecios: todasPrecios.length - 1,
+    filasPacks: filasPacks.length - 1,
+    imagenes: resumenImagenes,
+  };
+}
+
+function instalarSincronizacionAutomatica() {
+  const triggers = ScriptApp.getProjectTriggers();
+  for (let i = 0; i < triggers.length; i++) {
+    if (triggers[i].getHandlerFunction() === 'sincronizarPreciosConExcel') {
+      ScriptApp.deleteTrigger(triggers[i]);
+    }
+  }
+  ScriptApp.newTrigger('sincronizarPreciosConExcel').timeBased().everyHours(1).create();
+  Logger.log('Sincronización automática activada: cada 1 hora (fotos de celdas, packs y productos nuevos).');
+  return { ok: true };
 }
 
 function sincronizarPreciosConExcel() {
@@ -962,7 +1145,7 @@ function sincronizarPreciosConExcel() {
 function probarConexionYCrearDB() {
   const ss = abrirSpreadsheet_();
   const hoja = obtenerHojaMayorista_(ss);
-  sincronizarFormulasPreciosYPacks_(ss);
+  const sync = sincronizarFormulasPreciosYPacks_(ss);
   obtenerOCrearHoja_(ss, DB_LOG_SHEET_NAME, [
     'pedido_id',
     'fecha_iso',
@@ -985,7 +1168,9 @@ function probarConexionYCrearDB() {
   const origenPrecios = esCatalogoUnificado_(hojaCatalogo)
     ? 'Catálogo Visual Unificado (G/H/I/J/K + Packs)'
     : (ss.getSheetByName('PRECIO') ? 'PRECIO (P..GG) + Catálogo Visual (Pelotas)' : 'Catálogo Visual');
-  const resumenPrecios = detalle.catalogo.map((p) => p.codigo + ': $' + p.base + ' / 15% $' + p.off15 + ' / 30% $' + p.off30 + ' (stk ' + p.stock + ')');
+  const resumenPrecios = detalle.catalogo.map((p) => (
+    p.codigo + ': $' + p.base + ' | 3+ $' + p.off5 + ' | 10+ $' + p.off15 + ' | 15+ $' + p.off22 + ' | 20+ $' + p.off30 + ' (stk ' + p.stock + ')'
+  ));
   const resumenPacks = packs.map((pk) => pk.titulo + ': ' + (pk.precioFijo ? ('$' + pk.precioFijo) : 'Auto'));
 
   const resumen = {
@@ -1000,6 +1185,8 @@ function probarConexionYCrearDB() {
     packsActivos: packs.length,
     resumenPrecios: resumenPrecios,
     resumenPacks: resumenPacks,
+    filasVinculadasPreciosWeb: sync ? sync.filasPrecios : null,
+    imagenesCeldas: sync && sync.imagenes ? sync.imagenes : null,
     adminTokenConfigurado: Boolean(PropertiesService.getScriptProperties().getProperty('ADMIN_TOKEN')),
     driveFolder: carpeta.getName(),
     driveUrl: carpeta.getUrl(),
@@ -1110,9 +1297,32 @@ function adminSyncCatalogo_(datos) {
         estadoStk,
       ]);
     }
-    hojaPrecios.clearContents();
-    hojaPrecios.getRange(1, 1, filasPrecios.length, colsPrecios.length).setValues(filasPrecios);
-    hojaPrecios.setFrozenRows(1);
+    const modoFormulas = esCatalogoUnificado_(ss.getSheetByName('Catálogo Visual'));
+    if (modoFormulas) {
+      // Excel maestro con fórmulas de autollenado: NO se pisan Precios Web / Packs Web.
+      // Solo se actualizan las fotos (foto_url) por código.
+      const fotosPorCodigo = {};
+      for (let i = 0; i < productos.length; i++) {
+        const pf = productos[i] || {};
+        const cf = String(pf.codigo || '').trim();
+        const ff = String(pf.foto_url || '').trim();
+        if (cf && ff) fotosPorCodigo[cf] = ff;
+      }
+      const cPrec = mapearColumnasPrecios_(hojaPrecios);
+      if (cPrec.codigo && cPrec.foto_url && hojaPrecios.getLastRow() >= 2) {
+        const codsActuales = hojaPrecios.getRange(2, cPrec.codigo, hojaPrecios.getLastRow() - 1, 1).getValues();
+        for (let i = 0; i < codsActuales.length; i++) {
+          const cActual = String(codsActuales[i][0] || '').trim();
+          if (cActual && fotosPorCodigo[cActual]) {
+            hojaPrecios.getRange(i + 2, cPrec.foto_url).setValue(fotosPorCodigo[cActual]);
+          }
+        }
+      }
+    } else {
+      hojaPrecios.clearContents();
+      hojaPrecios.getRange(1, 1, filasPrecios.length, colsPrecios.length).setValues(filasPrecios);
+      hojaPrecios.setFrozenRows(1);
+    }
 
     // 2. Stock_Maestro
     const hojaStockM = obtenerOCrearHoja_(ss, STOCK_MAESTRO_SHEET_NAME, filasStock[0]);
@@ -1136,9 +1346,11 @@ function adminSyncCatalogo_(datos) {
         pk.activo === false ? 'NO' : 'SI',
       ]);
     }
-    hojaPacks.clearContents();
-    hojaPacks.getRange(1, 1, filasPacks.length, colsPacks.length).setValues(filasPacks);
-    hojaPacks.setFrozenRows(1);
+    if (!modoFormulas) {
+      hojaPacks.clearContents();
+      hojaPacks.getRange(1, 1, filasPacks.length, colsPacks.length).setValues(filasPacks);
+      hojaPacks.setFrozenRows(1);
+    }
 
     // 4. Materia_Prima
     const colsMp = ['nombre', 'stock_gramos', 'stock_minimo_gramos'];
@@ -1316,23 +1528,8 @@ function adminSubirFotoDrive_(datos) {
     return { result: 'error', error: 'La imagen comprimida supera el límite de 4 MB.' };
   }
 
-  const slug = codigo.replace(/[^A-Za-z0-9_-]/g, '_');
-  const carpetaFotos = obtenerOCrearCarpetaFotos_();
-  const fileName = slug + '_foto' + ext;
-
-  // Eliminar fotos previas de ese código para mantener la carpeta limpia
-  const viejos = carpetaFotos.getFiles();
-  while (viejos.hasNext()) {
-    const f = viejos.next();
-    if (f.getName().indexOf(slug + '_foto.') === 0) {
-      f.setTrashed(true);
-    }
-  }
-
-  const blob = Utilities.newBlob(bytes, mimeType, fileName);
-  const archivo = carpetaFotos.createFile(blob);
-  archivo.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-  const fotoUrl = 'https://lh3.googleusercontent.com/d/' + archivo.getId();
+  const guardada = guardarFotoEnDrive_(codigo, bytes, mimeType);
+  const fotoUrl = guardada.fotoUrl;
 
   // Actualizar la celda foto_url en Precios Web si ya existe ese código
   const ss = abrirSpreadsheet_();
@@ -1348,7 +1545,7 @@ function adminSubirFotoDrive_(datos) {
     }
   }
 
-  return { result: 'success', fotoUrl: fotoUrl, fileId: archivo.getId() };
+  return { result: 'success', fotoUrl: fotoUrl, fileId: guardada.fileId };
 }
 
 function adminGuardarProducto_(datos) {
