@@ -131,8 +131,48 @@
 /* ================= CATÁLOGO DE PRODUCTOS ================= */
 .catalog-grid {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
     gap: 18px;
+}
+
+.catalog-state {
+    background: #ffffff;
+    border: 1.5px solid #cdebe3;
+    border-radius: 20px;
+    padding: 32px 22px;
+    margin: 24px auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 12px;
+    box-shadow: 0 6px 20px rgba(18, 163, 122, 0.08);
+}
+
+.catalog-state[hidden] {
+    display: none;
+}
+
+.catalog-state-msg {
+    margin: 0;
+    max-width: 520px;
+    font-size: 15px;
+    font-weight: 600;
+    color: #0A2342;
+    line-height: 1.5;
+}
+
+.catalog-state-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+    margin-top: 6px;
+}
+
+.catalog-category-block {
+    margin: 34px 0 42px;
 }
 
 .product-card {

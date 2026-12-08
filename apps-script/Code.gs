@@ -26,6 +26,7 @@ const FALLBACK_SHEET_NAME = 'Pedidos Clientes';
 const CONSULTAS_SHEET_NAME = 'Consultas VickyGurumiS';
 const DB_LOG_SHEET_NAME = 'BaseDatos_Log';
 const PRECIOS_SHEET_NAME = 'Precios Web';
+const PACKS_SHEET_NAME = 'Packs Web';
 
 const DRIVE_DB_FOLDER_NAME = 'VickyGurumiS_BaseDatos';
 const DRIVE_DB_JSON_NAME = 'base_datos_pedidos.json';
@@ -210,26 +211,46 @@ function guardarPedido(datos) {
     const cliente = String(datos.cliente || 'Sin Nombre').trim();
     const contacto = String(datos.contacto || 'Sin Contacto').trim();
     const tipoCombo = String(datos.tipoCombo || (origen === 'vicky_gurumis' ? 'Vicky GurumiS' : 'Mezcla Libre')).trim();
-    const cantP = Math.max(0, Math.floor(Number(datos.cantP) || 0));
-    const cantM = Math.max(0, Math.floor(Number(datos.cantM) || 0));
-    const cantG = Math.max(0, Math.floor(Number(datos.cantG) || 0));
-    const cantGG = Math.max(0, Math.floor(Number(datos.cantGG) || 0));
-    const cantPelotaChica = Math.max(0, Math.floor(Number(datos.cantPelotaChica) || 0));
-    const cantPelotaGrande = Math.max(0, Math.floor(Number(datos.cantPelotaGrande) || 0));
-    const adicionalesTexto = String(datos.adicionalesTexto || 'Ninguno').trim();
-    const montoAdicional = Number(datos.montoAdicional) || 0;
-    const totalEstimado = Number(datos.totalEstimado) || 0;
-
+    const adicionalesNota = String(datos.adicionalesTexto || '').trim();
     const MAX_PER_ITEM = 50;
     const MAX_TOTAL_ORDER = 100;
-    const cantidadesPorCodigo = {
-      P: cantP,
-      M: cantM,
-      G: cantG,
-      GG: cantGG,
-      pelotaChica: cantPelotaChica,
-      pelotaGrande: cantPelotaGrande,
-    };
+
+    // Arma mapa de cantidades dinámico (desde datos.items o respaldo legacy cantP..cantPelotaGrande)
+    const cantidadesPorCodigo = {};
+    if (Array.isArray(datos.items) && datos.items.length > 0) {
+      for (let i = 0; i < datos.items.length; i++) {
+        const it = datos.items[i];
+        if (!it) continue;
+        const cod = String(it.codigo || '').trim();
+        const cant = Math.max(0, Math.floor(Number(it.cantidad) || 0));
+        if (cod && cant > 0) {
+          cantidadesPorCodigo[cod] = (cantidadesPorCodigo[cod] || 0) + cant;
+        }
+      }
+    } else {
+      const legacy = {
+        P: datos.cantP,
+        M: datos.cantM,
+        G: datos.cantG,
+        GG: datos.cantGG,
+        pelotaChica: datos.cantPelotaChica,
+        pelotaGrande: datos.cantPelotaGrande,
+      };
+      const keys = Object.keys(legacy);
+      for (let i = 0; i < keys.length; i++) {
+        const cant = Math.max(0, Math.floor(Number(legacy[keys[i]]) || 0));
+        if (cant > 0) cantidadesPorCodigo[keys[i]] = cant;
+      }
+    }
+
+    const codigosPedidos = Object.keys(cantidadesPorCodigo);
+    const cantP = cantidadesPorCodigo.P || 0;
+    const cantM = cantidadesPorCodigo.M || 0;
+    const cantG = cantidadesPorCodigo.G || 0;
+    const cantGG = cantidadesPorCodigo.GG || 0;
+    let adicionalesTexto = adicionalesNota || 'Ninguno';
+    let montoAdicional = Number(datos.montoAdicional) || 0;
+    let totalEstimado = Number(datos.totalEstimado) || 0;
 
     let detallePrecios = null;
     let cache = null;
@@ -248,19 +269,19 @@ function guardarPedido(datos) {
         return { result: 'error', error: 'Ingresá un WhatsApp (8 a 15 dígitos) o un email válido.' };
       }
 
-      const totalItems = cantP + cantM + cantG + cantGG + cantPelotaChica + cantPelotaGrande;
-      if (totalItems < 1) {
-        return { result: 'error', error: 'Seleccioná al menos 1 producto para enviar el pedido.' };
-      }
-
-      const codigos = ['P', 'M', 'G', 'GG', 'pelotaChica', 'pelotaGrande'];
-      for (let i = 0; i < codigos.length; i++) {
-        if (cantidadesPorCodigo[codigos[i]] > MAX_PER_ITEM) {
+      let totalItems = 0;
+      for (let i = 0; i < codigosPedidos.length; i++) {
+        const cant = cantidadesPorCodigo[codigosPedidos[i]];
+        totalItems += cant;
+        if (cant > MAX_PER_ITEM) {
           return {
             result: 'error',
             error: 'El máximo por producto en pedidos web es de ' + MAX_PER_ITEM + ' unidades. Para más cantidad escribinos por WhatsApp.',
           };
         }
+      }
+      if (totalItems < 1) {
+        return { result: 'error', error: 'Seleccioná al menos 1 producto para enviar el pedido.' };
       }
       if (totalItems > MAX_TOTAL_ORDER) {
         return {
@@ -281,16 +302,17 @@ function guardarPedido(datos) {
       }
 
       detallePrecios = leerPreciosDetalle_(ss);
-      for (let i = 0; i < codigos.length; i++) {
-        const cod = codigos[i];
+      let totalConDescuento = 0;
+      for (let i = 0; i < codigosPedidos.length; i++) {
+        const cod = codigosPedidos[i];
         const cant = cantidadesPorCodigo[cod];
-        if (cant <= 0) continue;
         const item = detallePrecios.mapa[cod];
-        if (!item) continue;
-        if (!item.activo) {
+        if (!item || !item.activo) {
           return {
             result: 'error',
-            error: item.nombre + ' no está disponible en este momento.',
+            error: 'El producto "' + (item ? item.nombre : cod) + '" no está disponible en este momento.',
+            catalogo: detallePrecios.catalogo,
+            packs: leerPacksActivos_(ss),
             precios: detallePrecios.objeto,
           };
         }
@@ -298,10 +320,39 @@ function guardarPedido(datos) {
           return {
             result: 'error',
             error: 'Stock insuficiente para ' + item.nombre + ' (disponible: ' + item.stock + ' u.).',
+            catalogo: detallePrecios.catalogo,
+            packs: leerPacksActivos_(ss),
             precios: detallePrecios.objeto,
           };
         }
+        if (item.aplicaDescuento) totalConDescuento += cant;
       }
+
+      // Recalcular totales reales del lado del servidor con los precios actuales de Precios Web
+      const tierKey = totalConDescuento >= 20 ? 'off30' : (totalConDescuento >= 10 ? 'off15' : 'base');
+      let totalRecalculado = 0;
+      let montoAdicionalReal = 0;
+      const listaExtrasReales = [];
+      for (let i = 0; i < codigosPedidos.length; i++) {
+        const cod = codigosPedidos[i];
+        const cant = cantidadesPorCodigo[cod];
+        const item = detallePrecios.mapa[cod];
+        const unit = item.aplicaDescuento ? item[tierKey] : item.base;
+        const subtotal = cant * unit;
+        totalRecalculado += subtotal;
+        if (cod !== 'P' && cod !== 'M' && cod !== 'G' && cod !== 'GG') {
+          montoAdicionalReal += subtotal;
+          listaExtrasReales.push(cant + 'x ' + item.nombre);
+        }
+      }
+      totalEstimado = totalRecalculado;
+      montoAdicional = montoAdicionalReal;
+      if (adicionalesNota && adicionalesNota !== 'Ninguno' && adicionalesNota.indexOf('Nota:') !== -1) {
+        listaExtrasReales.push(adicionalesNota);
+      } else if (adicionalesNota && adicionalesNota !== 'Ninguno' && listaExtrasReales.length === 0) {
+        listaExtrasReales.push('Nota: ' + adicionalesNota);
+      }
+      adicionalesTexto = listaExtrasReales.length > 0 ? listaExtrasReales.join(' | ') : 'Ninguno';
     }
 
     let hojaDestino = null;
@@ -366,9 +417,8 @@ function guardarPedido(datos) {
 
       // Descontar stock en Precios Web para productos con control numérico
       if (detallePrecios && detallePrecios.colStock > 0) {
-        const codigosDesc = ['P', 'M', 'G', 'GG', 'pelotaChica', 'pelotaGrande'];
-        for (let i = 0; i < codigosDesc.length; i++) {
-          const cod = codigosDesc[i];
+        for (let i = 0; i < codigosPedidos.length; i++) {
+          const cod = codigosPedidos[i];
           const ped = cantidadesPorCodigo[cod];
           const item = detallePrecios.mapa[cod];
           if (ped > 0 && item && item.stock !== null) {
@@ -438,6 +488,7 @@ function guardarPedido(datos) {
       driveInfo = { error: driveErr.message || String(driveErr) };
     }
 
+    const detalleActualizado = origen !== 'vicky_gurumis' ? leerPreciosDetalle_(ss) : null;
     return {
       result: 'success',
       pedidoId: pedidoId,
@@ -447,7 +498,9 @@ function guardarPedido(datos) {
       driveOk: Boolean(driveInfo && !driveInfo.error),
       driveFolder: driveInfo && driveInfo.folderName ? driveInfo.folderName : DRIVE_DB_FOLDER_NAME,
       driveError: driveInfo && driveInfo.error ? driveInfo.error : null,
-      precios: origen !== 'vicky_gurumis' ? leerPreciosObjeto_(ss) : null,
+      catalogo: detalleActualizado ? detalleActualizado.catalogo : null,
+      packs: origen !== 'vicky_gurumis' ? leerPacksActivos_(ss) : null,
+      precios: detalleActualizado ? detalleActualizado.objeto : null,
     };
   } finally {
     lock.releaseLock();
@@ -456,18 +509,23 @@ function guardarPedido(datos) {
 
 function obtenerOCrearHojaPrecios_(ss) {
   let hoja = ss.getSheetByName(PRECIOS_SHEET_NAME);
+  const colsEsperadas = [
+    'codigo', 'categoria', 'etiqueta', 'producto', 'descripcion',
+    'precio_base', 'precio_15_off', 'precio_30_off', 'aplica_descuento',
+    'stock', 'foto_url', 'activo',
+  ];
   if (!hoja) {
     hoja = ss.insertSheet(PRECIOS_SHEET_NAME);
     const filasIniciales = [
-      ['codigo', 'producto', 'precio_base', 'precio_15_off', 'precio_30_off', 'stock', 'foto_url', 'activo'],
-      ['P', 'Juguete Pequeño', 2700, 2300, 1900, 20, '', 'SI'],
-      ['M', 'Juguete Mediano', 3700, 3150, 2600, 20, '', 'SI'],
-      ['G', 'Juguete Grande', 6700, 5700, 4700, 20, '', 'SI'],
-      ['GG', 'Juguete Gigante', 8400, 7150, 5900, 20, '', 'SI'],
-      ['pelotaChica', 'Pelota Chica / Mediana', 2200, '', '', 20, '', 'SI'],
-      ['pelotaGrande', 'Pelota Grande XL', 3600, '', '', 20, '', 'SI'],
+      colsEsperadas,
+      ['P', 'Elegí por tamaño', 'Tamaño P', 'Pequeño', 'Ideal para gatos, cachorros y mascotas chicas.', 2700, 2300, 1900, 'SI', 20, '', 'SI'],
+      ['M', 'Elegí por tamaño', 'Tamaño M', 'Mediano', 'El clásico todoterreno para mascotas medianas y juegos diarios.', 3700, 3150, 2600, 'SI', 20, '', 'SI'],
+      ['G', 'Elegí por tamaño', 'Tamaño G', 'Grande', 'Trenzado reforzado de trapillo para juegos intensos y tironeos.', 6700, 5700, 4700, 'SI', 20, '', 'SI'],
+      ['GG', 'Elegí por tamaño', 'Tamaño GG', 'Gigante', 'Formato extra resistente pensado para mascotas grandes y con mucha energía.', 8400, 7150, 5900, 'SI', 20, '', 'SI'],
+      ['pelotaChica', 'Pelotas de Trapillo', '', 'Pelota Chica / Mediana', 'Liviana, ideal para gatos y mascotas chicas; rebota suave y no raya pisos.', 2200, '', '', 'NO', 20, '', 'SI'],
+      ['pelotaGrande', 'Pelotas de Trapillo', '', 'Pelota Grande XL', 'Tamaño XL tejido compacto para mascotas medianas y grandes.', 3600, '', '', 'NO', 20, '', 'SI'],
     ];
-    hoja.getRange(1, 1, filasIniciales.length, 8).setValues(filasIniciales);
+    hoja.getRange(1, 1, filasIniciales.length, colsEsperadas.length).setValues(filasIniciales);
     hoja.setFrozenRows(1);
     return hoja;
   }
@@ -475,8 +533,11 @@ function obtenerOCrearHojaPrecios_(ss) {
   const lastCol = Math.max(1, hoja.getLastColumn());
   const headers = hoja.getRange(1, 1, 1, lastCol).getValues()[0].map((h) => String(h || '').trim().toLowerCase());
   const faltantes = [];
-  if (headers.indexOf('stock') === -1) faltantes.push('stock');
-  if (headers.indexOf('activo') === -1) faltantes.push('activo');
+  for (let i = 0; i < colsEsperadas.length; i++) {
+    if (headers.indexOf(colsEsperadas[i]) === -1) {
+      faltantes.push(colsEsperadas[i]);
+    }
+  }
 
   if (faltantes.length > 0) {
     const startCol = lastCol + 1;
@@ -505,6 +566,13 @@ function mapearColumnasPrecios_(hoja) {
   return mapa;
 }
 
+function esVerdadero_(valor, valorPorDefecto) {
+  if (valor === '' || valor === null || valor === undefined) return valorPorDefecto;
+  const s = String(valor).trim().toUpperCase();
+  if (s === 'NO' || s === 'FALSE' || s === '0' || s === 'INACTIVO') return false;
+  return true;
+}
+
 function leerPreciosDetalle_(ss) {
   const hoja = obtenerOCrearHojaPrecios_(ss);
   const cols = mapearColumnasPrecios_(hoja);
@@ -512,11 +580,22 @@ function leerPreciosDetalle_(ss) {
   const lastCol = Math.max(1, hoja.getLastColumn());
   const objeto = {};
   const mapa = {};
+  const catalogo = [];
   const colStock = cols.stock || 0;
 
   if (lastRow < 2) {
-    return { hoja: hoja, colStock: colStock, objeto: objeto, mapa: mapa };
+    return { hoja: hoja, colStock: colStock, objeto: objeto, mapa: mapa, catalogo: catalogo };
   }
+
+  const etiquetasDefault = { P: 'Tamaño P', M: 'Tamaño M', G: 'Tamaño G', GG: 'Tamaño GG' };
+  const descDefault = {
+    P: 'Ideal para gatos, cachorros y mascotas chicas.',
+    M: 'El clásico todoterreno para mascotas medianas y juegos diarios.',
+    G: 'Trenzado reforzado de trapillo para juegos intensos y tironeos.',
+    GG: 'Formato extra resistente pensado para mascotas grandes y con mucha energía.',
+    pelotaChica: 'Liviana, ideal para gatos y mascotas chicas; rebota suave y no raya pisos.',
+    pelotaGrande: 'Tamaño XL tejido compacto para mascotas medianas y grandes.',
+  };
 
   const valores = hoja.getRange(2, 1, lastRow - 1, lastCol).getValues();
   for (let i = 0; i < valores.length; i++) {
@@ -532,40 +611,112 @@ function leerPreciosDetalle_(ss) {
     const rawStockCell = cols.stock ? row[cols.stock - 1] : '';
     const hasStock = rawStockCell !== '' && rawStockCell !== null && !isNaN(Number(rawStockCell));
     const stock = hasStock ? Math.max(0, Math.floor(Number(rawStockCell))) : null;
-    const rawActivo = cols.activo ? String(row[cols.activo - 1] || 'SI').trim().toUpperCase() : 'SI';
-    const activo = rawActivo !== 'NO' && rawActivo !== 'FALSE' && rawActivo !== '0' && rawActivo !== 'INACTIVO';
+    const activo = cols.activo ? esVerdadero_(row[cols.activo - 1], true) : true;
 
-    let entry = null;
-    if (codigo === 'pelotaChica' || codigo === 'pelotaGrande') {
-      entry = {
+    const defaultDesc = codigo === 'P' || codigo === 'M' || codigo === 'G' || codigo === 'GG' || raw15 > 0 || raw30 > 0;
+    const aplicaDescuento = cols.aplica_descuento ? esVerdadero_(row[cols.aplica_descuento - 1], defaultDesc) : defaultDesc;
+
+    const rawCat = cols.categoria ? String(row[cols.categoria - 1] || '').trim() : '';
+    const categoria = rawCat || (aplicaDescuento ? 'Elegí por tamaño' : (codigo.indexOf('pelota') === 0 ? 'Pelotas de Trapillo' : 'Accesorios'));
+    const rawEtq = cols.etiqueta ? String(row[cols.etiqueta - 1] || '').trim() : '';
+    const etiqueta = rawEtq || etiquetasDefault[codigo] || '';
+    const rawDesc = cols.descripcion ? String(row[cols.descripcion - 1] || '').trim() : '';
+    const descripcion = rawDesc || descDefault[codigo] || '';
+
+    const off15 = aplicaDescuento ? (raw15 > 0 ? raw15 : Math.round((base * 0.85) / 50) * 50) : base;
+    const off30 = aplicaDescuento ? (raw30 > 0 ? raw30 : Math.round((base * 0.70) / 50) * 50) : base;
+
+    if (base > 0) {
+      const entryObj = {
+        codigo: codigo,
+        categoria: categoria,
+        etiqueta: etiqueta,
+        producto: nombre,
+        descripcion: descripcion,
         base: base,
+        off15: off15,
+        off30: off30,
+        aplicaDescuento: aplicaDescuento,
         stock: stock,
         fotoUrl: rawFoto,
         activo: activo,
       };
-    } else if (base > 0) {
-      entry = {
-        base: base,
-        off15: raw15 > 0 ? raw15 : Math.round((base * 0.85) / 50) * 50,
-        off30: raw30 > 0 ? raw30 : Math.round((base * 0.70) / 50) * 50,
-        stock: stock,
-        fotoUrl: rawFoto,
-        activo: activo,
-      };
-    }
-
-    if (entry) {
-      objeto[codigo] = entry;
+      objeto[codigo] = entryObj;
       mapa[codigo] = {
         row: i + 2,
         nombre: nombre,
+        base: base,
+        off15: off15,
+        off30: off30,
+        aplicaDescuento: aplicaDescuento,
         stock: stock,
         activo: activo,
       };
+      if (activo) {
+        catalogo.push(entryObj);
+      }
     }
   }
 
-  return { hoja: hoja, colStock: colStock, objeto: objeto, mapa: mapa };
+  return { hoja: hoja, colStock: colStock, objeto: objeto, mapa: mapa, catalogo: catalogo };
+}
+
+function obtenerOCrearHojaPacks_(ss) {
+  let hoja = ss.getSheetByName(PACKS_SHEET_NAME);
+  const colsEsperadas = ['codigo', 'titulo', 'etiqueta', 'descripcion', 'items', 'precio_fijo', 'activo'];
+  if (!hoja) {
+    hoja = ss.insertSheet(PACKS_SHEET_NAME);
+    const filasIniciales = [
+      colsEsperadas,
+      ['pack_surtido', 'Pack Surtido (x20)', '30% OFF aplicado', 'Equilibrado para regalar, compartir o tener variedad: 5 Pequeños + 5 Medianos + 5 Grandes + 5 Gigantes.', 'P:5, M:5, G:5, GG:5', '', 'SI'],
+      ['pack_variado', 'Pack Variado (x20)', '30% OFF aplicado', 'Más juguetes chicos y medianos para el día a día: 8 Pequeños + 6 Medianos + 4 Grandes + 2 Gigantes.', 'P:8, M:6, G:4, GG:2', '', 'SI'],
+    ];
+    hoja.getRange(1, 1, filasIniciales.length, colsEsperadas.length).setValues(filasIniciales);
+    hoja.setFrozenRows(1);
+  }
+  return hoja;
+}
+
+function leerPacksActivos_(ss) {
+  const hoja = obtenerOCrearHojaPacks_(ss);
+  const cols = mapearColumnasPrecios_(hoja);
+  const lastRow = hoja.getLastRow();
+  const lastCol = Math.max(1, hoja.getLastColumn());
+  const packs = [];
+  if (lastRow < 2) return packs;
+
+  const valores = hoja.getRange(2, 1, lastRow - 1, lastCol).getValues();
+  for (let i = 0; i < valores.length; i++) {
+    const row = valores[i];
+    const activo = cols.activo ? esVerdadero_(row[cols.activo - 1], true) : true;
+    if (!activo) continue;
+
+    const codigo = cols.codigo ? String(row[cols.codigo - 1] || '').trim() : '';
+    const titulo = cols.titulo ? String(row[cols.titulo - 1] || '').trim() : '';
+    const itemsStr = cols.items ? String(row[cols.items - 1] || '').trim() : '';
+    if (!titulo || !itemsStr) continue;
+
+    const items = {};
+    const matches = itemsStr.match(/[A-Za-z0-9_-]+\s*[:=]\s*\d+/g) || [];
+    for (let j = 0; j < matches.length; j++) {
+      const partes = matches[j].split(/[:=]/);
+      const k = String(partes[0] || '').trim();
+      const v = Math.max(0, Math.floor(Number(partes[1]) || 0));
+      if (k && v > 0) items[k] = v;
+    }
+    if (Object.keys(items).length === 0) continue;
+
+    const precioFijoRaw = cols.precio_fijo ? Number(row[cols.precio_fijo - 1]) || 0 : 0;
+    packs.push({
+      codigo: codigo || ('pack_' + (i + 1)),
+      titulo: titulo,
+      etiqueta: cols.etiqueta ? String(row[cols.etiqueta - 1] || '').trim() : '',
+      descripcion: cols.descripcion ? String(row[cols.descripcion - 1] || '').trim() : '',
+      items: items,
+      precioFijo: precioFijoRaw > 0 ? precioFijoRaw : null,
+    });
+  }
+  return packs;
 }
 
 function leerPreciosObjeto_(ss) {
@@ -576,6 +727,7 @@ function probarConexionYCrearDB() {
   const ss = abrirSpreadsheet_();
   const hoja = obtenerHojaMayorista_(ss);
   obtenerOCrearHojaPrecios_(ss);
+  obtenerOCrearHojaPacks_(ss);
   obtenerOCrearHoja_(ss, DB_LOG_SHEET_NAME, [
     'pedido_id',
     'fecha_iso',
@@ -598,6 +750,7 @@ function probarConexionYCrearDB() {
     hojaMayorista: hoja.getName(),
     gid: hoja.getSheetId(),
     hojaPrecios: PRECIOS_SHEET_NAME,
+    hojaPacks: PACKS_SHEET_NAME,
     driveFolder: carpeta.getName(),
     driveUrl: carpeta.getUrl(),
   };
@@ -623,7 +776,8 @@ function doGet() {
     const ss = abrirSpreadsheet_();
     const sheet = obtenerHojaMayorista_(ss);
     const carpeta = obtenerOCrearCarpetaDrive_();
-    const precios = leerPreciosObjeto_(ss);
+    const detalle = leerPreciosDetalle_(ss);
+    const packs = leerPacksActivos_(ss);
     return jsonResponse_({
       status: 'ok',
       mensaje: 'API Vicky GurumiS & Trapillo activa. Usar POST para registrar pedidos.',
@@ -631,7 +785,9 @@ function doGet() {
       hoja: sheet.getName(),
       gid: sheet.getSheetId(),
       driveFolder: carpeta.getName(),
-      precios: precios,
+      catalogo: detalle.catalogo,
+      packs: packs,
+      precios: detalle.objeto,
     });
   } catch (err) {
     return jsonResponse_({ status: 'error', error: err.message || String(err) });

@@ -1,6 +1,6 @@
 /* ==========================================================================
-   Vicky GurumiS — Tienda Unificada (Amigurumis, Hilados & Mascotas)
-   Escala progresiva sin mínimo + Persistencia en Google Sheets (gid=1003) y Drive DB
+   Vicky GurumiS — Accesorios para Mascotas
+   Catálogo, precios, packs, fotos y stock 100% dinámicos desde Google Sheets
    ========================================================================== */
 (function () {
   'use strict';
@@ -10,34 +10,85 @@
     APPS_SCRIPT_WEBHOOK_URL: 'https://script.google.com/macros/s/AKfycbwzAdBw4So-kSncXfNlMBEcXie7hCNIReiDzltiZQeSd-xPmz43D3preihaV6HGJpJD/exec',
   };
 
-  // Escala automática por cantidad total de juguetes (P + M + G + GG):
-  //   1–9 u.   -> precio normal por unidad
-  //   10–19 u. -> 15% OFF
-  //   20+ u.   -> 30% OFF
-  const PRECIOS = {
-    P:  { base: 2700, off15: 2300, off30: 1900 },
-    M:  { base: 3700, off15: 3150, off30: 2600 },
-    G:  { base: 6700, off15: 5700, off30: 4700 },
-    GG: { base: 8400, off15: 7150, off30: 5900 },
-    pelotaChica: 2200,
-    pelotaGrande: 3600,
-  };
-
   const LIMITES = {
     MAX_PER_ITEM: 50,
     MAX_TOTAL_ORDER: 100,
     COOLDOWN_SECONDS: 60,
   };
 
-  let packSeleccionado = '';
-  const qty = { P: 0, M: 0, G: 0, GG: 0 };
-  const extras = { pelotaChica: 0, pelotaGrande: 0 };
-  const STOCK = { P: null, M: null, G: null, GG: null, pelotaChica: null, pelotaGrande: null };
-  const ACTIVO = { P: true, M: true, G: true, GG: true, pelotaChica: true, pelotaGrande: true };
-  let desafioHumano = { a: 3, b: 4, expected: 7 };
+  const SVG_KNOWN = {
+    P: 'assets/img/pequeno.svg',
+    M: 'assets/img/mediano.svg',
+    G: 'assets/img/grande.svg',
+    GG: 'assets/img/gigante.svg',
+    pelotaChica: 'assets/img/pelota-chica.svg',
+    pelotaGrande: 'assets/img/pelota-grande.svg',
+  };
 
+  const PLACEHOLDER_SVG_URI =
+    'data:image/svg+xml;charset=UTF-8,' +
+    encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 220">' +
+        '<rect width="320" height="220" rx="18" fill="#e4fff9"/>' +
+        '<circle cx="160" cy="96" r="38" fill="#12A37A" opacity="0.18"/>' +
+        '<text x="160" y="106" text-anchor="middle" font-size="34">🐾</text>' +
+        '<text x="160" y="156" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="700" fill="#1F6F5B">Imagen ilustrativa</text>' +
+      '</svg>'
+    );
+
+  let catalogo = [];
+  let catalogoByCode = {};
+  let packs = [];
+  const cantidades = {};
+  let packSeleccionado = '';
+  let desafioHumano = { a: 3, b: 4, expected: 7 };
   let ultimoResumenMascotas = '';
-  let ultimoResumenVicky = '';
+
+  function escapeHtml(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function formatARS(valor) {
+    return '$' + Math.round(Number(valor) || 0).toLocaleString('es-AR');
+  }
+
+  function imgSlug(codigo) {
+    const map = {
+      P: 'pequeno',
+      M: 'mediano',
+      G: 'grande',
+      GG: 'gigante',
+      pelotaChica: 'pelota-chica',
+      pelotaGrande: 'pelota-grande',
+    };
+    if (map[codigo]) return map[codigo];
+    return String(codigo || 'producto').toLowerCase().replace(/[^a-z0-9_-]/g, '-');
+  }
+
+  function getFallbackImg(codigo) {
+    return SVG_KNOWN[codigo] || PLACEHOLDER_SVG_URI;
+  }
+
+  function getPrimaryImg(item) {
+    const foto = String(item.fotoUrl || '').trim();
+    if (foto && (/^(https?:|img\/|assets\/)/i).test(foto)) {
+      return foto;
+    }
+    return `img/mascotas/${imgSlug(item.codigo)}.jpg`;
+  }
+
+  function buildWhatsAppUrl(texto) {
+    const encoded = encodeURIComponent(texto);
+    const cleanNumber = (CONFIG.WHATSAPP_NUMBER || '').replace(/\D/g, '');
+    return cleanNumber
+      ? `https://wa.me/${cleanNumber}?text=${encoded}`
+      : `https://api.whatsapp.com/send?text=${encoded}`;
+  }
 
   function mostrarErrorFormulario(msg) {
     const errEl = document.getElementById('formSecurityMsg');
@@ -63,31 +114,23 @@
     if (inp) inp.value = '';
   }
 
-  function maxPermitidoPara(key) {
-    if (!ACTIVO[key]) return 0;
-    if (STOCK[key] !== null) {
-      return Math.min(LIMITES.MAX_PER_ITEM, Math.max(0, Number(STOCK[key]) || 0));
+  function maxPermitidoPara(codigo) {
+    const item = catalogoByCode[codigo];
+    if (!item || !item.activo) return 0;
+    if (item.stock !== null && item.stock !== undefined) {
+      return Math.min(LIMITES.MAX_PER_ITEM, Math.max(0, Number(item.stock) || 0));
     }
     return LIMITES.MAX_PER_ITEM;
-  }
-
-  function formatARS(valor) {
-    return '$' + valor.toLocaleString('es-AR');
   }
 
   function setLoading(activo) {
     const overlay = document.getElementById('loadingOverlay');
     const btnM = document.getElementById('submitBtn');
-    const btnV = document.getElementById('vickySubmitBtn');
     if (overlay) overlay.hidden = !activo;
     if (btnM) {
-      const totalItems = qty.P + qty.M + qty.G + qty.GG + extras.pelotaChica + extras.pelotaGrande;
+      const totalItems = calcularTotales().totalItems;
       btnM.disabled = activo || totalItems === 0;
       btnM.textContent = activo ? 'Enviando pedido...' : 'Confirmar Pedido';
-    }
-    if (btnV) {
-      btnV.disabled = activo;
-      btnV.textContent = activo ? 'Enviando consulta...' : 'Enviar Consulta';
     }
   }
 
@@ -102,118 +145,211 @@
     }
   }
 
-  function buildWhatsAppUrl(texto) {
-    const encoded = encodeURIComponent(texto);
-    const cleanNumber = (CONFIG.WHATSAPP_NUMBER || '').replace(/\D/g, '');
-    return cleanNumber
-      ? `https://wa.me/${cleanNumber}?text=${encoded}`
-      : `https://api.whatsapp.com/send?text=${encoded}`;
-  }
-
-  function activarTab(tabName) {
-    const esMascotas = tabName === 'mascotas';
-    const panelT = document.getElementById('panelTienda');
-    const panelM = document.getElementById('panelMascotas');
-    const btnT = document.getElementById('tabBtnTienda');
-    const btnM = document.getElementById('tabBtnMascotas');
-
-    if (panelT) panelT.hidden = esMascotas;
-    if (panelM) panelM.hidden = !esMascotas;
-    if (btnT) {
-      btnT.classList.toggle('active', !esMascotas);
-      btnT.setAttribute('aria-selected', !esMascotas ? 'true' : 'false');
-    }
-    if (btnM) {
-      btnM.classList.toggle('active', esMascotas);
-      btnM.setAttribute('aria-selected', esMascotas ? 'true' : 'false');
-    }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }
-
-  function initTabs() {
-    document.querySelectorAll('.nav-tab-btn, .js-go-tab').forEach((el) => {
-      el.addEventListener('click', (e) => {
-        const target = el.getAttribute('data-tab');
-        if (!target) return;
-        if (el.tagName === 'A') e.preventDefault();
-        activarTab(target);
-        if (window.history && window.history.replaceState) {
-          window.history.replaceState(null, '', target === 'mascotas' ? '#mascotas' : '#tienda');
-        }
-      });
-    });
-
-    if (window.location.hash === '#mascotas') {
-      activarTab('mascotas');
-    }
-  }
-
-  function initLightbox() {
-    const box = document.getElementById('imgLightbox');
-    const imgEl = document.getElementById('lightboxImg');
-    const capEl = document.getElementById('lightboxCaption');
-    if (!box || !imgEl) return;
-
-    document.querySelectorAll('.js-lightbox-img').forEach((thumb) => {
-      thumb.addEventListener('click', () => {
-        imgEl.src = thumb.currentSrc || thumb.src;
-        imgEl.alt = thumb.alt || '';
-        if (capEl) capEl.textContent = thumb.alt || '';
-        box.hidden = false;
-      });
-    });
-
-    box.addEventListener('click', () => {
-      box.hidden = true;
-      imgEl.src = '';
-    });
-
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && !box.hidden) {
-        box.hidden = true;
-        imgEl.src = '';
-      }
-    });
-  }
-
-  function obtenerTier(totalJuguetes) {
-    if (totalJuguetes >= 20) return { key: 'off30', pct: 30, label: '30% OFF' };
-    if (totalJuguetes >= 10) return { key: 'off15', pct: 15, label: '15% OFF' };
-    return { key: 'base', pct: 0, label: '0% OFF' };
+  function obtenerTier(totalConDescuento) {
+    if (totalConDescuento >= 20) return { pct: 30, key: 'off30' };
+    if (totalConDescuento >= 10) return { pct: 15, key: 'off15' };
+    return { pct: 0, key: 'base' };
   }
 
   function calcularTotales() {
-    const totalJuguetes = qty.P + qty.M + qty.G + qty.GG;
-    const totalPelotas = extras.pelotaChica + extras.pelotaGrande;
-    const tier = obtenerTier(totalJuguetes);
+    let totalConDescuento = 0;
+    let totalSinDescuento = 0;
 
-    let subtotalBase = 0;
-    let subtotalJuguetes = 0;
-    ['P', 'M', 'G', 'GG'].forEach((k) => {
-      subtotalBase += qty[k] * PRECIOS[k].base;
-      subtotalJuguetes += qty[k] * PRECIOS[k][tier.key];
+    catalogo.forEach((item) => {
+      const c = Number(cantidades[item.codigo]) || 0;
+      if (item.aplicaDescuento) totalConDescuento += c;
+      else totalSinDescuento += c;
     });
 
-    const montoPelotas =
-      extras.pelotaChica * PRECIOS.pelotaChica +
-      extras.pelotaGrande * PRECIOS.pelotaGrande;
+    const tier = obtenerTier(totalConDescuento);
+    let subtotalBase = 0;
+    let subtotalFinal = 0;
+    let montoSinDescuento = 0;
+    let tieneProductosConDescuento = false;
+
+    catalogo.forEach((item) => {
+      if (item.aplicaDescuento) tieneProductosConDescuento = true;
+      const c = Number(cantidades[item.codigo]) || 0;
+      if (c <= 0) return;
+
+      const unitBase = Number(item.base) || 0;
+      const unitFinal = item.aplicaDescuento ? (Number(item[tier.key]) || unitBase) : unitBase;
+
+      subtotalBase += c * unitBase;
+      subtotalFinal += c * unitFinal;
+      if (!item.aplicaDescuento) {
+        montoSinDescuento += c * unitBase;
+      }
+    });
 
     return {
-      totalJuguetes,
-      totalPelotas,
-      totalItems: totalJuguetes + totalPelotas,
+      totalConDescuento,
+      totalSinDescuento,
+      totalItems: totalConDescuento + totalSinDescuento,
       tier,
-      ahorro: Math.max(0, subtotalBase - subtotalJuguetes),
-      montoPelotas,
-      totalGeneral: subtotalJuguetes + montoPelotas,
+      tieneProductosConDescuento,
+      ahorro: Math.max(0, subtotalBase - subtotalFinal),
+      montoAdicional: montoSinDescuento,
+      totalGeneral: subtotalFinal,
     };
   }
 
-  function actualizarStockUI(key) {
-    const stockEl = document.getElementById('stock-' + key);
-    const cardEl = document.getElementById('card-' + key);
-    const s = STOCK[key];
-    const activo = ACTIVO[key];
+  function renderCatalogo() {
+    const container = document.getElementById('catalogoDinamico');
+    if (!container) return;
+
+    if (!catalogo.length) {
+      container.innerHTML = '';
+      return;
+    }
+
+    const grupos = [];
+    const grupoMap = {};
+    catalogo.forEach((item) => {
+      const cat = item.categoria || 'Catálogo';
+      if (!grupoMap[cat]) {
+        grupoMap[cat] = { nombre: cat, items: [] };
+        grupos.push(grupoMap[cat]);
+      }
+      grupoMap[cat].items.push(item);
+    });
+
+    container.innerHTML = grupos
+      .map((grupo) => {
+        const cardsHtml = grupo.items
+          .map((item) => {
+            const code = item.codigo;
+            const codeEsc = escapeHtml(code);
+            const etqHtml = item.etiqueta
+              ? `<span class="product-badge">${escapeHtml(item.etiqueta)}</span>`
+              : '';
+            const primarySrc = escapeHtml(getPrimaryImg(item));
+            const fallbackSrc = escapeHtml(getFallbackImg(code));
+
+            return `
+              <article id="card-${codeEsc}" class="product-card" data-code="${codeEsc}">
+                <div>
+                  <figure class="product-figure">
+                    <div class="product-thumb-wrap">
+                      <img id="img-${codeEsc}"
+                        src="${primarySrc}"
+                        data-fallback="${fallbackSrc}"
+                        alt="${escapeHtml(item.producto)} (imagen ilustrativa)"
+                        class="product-thumb js-lightbox-img">
+                    </div>
+                    <figcaption class="img-footnote">* Foto, color y forma ilustrativos según stock. Se elige el tamaño.</figcaption>
+                  </figure>
+                  <div class="badge-row">
+                    ${etqHtml}
+                    <span id="stock-${codeEsc}" class="stock-pill" hidden></span>
+                  </div>
+                  <h3>${escapeHtml(item.producto)}</h3>
+                  <p class="product-desc">${escapeHtml(item.descripcion || '')}</p>
+                </div>
+                <div>
+                  <div class="price-row">
+                    <span id="price-${codeEsc}" class="price-now">${formatARS(item.base)}</span>
+                    <span id="oldPrice-${codeEsc}" class="price-old" hidden>${formatARS(item.base)}</span>
+                    <span id="hint-${codeEsc}" class="price-hint">x1 u.</span>
+                  </div>
+                  <div class="qty-stepper">
+                    <button type="button" class="qty-btn qty-btn-minus js-qty-item"
+                      data-code="${codeEsc}" data-delta="-1"
+                      aria-label="Restar ${escapeHtml(item.producto)}">−</button>
+                    <span id="val-${codeEsc}" class="qty-val">0</span>
+                    <button type="button" class="qty-btn js-qty-item"
+                      data-code="${codeEsc}" data-delta="1"
+                      aria-label="Sumar ${escapeHtml(item.producto)}">+</button>
+                  </div>
+                </div>
+              </article>
+            `;
+          })
+          .join('');
+
+        return `
+          <section class="section-mascotas catalog-category-block">
+            <h2>${escapeHtml(grupo.nombre)}</h2>
+            <p class="section-lead">Hacé clic en cualquier imagen para verla ampliada y sumá las unidades que quieras.</p>
+            <div class="catalog-grid">${cardsHtml}</div>
+          </section>
+        `;
+      })
+      .join('');
+
+    container.querySelectorAll('img[data-fallback]').forEach((imgEl) => {
+      imgEl.addEventListener('error', function onImgErr() {
+        const fb = imgEl.getAttribute('data-fallback');
+        if (fb && imgEl.src !== fb) {
+          imgEl.src = fb;
+        }
+      }, { once: true });
+    });
+  }
+
+  function calcularPrecioPack(pack) {
+    if (pack.precioFijo && pack.precioFijo > 0) return pack.precioFijo;
+    let suma = 0;
+    Object.keys(pack.items || {}).forEach((code) => {
+      const item = catalogoByCode[code];
+      const cant = Number(pack.items[code]) || 0;
+      if (item && cant > 0) {
+        const unit = item.aplicaDescuento ? item.off30 : item.base;
+        suma += cant * unit;
+      }
+    });
+    return suma;
+  }
+
+  function renderPacks() {
+    const section = document.getElementById('packsSection');
+    const grid = document.getElementById('packsDinamicos');
+    if (!section || !grid) return;
+
+    if (!packs.length) {
+      section.hidden = true;
+      grid.innerHTML = '';
+      return;
+    }
+
+    section.hidden = false;
+    grid.innerHTML = packs
+      .map((pack) => {
+        const codeEsc = escapeHtml(pack.codigo);
+        const totalPack = calcularPrecioPack(pack);
+        const sinStock = Object.keys(pack.items || {}).some((c) => maxPermitidoPara(c) === 0);
+        const etqHtml = pack.etiqueta
+          ? `<span class="pack-pill">${escapeHtml(pack.etiqueta)}</span>`
+          : '';
+
+        return `
+          <article class="pack-card">
+            <div>
+              <div class="pack-head">
+                <h3>${escapeHtml(pack.titulo)}</h3>
+                ${etqHtml}
+              </div>
+              <p class="pack-detail">${escapeHtml(pack.descripcion || '')}</p>
+            </div>
+            <div class="pack-footer">
+              <span class="pack-price">${formatARS(totalPack)}</span>
+              <button type="button" class="btn-pack js-apply-pack"
+                data-pack-code="${codeEsc}" ${sinStock ? 'disabled' : ''}>
+                ${sinStock ? 'Sin stock suficiente' : 'Cargar Pack'}
+              </button>
+            </div>
+          </article>
+        `;
+      })
+      .join('');
+  }
+
+  function actualizarStockCard(item) {
+    const code = item.codigo;
+    const stockEl = document.getElementById('stock-' + code);
+    const cardEl = document.getElementById('card-' + code);
+    const s = item.stock;
+    const activo = item.activo !== false;
 
     if (stockEl) {
       stockEl.classList.remove('is-low', 'is-out');
@@ -221,7 +357,7 @@
         stockEl.textContent = 'Sin stock';
         stockEl.classList.add('is-out');
         stockEl.hidden = false;
-      } else if (s !== null) {
+      } else if (s !== null && s !== undefined) {
         if (s <= 5) {
           stockEl.textContent = `¡Últimas ${s} u.!`;
           stockEl.classList.add('is-low');
@@ -241,113 +377,74 @@
 
   function actualizarUI() {
     const info = calcularTotales();
-    const { totalJuguetes, totalPelotas, totalItems, tier, ahorro, totalGeneral } = info;
+    const { totalConDescuento, totalItems, tier, tieneProductosConDescuento, ahorro, totalGeneral } = info;
     const topeAlcanzado = totalItems >= LIMITES.MAX_TOTAL_ORDER;
 
-    ['P', 'M', 'G', 'GG'].forEach((k) => {
+    catalogo.forEach((item) => {
+      const k = item.codigo;
+      const c = Number(cantidades[k]) || 0;
       const valEl = document.getElementById('val-' + k);
       const cardEl = document.getElementById('card-' + k);
       const priceEl = document.getElementById('price-' + k);
       const oldEl = document.getElementById('oldPrice-' + k);
       const hintEl = document.getElementById('hint-' + k);
 
-      if (valEl) valEl.textContent = String(qty[k]);
-      if (cardEl) cardEl.classList.toggle('product-has-qty', qty[k] > 0);
-      if (priceEl) priceEl.textContent = formatARS(PRECIOS[k][tier.key]);
+      const unitPrice = item.aplicaDescuento ? item[tier.key] : item.base;
+      if (valEl) valEl.textContent = String(c);
+      if (cardEl) cardEl.classList.toggle('product-has-qty', c > 0);
+      if (priceEl) priceEl.textContent = formatARS(unitPrice);
       if (oldEl) {
-        oldEl.textContent = formatARS(PRECIOS[k].base);
-        oldEl.hidden = tier.pct === 0;
+        oldEl.textContent = formatARS(item.base);
+        oldEl.hidden = !item.aplicaDescuento || tier.pct === 0;
       }
       if (hintEl) {
+        hintEl.hidden = !item.aplicaDescuento;
         hintEl.textContent = tier.pct > 0 ? `${tier.pct}% OFF` : 'x1 u.';
       }
-      actualizarStockUI(k);
+      actualizarStockCard(item);
 
       const maxK = maxPermitidoPara(k);
-      const minusBtn = document.querySelector(`.js-qty-size[data-size="${k}"][data-delta="-1"]`);
-      const plusBtn = document.querySelector(`.js-qty-size[data-size="${k}"][data-delta="1"]`);
-      if (minusBtn) minusBtn.disabled = qty[k] <= 0;
-      if (plusBtn) plusBtn.disabled = qty[k] >= maxK || topeAlcanzado;
+      const minusBtn = document.querySelector(`.js-qty-item[data-code="${CSS.escape(k)}"][data-delta="-1"]`);
+      const plusBtn = document.querySelector(`.js-qty-item[data-code="${CSS.escape(k)}"][data-delta="1"]`);
+      if (minusBtn) minusBtn.disabled = c <= 0;
+      if (plusBtn) plusBtn.disabled = c >= maxK || topeAlcanzado;
     });
 
-    ['pelotaChica', 'pelotaGrande'].forEach((k) => {
-      const valEl = document.getElementById('val-' + k);
-      const cardEl = document.getElementById('card-' + k);
-      const priceEl = document.getElementById('price-' + k);
-      if (valEl) valEl.textContent = String(extras[k]);
-      if (cardEl) cardEl.classList.toggle('product-has-qty', extras[k] > 0);
-      if (priceEl) priceEl.textContent = formatARS(PRECIOS[k]);
-      actualizarStockUI(k);
-
-      const maxK = maxPermitidoPara(k);
-      const minusBtn = document.querySelector(`.js-qty-extra[data-extra="${k}"][data-delta="-1"]`);
-      const plusBtn = document.querySelector(`.js-qty-extra[data-extra="${k}"][data-delta="1"]`);
-      if (minusBtn) minusBtn.disabled = extras[k] <= 0;
-      if (plusBtn) plusBtn.disabled = extras[k] >= maxK || topeAlcanzado;
-    });
-
-    const packSurtidoEl = document.getElementById('packPrice-surtido');
-    if (packSurtidoEl) {
-      const totalSurtido = 5 * PRECIOS.P.off30 + 5 * PRECIOS.M.off30 + 5 * PRECIOS.G.off30 + 5 * PRECIOS.GG.off30;
-      packSurtidoEl.textContent = formatARS(totalSurtido);
-    }
-    const packVariadoEl = document.getElementById('packPrice-variado');
-    if (packVariadoEl) {
-      const totalVariado = 8 * PRECIOS.P.off30 + 6 * PRECIOS.M.off30 + 4 * PRECIOS.G.off30 + 2 * PRECIOS.GG.off30;
-      packVariadoEl.textContent = formatARS(totalVariado);
-    }
-
-    const packSurtidoBtn = document.getElementById('packBtn-surtido');
-    if (packSurtidoBtn) {
-      packSurtidoBtn.disabled = ['P', 'M', 'G', 'GG'].some((k) => maxPermitidoPara(k) === 0);
-    }
-    const packVariadoBtn = document.getElementById('packBtn-variado');
-    if (packVariadoBtn) {
-      packVariadoBtn.disabled = ['P', 'M', 'G', 'GG'].some((k) => maxPermitidoPara(k) === 0);
-    }
-
-    const cardBase = document.getElementById('tierCardBase');
-    const card15 = document.getElementById('tierCard15');
-    const card30 = document.getElementById('tierCard30');
-    if (cardBase) cardBase.classList.toggle('active', tier.pct === 0);
-    if (card15) card15.classList.toggle('active', tier.pct === 15);
-    if (card30) card30.classList.toggle('active', tier.pct === 30);
-
+    const savingsBox = document.getElementById('savingsBox');
     const hintEl = document.getElementById('savingsHintText');
     const badgeEl = document.getElementById('discountBadge');
     const progressEl = document.getElementById('savingsProgress');
 
-    if (hintEl && badgeEl && progressEl) {
-      const pctBar = Math.min(100, Math.round((totalJuguetes / 20) * 100));
+    if (savingsBox) savingsBox.hidden = !tieneProductosConDescuento;
+    if (tieneProductosConDescuento && hintEl && badgeEl && progressEl) {
+      const pctBar = Math.min(100, Math.round((totalConDescuento / 20) * 100));
       progressEl.style.width = `${pctBar}%`;
 
-      if (totalJuguetes >= 20) {
+      if (totalConDescuento >= 20) {
         hintEl.textContent = '🔥 ¡Desbloqueaste el máximo descuento (30% OFF)!';
         badgeEl.textContent = '30% OFF';
         badgeEl.classList.add('is-max');
-      } else if (totalJuguetes >= 10) {
-        hintEl.textContent = `🎉 Tenés 15% OFF. ¡Sumá ${20 - totalJuguetes} más y bajás al 30% OFF!`;
+      } else if (totalConDescuento >= 10) {
+        hintEl.textContent = `🎉 Tenés 15% OFF. ¡Sumá ${20 - totalConDescuento} más y bajás al 30% OFF!`;
         badgeEl.textContent = '15% OFF';
         badgeEl.classList.remove('is-max');
-      } else if (totalJuguetes > 0) {
-        hintEl.textContent = `Sumá ${10 - totalJuguetes} juguetes más para activar 15% OFF`;
+      } else if (totalConDescuento > 0) {
+        hintEl.textContent = `Sumá ${10 - totalConDescuento} u. más para activar 15% OFF`;
         badgeEl.textContent = 'Precio unidad';
         badgeEl.classList.remove('is-max');
       } else {
-        hintEl.textContent = 'Agregá juguetes o pelotas para armar tu pedido';
+        hintEl.textContent = 'Agregá productos para armar tu pedido';
         badgeEl.textContent = '0% OFF';
         badgeEl.classList.remove('is-max');
       }
     }
 
     const totalUnitsEl = document.getElementById('totalUnits');
-    const totalBallsEl = document.getElementById('totalBalls');
     const savedEl = document.getElementById('savedAmountText');
     const totalPriceEl = document.getElementById('totalPrice');
     const submitBtn = document.getElementById('submitBtn');
 
-    if (totalUnitsEl) totalUnitsEl.textContent = String(totalJuguetes);
-    if (totalBallsEl) totalBallsEl.textContent = String(totalPelotas);
+    if (totalUnitsEl) totalUnitsEl.textContent = String(totalItems);
     if (savedEl) {
       savedEl.textContent = ahorro > 0 ? `✨ Estás ahorrando ${formatARS(ahorro)} en este pedido` : '';
     }
@@ -355,25 +452,27 @@
     if (submitBtn) submitBtn.disabled = totalItems === 0;
   }
 
-  function applyPack(packName) {
+  function applyPackByCode(packCode) {
     limpiarErrorFormulario();
-    packSeleccionado = packName;
-    const req = packName === 'Pack Surtido (x20)'
-      ? { P: 5, M: 5, G: 5, GG: 5 }
-      : { P: 8, M: 6, G: 4, GG: 2 };
+    const pack = packs.find((p) => p.codigo === packCode);
+    if (!pack) return;
 
-    let limitado = false;
-    ['P', 'M', 'G', 'GG'].forEach((k) => {
-      const maxK = maxPermitidoPara(k);
-      if (req[k] > maxK) limitado = true;
-      qty[k] = Math.min(req[k], maxK);
+    packSeleccionado = pack.titulo;
+    Object.keys(cantidades).forEach((k) => {
+      cantidades[k] = 0;
     });
 
-    const totalPelotasActual = extras.pelotaChica + extras.pelotaGrande;
-    if (totalPelotasActual + qty.P + qty.M + qty.G + qty.GG > LIMITES.MAX_TOTAL_ORDER) {
-      extras.pelotaChica = 0;
-      extras.pelotaGrande = 0;
-    }
+    let limitado = false;
+    let totalAcumulado = 0;
+    Object.keys(pack.items || {}).forEach((code) => {
+      const req = Number(pack.items[code]) || 0;
+      const maxK = maxPermitidoPara(code);
+      const cupoRestante = Math.max(0, LIMITES.MAX_TOTAL_ORDER - totalAcumulado);
+      const aplicado = Math.min(req, maxK, cupoRestante);
+      if (aplicado < req) limitado = true;
+      cantidades[code] = aplicado;
+      totalAcumulado += aplicado;
+    });
 
     actualizarUI();
     if (limitado) {
@@ -385,17 +484,17 @@
 
   function describirModalidad(info) {
     if (packSeleccionado) {
-      if (packSeleccionado === 'Pack Surtido (x20)' && qty.P === 5 && qty.M === 5 && qty.G === 5 && qty.GG === 5) {
-        return 'Pack Surtido (x20)';
-      }
-      if (packSeleccionado === 'Pack Variado (x20)' && qty.P === 8 && qty.M === 6 && qty.G === 4 && qty.GG === 2) {
-        return 'Pack Variado (x20)';
+      const packObj = packs.find((p) => p.titulo === packSeleccionado);
+      if (packObj) {
+        const coincide = Object.keys(packObj.items || {}).every(
+          (k) => (Number(cantidades[k]) || 0) === (Number(packObj.items[k]) || 0)
+        );
+        if (coincide) return packObj.titulo;
       }
     }
     if (info.tier.pct === 30) return 'Surtido 30% OFF (20+ u.)';
     if (info.tier.pct === 15) return 'Surtido 15% OFF (10-19 u.)';
-    if (info.totalJuguetes > 0) return 'Por unidad (1-9 u.)';
-    return 'Pelotas / Accesorios';
+    return 'Pedido Web';
   }
 
   function construirResumenMascotas(payload, info, pedidoId) {
@@ -404,29 +503,25 @@
       `🐾 *NUEVO PEDIDO — VICKY GURUMIS MASCOTAS${headId}*`,
       `• *Cliente:* ${payload.cliente}`,
       `• *Contacto:* ${payload.contacto}`,
-      `• *Selección:* ${payload.tipoCombo}`,
+      `• *Modalidad:* ${payload.tipoCombo}`,
     ];
-    if (info.totalJuguetes > 0) {
-      lineas.push(`• *Tamaños (${info.totalJuguetes} u.):* Pequeño ${payload.cantP} | Mediano ${payload.cantM} | Grande ${payload.cantG} | Gigante ${payload.cantGG}`);
+
+    catalogo.forEach((item) => {
+      const c = Number(cantidades[item.codigo]) || 0;
+      if (c > 0) {
+        lineas.push(`• *${item.producto}:* ${c} u.`);
+      }
+    });
+
+    if (payload.notaUsuario) {
+      lineas.push(`• *Nota:* ${payload.notaUsuario}`);
     }
-    lineas.push(`• *Adicionales / Notas:* ${payload.adicionalesTexto}`);
     if (info.ahorro > 0) {
       lineas.push(`• *Ahorro aplicado:* ${formatARS(info.ahorro)}`);
     }
     lineas.push(`• *Total estimado:* ${formatARS(info.totalGeneral)}`);
-    lineas.push('• _Nota: Colores y formas ilustrativos según disponibilidad._');
+    lineas.push('• _Nota: Fotos, colores y formas ilustrativos según stock._');
     return lineas.join('\n');
-  }
-
-  function construirResumenVicky(payload, pedidoId) {
-    const headId = pedidoId ? ` (${pedidoId})` : '';
-    return [
-      `🧶 *NUEVA CONSULTA VICKY GURUMIS${headId}*`,
-      `• *Cliente:* ${payload.cliente}`,
-      `• *Contacto:* ${payload.contacto}`,
-      `• *Producto:* ${payload.tipoCombo}`,
-      `• *Detalle:* ${payload.adicionalesTexto}`,
-    ].join('\n');
   }
 
   function mostrarExitoMascotas(resumenTexto, titulo, bajada) {
@@ -440,30 +535,8 @@
 
     if (titleEl && titulo) titleEl.textContent = titulo;
     if (leadEl && bajada) leadEl.textContent = bajada;
-    if (receiptEl) receiptEl.textContent = resumenTexto.replace(/\*/g, '').replace(/_/g, '');
-    if (waBtn) waBtn.href = buildWhatsAppUrl(resumenTexto);
-
-    if (formEl) formEl.hidden = true;
-    if (successEl) {
-      successEl.hidden = false;
-      successEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-  }
-
-  function mostrarExitoVicky(resumenTexto, titulo, bajada) {
-    ultimoResumenVicky = resumenTexto;
-    const formEl = document.getElementById('vickyForm');
-    const successEl = document.getElementById('vickySuccessScreen');
-    const receiptEl = document.getElementById('vickyReceipt');
-    const titleEl = document.getElementById('vickySuccessTitle');
-    const leadEl = document.getElementById('vickySuccessLead');
-    const waBtn = document.getElementById('vickyWaBtn');
-
-    if (titleEl && titulo) titleEl.textContent = titulo;
-    if (leadEl && bajada) leadEl.textContent = bajada;
-    if (receiptEl) receiptEl.textContent = resumenTexto.replace(/\*/g, '').replace(/_/g, '');
-    if (waBtn) waBtn.href = buildWhatsAppUrl(resumenTexto);
-
+    if (receiptEl) receiptEl.textContent = resumenTexto;
+    if (waBtn) waBtn.setAttribute('href', buildWhatsAppUrl(resumenTexto));
     if (formEl) formEl.hidden = true;
     if (successEl) {
       successEl.hidden = false;
@@ -474,20 +547,10 @@
   async function enviarBackend(payload) {
     guardarRespaldoLocal(payload);
 
-    if (window.google && window.google.script && window.google.script.run) {
-      return new Promise((resolve, reject) => {
-        window.google.script.run
-          .withSuccessHandler((resp) => resolve(Object.assign({ via: 'gas_internal' }, resp || {})))
-          .withFailureHandler((err) => reject(new Error(err?.message || 'Error en Apps Script interno')))
-          .guardarPedido(payload);
-      });
-    }
-
     if (CONFIG.APPS_SCRIPT_WEBHOOK_URL) {
       const response = await fetch(CONFIG.APPS_SCRIPT_WEBHOOK_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        redirect: 'follow',
         body: JSON.stringify(payload),
       });
       let data = null;
@@ -499,7 +562,8 @@
       if (data && data.result === 'error') {
         const err = new Error(data.error || 'No se pudo registrar en Google Sheets.');
         err.isBusinessError = true;
-        err.precios = data.precios || null;
+        err.catalogo = data.catalogo || null;
+        err.packs = data.packs || null;
         throw err;
       }
       if (!response.ok) {
@@ -509,6 +573,32 @@
     }
 
     return { via: 'static_only' };
+  }
+
+  function initLightbox() {
+    const lightbox = document.getElementById('imgLightbox');
+    const lbImg = document.getElementById('lightboxImg');
+    const lbCap = document.getElementById('lightboxCaption');
+    if (!lightbox || !lbImg) return;
+
+    document.addEventListener('click', (e) => {
+      const img = e.target.closest('.js-lightbox-img');
+      if (!img) return;
+      lbImg.src = img.getAttribute('src') || '';
+      lbImg.alt = img.getAttribute('alt') || '';
+      if (lbCap) lbCap.textContent = img.getAttribute('alt') || '';
+      lightbox.hidden = false;
+    });
+
+    lightbox.addEventListener('click', () => {
+      lightbox.hidden = true;
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !lightbox.hidden) {
+        lightbox.hidden = true;
+      }
+    });
   }
 
   function wireCopy(btnId, getter) {
@@ -522,7 +612,7 @@
         copyBtn.textContent = '✅ Resumen copiado';
         setTimeout(() => {
           copyBtn.textContent = '📋 Copiar resumen';
-        }, 2200);
+        }, 2000);
       } catch (_) {
         copyBtn.textContent = 'No se pudo copiar';
       }
@@ -530,84 +620,54 @@
   }
 
   function wireEvents() {
-    document.querySelectorAll('.js-apply-pack').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const pack = btn.getAttribute('data-pack');
-        if (pack) applyPack(pack);
-      });
-    });
-
-    document.querySelectorAll('.js-qty-size').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const key = btn.getAttribute('data-size');
+    const catContainer = document.getElementById('catalogoDinamico');
+    if (catContainer) {
+      catContainer.addEventListener('click', (e) => {
+        const btn = e.target.closest('.js-qty-item');
+        if (!btn) return;
+        const code = btn.getAttribute('data-code');
         const delta = Number(btn.getAttribute('data-delta') || 0);
-        if (!key) return;
+        if (!code || !catalogoByCode[code]) return;
+
         limpiarErrorFormulario();
+        const actual = Number(cantidades[code]) || 0;
         if (delta > 0) {
           const infoActual = calcularTotales();
           if (infoActual.totalItems >= LIMITES.MAX_TOTAL_ORDER) {
             mostrarErrorFormulario(`El máximo por pedido web es de ${LIMITES.MAX_TOTAL_ORDER} unidades. Para pedidos más grandes escribinos por WhatsApp.`);
             return;
           }
-          const maxK = maxPermitidoPara(key);
-          if (qty[key] >= maxK) {
-            mostrarErrorFormulario(maxK === 0 ? 'Sin stock disponible para ese producto.' : `Máximo disponible para este tamaño: ${maxK} u.`);
+          const maxK = maxPermitidoPara(code);
+          if (actual >= maxK) {
+            mostrarErrorFormulario(maxK === 0 ? 'Sin stock disponible para este producto.' : `Máximo disponible para este producto: ${maxK} u.`);
             return;
           }
         }
         packSeleccionado = '';
-        qty[key] = Math.max(0, Math.min(maxPermitidoPara(key), qty[key] + delta));
+        cantidades[code] = Math.max(0, Math.min(maxPermitidoPara(code), actual + delta));
         actualizarUI();
       });
-    });
+    }
 
-    document.querySelectorAll('.js-qty-extra').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const key = btn.getAttribute('data-extra');
-        const delta = Number(btn.getAttribute('data-delta') || 0);
-        if (!key) return;
-        limpiarErrorFormulario();
-        if (delta > 0) {
-          const infoActual = calcularTotales();
-          if (infoActual.totalItems >= LIMITES.MAX_TOTAL_ORDER) {
-            mostrarErrorFormulario(`El máximo por pedido web es de ${LIMITES.MAX_TOTAL_ORDER} unidades. Para pedidos más grandes escribinos por WhatsApp.`);
-            return;
-          }
-          const maxK = maxPermitidoPara(key);
-          if (extras[key] >= maxK) {
-            mostrarErrorFormulario(maxK === 0 ? 'Sin stock disponible para esa pelota.' : `Máximo disponible: ${maxK} u.`);
-            return;
-          }
-        }
-        extras[key] = Math.max(0, Math.min(maxPermitidoPara(key), extras[key] + delta));
-        actualizarUI();
+    const packsContainer = document.getElementById('packsDinamicos');
+    if (packsContainer) {
+      packsContainer.addEventListener('click', (e) => {
+        const btn = e.target.closest('.js-apply-pack');
+        if (!btn) return;
+        const packCode = btn.getAttribute('data-pack-code');
+        if (packCode) applyPackByCode(packCode);
       });
-    });
-
-    document.querySelectorAll('.js-vicky-select').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const prod = btn.getAttribute('data-producto');
-        const sel = document.getElementById('vickyProducto');
-        const form = document.getElementById('vickyForm');
-        const successEl = document.getElementById('vickySuccessScreen');
-        if (successEl) successEl.hidden = true;
-        if (form) form.hidden = false;
-        if (sel && prod) sel.value = prod;
-        if (form) form.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        const det = document.getElementById('vickyDetalle');
-        if (det) det.focus();
-      });
-    });
+    }
 
     wireCopy('copyOrderBtn', () => ultimoResumenMascotas);
-    wireCopy('vickyCopyBtn', () => ultimoResumenVicky);
 
     const newOrderBtn = document.getElementById('newOrderBtn');
     if (newOrderBtn) {
       newOrderBtn.addEventListener('click', () => {
         packSeleccionado = '';
-        Object.assign(qty, { P: 0, M: 0, G: 0, GG: 0 });
-        Object.assign(extras, { pelotaChica: 0, pelotaGrande: 0 });
+        Object.keys(cantidades).forEach((k) => {
+          cantidades[k] = 0;
+        });
         const form = document.getElementById('orderForm');
         const successEl = document.getElementById('successScreen');
         if (form) {
@@ -621,19 +681,6 @@
       });
     }
 
-    const vickyNewBtn = document.getElementById('vickyNewBtn');
-    if (vickyNewBtn) {
-      vickyNewBtn.addEventListener('click', () => {
-        const form = document.getElementById('vickyForm');
-        const successEl = document.getElementById('vickySuccessScreen');
-        if (form) {
-          form.reset();
-          form.hidden = false;
-        }
-        if (successEl) successEl.hidden = true;
-      });
-    }
-
     const orderForm = document.getElementById('orderForm');
     if (orderForm) {
       orderForm.addEventListener('submit', async (e) => {
@@ -641,13 +688,11 @@
         limpiarErrorFormulario();
 
         const websiteHp = (document.getElementById('websiteHp')?.value || '').trim();
-        if (websiteHp !== '') {
-          return;
-        }
+        if (websiteHp !== '') return;
 
         const info = calcularTotales();
         if (info.totalItems === 0) {
-          mostrarErrorFormulario('Seleccioná al menos 1 juguete o pelota para continuar.');
+          mostrarErrorFormulario('Seleccioná al menos 1 producto para continuar.');
           return;
         }
         if (info.totalItems > LIMITES.MAX_TOTAL_ORDER) {
@@ -655,8 +700,7 @@
           return;
         }
 
-        const excesoStock = ['P', 'M', 'G', 'GG'].some((k) => qty[k] > maxPermitidoPara(k)) ||
-          ['pelotaChica', 'pelotaGrande'].some((k) => extras[k] > maxPermitidoPara(k));
+        const excesoStock = catalogo.some((item) => (Number(cantidades[item.codigo]) || 0) > maxPermitidoPara(item.codigo));
         if (excesoStock) {
           mostrarErrorFormulario('Alguna cantidad supera el stock disponible actual. Revisá tu carrito.');
           return;
@@ -702,25 +746,25 @@
           // Sin localStorage
         }
 
-        const listaExtras = [];
-        if (extras.pelotaChica > 0) listaExtras.push(`${extras.pelotaChica} Pelota Chica/Med.`);
-        if (extras.pelotaGrande > 0) listaExtras.push(`${extras.pelotaGrande} Pelota Grande XL`);
-        const otroTxt = (document.getElementById('otrosProductos')?.value || '').trim();
-        if (otroTxt) listaExtras.push(`Nota: ${otroTxt}`);
+        const itemsPedidos = [];
+        catalogo.forEach((item) => {
+          const c = Number(cantidades[item.codigo]) || 0;
+          if (c > 0) itemsPedidos.push({ codigo: item.codigo, cantidad: c });
+        });
 
+        const otroTxt = (document.getElementById('otrosProductos')?.value || '').trim();
         const payload = {
           origen: 'mascotas_trapillo',
           cliente: cliente,
           contacto: contacto,
           tipoCombo: describirModalidad(info),
-          cantP: qty.P,
-          cantM: qty.M,
-          cantG: qty.G,
-          cantGG: qty.GG,
-          cantPelotaChica: extras.pelotaChica,
-          cantPelotaGrande: extras.pelotaGrande,
-          adicionalesTexto: listaExtras.join(' | ') || 'Ninguno',
-          montoAdicional: info.montoPelotas,
+          items: itemsPedidos,
+          cantP: Number(cantidades.P) || 0,
+          cantM: Number(cantidades.M) || 0,
+          cantG: Number(cantidades.G) || 0,
+          cantGG: Number(cantidades.GG) || 0,
+          adicionalesTexto: otroTxt ? `Nota: ${otroTxt}` : 'Ninguno',
+          montoAdicional: info.montoAdicional,
           totalEstimado: info.totalGeneral,
           websiteHp: websiteHp,
         };
@@ -736,11 +780,15 @@
             // Sin localStorage
           }
 
-          if (resp.precios) {
-            aplicarCatalogo(resp.precios);
-          }
+          const resumen = construirResumenMascotas(
+            Object.assign({}, payload, { notaUsuario: otroTxt }),
+            info,
+            resp.pedidoId
+          );
 
-          const resumen = construirResumenMascotas(payload, info, resp.pedidoId);
+          if (Array.isArray(resp.catalogo)) {
+            aplicarCatalogo(resp.catalogo, resp.packs);
+          }
 
           const detalleDb = [
             resp.fila ? `Registro #${resp.fila}` : '',
@@ -755,11 +803,17 @@
         } catch (err) {
           setLoading(false);
           if (err && err.isBusinessError) {
-            if (err.precios) aplicarCatalogo(err.precios);
+            if (Array.isArray(err.catalogo)) {
+              aplicarCatalogo(err.catalogo, err.packs);
+            }
             mostrarErrorFormulario(err.message || 'No se pudo procesar el pedido. Revisá los datos e intentá de nuevo.');
             return;
           }
-          const resumen = construirResumenMascotas(payload, info, '');
+          const resumen = construirResumenMascotas(
+            Object.assign({}, payload, { notaUsuario: otroTxt }),
+            info,
+            ''
+          );
           alert('No se pudo registrar automáticamente (' + (err?.message || 'Error de conexión') + '). Igual podés enviarlo por WhatsApp.');
           mostrarExitoMascotas(
             resumen,
@@ -769,116 +823,96 @@
         }
       });
     }
-
-    const vickyForm = document.getElementById('vickyForm');
-    if (vickyForm) {
-      vickyForm.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const payload = {
-          origen: 'vicky_gurumis',
-          cliente: (document.getElementById('vickyCliente')?.value || '').trim(),
-          contacto: (document.getElementById('vickyContacto')?.value || '').trim(),
-          tipoCombo: (document.getElementById('vickyProducto')?.value || 'Vicky GurumiS').trim(),
-          cantP: 0,
-          cantM: 0,
-          cantG: 0,
-          cantGG: 0,
-          adicionalesTexto: (document.getElementById('vickyDetalle')?.value || '').trim(),
-          montoAdicional: 0,
-          totalEstimado: 0,
-        };
-
-        setLoading(true);
-        try {
-          const resp = await enviarBackend(payload);
-          setLoading(false);
-          const resumen = construirResumenVicky(payload, resp.pedidoId);
-
-          mostrarExitoVicky(
-            resumen,
-            '✅ ¡Consulta registrada con éxito!',
-            'Guardamos tu consulta en nuestra base de datos. También podés escribirnos directo por WhatsApp.'
-          );
-        } catch (err) {
-          setLoading(false);
-          const resumen = construirResumenVicky(payload, '');
-          alert('No se pudo guardar automáticamente (' + (err?.message || 'Error') + '). Enviala por WhatsApp.');
-          mostrarExitoVicky(
-            resumen,
-            '⚠️ Consulta lista para WhatsApp',
-            'Enviala por WhatsApp para recibir respuesta rápida.'
-          );
-        }
-      });
-    }
   }
 
-  function aplicarCatalogo(p) {
-    if (!p || typeof p !== 'object') return;
-
-    ['P', 'M', 'G', 'GG'].forEach((k) => {
-      const item = p[k];
-      if (!item) return;
-      if (Number(item.base) > 0) {
-        PRECIOS[k].base = Number(item.base);
-        PRECIOS[k].off15 = Number(item.off15) > 0 ? Number(item.off15) : Math.round((PRECIOS[k].base * 0.85) / 50) * 50;
-        PRECIOS[k].off30 = Number(item.off30) > 0 ? Number(item.off30) : Math.round((PRECIOS[k].base * 0.70) / 50) * 50;
-      }
-      ACTIVO[k] = item.activo !== false;
-      STOCK[k] = (item.stock !== undefined && item.stock !== null && !isNaN(Number(item.stock)))
-        ? Math.max(0, Math.floor(Number(item.stock)))
-        : null;
-      qty[k] = Math.min(qty[k], maxPermitidoPara(k));
-
-      if (item.fotoUrl && (/^(https?:|img\/)/i).test(item.fotoUrl)) {
-        const imgEl = document.getElementById('img-' + k);
-        if (imgEl) imgEl.src = item.fotoUrl;
-      }
+  function aplicarCatalogo(nuevoCatalogo, nuevosPacks) {
+    catalogo = Array.isArray(nuevoCatalogo) ? nuevoCatalogo : [];
+    catalogoByCode = {};
+    catalogo.forEach((item) => {
+      catalogoByCode[item.codigo] = item;
+      const actual = Number(cantidades[item.codigo]) || 0;
+      cantidades[item.codigo] = Math.min(actual, maxPermitidoPara(item.codigo));
     });
-
-    ['pelotaChica', 'pelotaGrande'].forEach((k) => {
-      const item = p[k];
-      if (!item) return;
-      if (Number(item.base) > 0) {
-        PRECIOS[k] = Number(item.base);
-      }
-      ACTIVO[k] = item.activo !== false;
-      STOCK[k] = (item.stock !== undefined && item.stock !== null && !isNaN(Number(item.stock)))
-        ? Math.max(0, Math.floor(Number(item.stock)))
-        : null;
-      extras[k] = Math.min(extras[k], maxPermitidoPara(k));
-
-      if (item.fotoUrl && (/^(https?:|img\/)/i).test(item.fotoUrl)) {
-        const imgEl = document.getElementById('img-' + k);
-        if (imgEl) imgEl.src = item.fotoUrl;
-      }
-    });
-
+    if (Array.isArray(nuevosPacks)) {
+      packs = nuevosPacks;
+    }
+    renderCatalogo();
+    renderPacks();
     actualizarUI();
   }
 
-  async function cargarPreciosDesdeSheet() {
-    if (!CONFIG.APPS_SCRIPT_WEBHOOK_URL) return;
+  function mostrarEstadoCatalogo(tipo, mensaje) {
+    const stateEl = document.getElementById('catalogoState');
+    if (!stateEl) return;
+
+    if (tipo === 'ok') {
+      stateEl.hidden = true;
+      stateEl.innerHTML = '';
+      return;
+    }
+
+    stateEl.hidden = false;
+    if (tipo === 'loading') {
+      stateEl.innerHTML = `
+        <div class="loading-spinner" aria-hidden="true"></div>
+        <p class="catalog-state-msg">${escapeHtml(mensaje)}</p>
+      `;
+      return;
+    }
+
+    stateEl.innerHTML = `
+      <p class="catalog-state-msg">${escapeHtml(mensaje)}</p>
+      <div class="catalog-state-actions">
+        <button type="button" id="retryCatalogBtn" class="btn btn-secondary">🔄 Reintentar</button>
+        <a href="${buildWhatsAppUrl('Hola! Quiero consultar la lista de precios y stock actualizados 🐾')}"
+          target="_blank" rel="noopener" class="btn">💬 Consultar por WhatsApp</a>
+      </div>
+    `;
+    const retryBtn = document.getElementById('retryCatalogBtn');
+    if (retryBtn) {
+      retryBtn.addEventListener('click', () => cargarCatalogoDesdeSheet());
+    }
+  }
+
+  async function cargarCatalogoDesdeSheet() {
+    mostrarEstadoCatalogo('loading', 'Cargando catálogo, precios y stock actualizados desde nuestra planilla...');
     try {
-      const res = await fetch(CONFIG.APPS_SCRIPT_WEBHOOK_URL + '?action=precios', {
+      const res = await fetch(CONFIG.APPS_SCRIPT_WEBHOOK_URL + '?action=catalogo', {
         method: 'GET',
         cache: 'no-store',
       });
-      if (!res.ok) return;
+      if (!res.ok) throw new Error('HTTP ' + res.status);
       const data = await res.json();
-      if (!data || data.status !== 'ok' || !data.precios) return;
-      aplicarCatalogo(data.precios);
+      if (!data || data.status !== 'ok' || !Array.isArray(data.catalogo)) {
+        mostrarEstadoCatalogo(
+          'error',
+          'Todavía falta actualizar el script de Google Sheets con la última versión para mostrar tu catálogo en vivo.'
+        );
+        return;
+      }
+      if (data.catalogo.length === 0) {
+        aplicarCatalogo([], data.packs || []);
+        mostrarEstadoCatalogo(
+          'error',
+          'No hay productos activos cargados en la pestaña "Precios Web" del Excel en este momento.'
+        );
+        return;
+      }
+      mostrarEstadoCatalogo('ok', '');
+      aplicarCatalogo(data.catalogo, data.packs || []);
     } catch (_) {
-      // Mantiene los precios locales si Apps Script todavía no se actualizó o no hay red
+      mostrarEstadoCatalogo(
+        'error',
+        'No pudimos conectar con Google Sheets para traer precios y stock actualizados.'
+      );
     }
   }
 
   document.addEventListener('DOMContentLoaded', () => {
-    initTabs();
     initLightbox();
     wireEvents();
     generarDesafioHumano();
     actualizarUI();
-    cargarPreciosDesdeSheet();
+    cargarCatalogoDesdeSheet();
   });
 })();
