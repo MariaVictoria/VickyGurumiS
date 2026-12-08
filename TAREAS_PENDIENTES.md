@@ -1,128 +1,113 @@
 # VickyGurumiS — Tareas Pendientes
 Actualizado: 2026-12-08
+Solo contiene lo solicitado explícitamente en el chat.
 
 ---
 
-## ✅ YA HECHO
+## 🔴 ALTA — Cambios visuales pedidos
 
-- Banner superior: texto de descuentos corregido ("desde 3 unidades")
-- Precio tachado antes de tener descuento: corregido
-- Sincronización precios Excel → Sheet: ejecutada (vinculado:true, unificado:true)
+### T2. Logo — quitar círculo rosado, agrandarlo y dejarlo original
+**Pedido:** "quitarle al logo el circulo rojo ese en navbar y footer" / "el logo del navbar porque fue pintado de rosa? hacelo mas grande y que quede original"
+**Plan:** Quitar el `border` y `background` de `.brand-avatar` y `.footer-logo` en `mascotas.css`. Aumentar el tamaño del logo en el navbar.
+**Archivos:** `assets/css/mascotas.css`
 
 ---
-
-## 🔴 ALTA — Cambios en código
-
-### T1. Hint de mayorista — mostrar más tramos en las tarjetas
-Las tarjetas muestran solo "3+: $X · 20+: $X". Mostrar también el tramo intermedio.
-- `assets/js/app.js` → función `renderCatalogo()`, variable `wholesaleText`
-
-### T2. Logo — quitar borde/círculo rosado en navbar y footer
-El logo aparece con un círculo de fondo rosado y borde que no es parte del logo original.
-- `assets/css/mascotas.css` → `.brand-avatar`: quitar `border`, `background` → transparent
-- `assets/css/mascotas.css` → `.footer-logo`: quitar `border`
 
 ### T3. Navbar — unificar home.html con index.html
-`home.html` tiene navbar completamente distinto (logo 170px, fondo rosado degradé, sin sticky).
-- `home.html` → reemplazar `<nav class="navbar">` por el `<header class="store-header">` de `index.html`
-- Marcar tab "Amigurumis e Hilados" como activo en home.html
-- `style.css` → eliminar estilos `.navbar` y `.logo-img` que quedan sin uso
+**Pedido:** "el navbar en home es distinto por que?? sin bordes sin color editado"
+**Plan:** Reemplazar el `<nav class="navbar">` de `home.html` por el mismo `<header class="store-header">` que usa `index.html`. Marcar el tab "Amigurumis e Hilados" como activo. Eliminar estilos `.navbar` y `.logo-img` de `style.css` que quedan sin uso.
+**Archivos:** `home.html`, `style.css`
+
+---
 
 ### T4. Footer — unificar home.html con index.html
-El footer de `home.html` es distinto al de `index.html`.
-- `home.html` → reemplazar `<footer id="contacto">` por el `<footer class="store-footer">` de `index.html`
+**Pedido:** "el footer tamb, hay que unificar"
+**Plan:** Reemplazar el `<footer id="contacto">` de `home.html` por el mismo `<footer class="store-footer">` que usa `index.html`.
+**Archivos:** `home.html`
+
+---
 
 ### T5. Espacio vacío debajo del footer
-Gran hueco debajo del footer en `index.html`.
-- `assets/css/mascotas.css` → quitar `padding-bottom: 104px` del `body`, aplicarlo solo cuando `.cart-bar` está visible
+**Pedido:** "hay un espacio horrible vacio" (imagen muestra hueco debajo del footer)
+**Plan:** El `body` tiene `padding-bottom: 104px` reservado para la barra flotante del carrito. Cuando el carrito está oculto ese espacio queda como hueco. Mover ese padding para que solo se aplique cuando `.cart-bar` está visible.
+**Archivos:** `assets/css/mascotas.css`
+
+---
 
 ### T6. Categoría — renombrar "Elegí por tamaño"
-Cambiar el título de sección a "Elegí el que más te gusta a vos y a tu mascota".
-- Hoja "Catálogo Visual" del Sheet → columna Categoría de P, M, G, GG
+**Pedido:** "cambiar el titulo que dice elegi por tamaño simplemente por elegi el que mas te gusta a vos y a tu mascota"
+**Plan:** Cambiar el valor de la columna `Categoría` en la hoja "Catálogo Visual" del Sheet para todos los productos (P, M, G, GG, pelotas). El código lo toma dinámico, no hay nada que tocar en el JS.
+**Archivos:** Google Sheet, hoja "Catálogo Visual"
+
+---
 
 ### T7. Unificar categorías y ordenar alfabéticamente
-Productos separados en "Elegí por tamaño" y "Pelotas de Trapillo". Deben estar todos juntos en una sola sección, ordenados A→Z por nombre.
-- Sheet "Catálogo Visual" → poner la misma categoría para todos los productos
-- `assets/js/app.js` → `renderCatalogo()`: ordenar por nombre antes de renderizar
-
-### T8. Typo "Premiun" → "Premium"
-Aparece mal escrito dos veces en `home.html`.
-- `home.html` línea con `<h2>Hilados de Algodón Premiun peinado</h2>` → Premium
-- `home.html` línea con `<p>Algodón liso Premiun peinado...` → Premium
-
-### T9. admin.html — backticks visibles en texto del login
-El texto muestra `` `ADMIN_TOKEN` `` con los backticks renderizados literalmente.
-- `admin.html` → cambiar `` `ADMIN_TOKEN` `` por `<code>ADMIN_TOKEN</code>`
+**Pedido:** "no separes en otro lado las pelotas, hay que ordenarlos primero en orden alfabetico"
+**Plan:** Poner la misma categoría para todos los productos en el Sheet (así no se separan en secciones distintas). Modificar `renderCatalogo()` en `app.js` para que ordene todos los productos por nombre A→Z antes de renderizar, en lugar de agrupar por categoría.
+**Archivos:** Google Sheet + `assets/js/app.js`
 
 ---
 
 ## 🟡 MEDIA — Funcionalidades nuevas pedidas
 
 ### T10. Filtros de ordenamiento del catálogo
-Barra de filtros sobre el catálogo con opciones:
-- Novedades (últimos subidos)
-- Más vendidos
-- Orden alfabético A→Z
-- Mayor precio
-- Menor precio
+**Pedido:** "crear filtros de novedades para los ultimos subidos, mas vendidos, orden alfabetico, mayor precio, menor precio"
+**Plan:**
+- Agregar columnas `fecha_alta` y `vendidos` en la hoja "Catálogo Visual" del Sheet
+- `Code.gs` → pasar esos campos en el JSON del catálogo
+- `index.html` → barra de filtros con botones sobre `#catalogoDinamico`
+- `app.js` → función de ordenamiento/filtrado que se aplica antes de `renderCatalogo()`
+**Archivos:** Sheet, `apps-script/Code.gs`, `index.html`, `assets/js/app.js`
 
-Requiere:
-- Sheet "Catálogo Visual" → agregar columnas `fecha_alta` y `vendidos`
-- `index.html` → barra de filtros sobre `#catalogoDinamico`
-- `assets/js/app.js` → función de ordenamiento antes de `renderCatalogo()`
-- `apps-script/Code.gs` → pasar `fecha_alta` y `vendidos` en el JSON del catálogo
+---
 
 ### T11. Pack Random "Sorpresa" con ruleta y persistencia
-Botón "🎲 ¡Armame un pack sorpresa!" que:
-1. Genera combinación aleatoria respetando stock
-2. Muestra animación de ruleta
-3. Calcula precio con descuento correspondiente
-4. Muestra nombre divertido generado ("Combo Patas Felices ✨", etc.)
+**Pedido:** "un apartado de que genere packs random... que tire alguna ruleta y que se forme randomly... que ademas se cree un nuevo pack existente, persista en la base y en el excel... cuando nos quedemos sin opciones me avisan en el panel admin"
+**Plan:**
+1. Nueva sección en la tienda con botón "🎲 ¡Armame un pack sorpresa!"
+2. Genera combinación aleatoria respetando stock actual
+3. Animación de ruleta mientras arma el pack
+4. Nombre divertido generado ("Combo Patas Felices ✨", "El Pack del Día 🎉")
 5. Cliente puede "girar de nuevo" o confirmar
-6. Al confirmar → se guarda en "Packs Web" del Sheet con código `pack_random_YYYYMMDD_XXXX`
-7. Queda disponible para todos los clientes futuros
-8. Cuando queden menos de 5 packs distintos → alerta en panel Admin
+6. Al confirmar → se guarda en "Packs Web" del Sheet con código `pack_random_YYYYMMDD_XXXX` y queda disponible para todos los clientes futuros
+7. Cuando queden menos de 5 packs distintos → alerta visible en panel Admin
+**Archivos:** `index.html`, `assets/js/app.js`, `apps-script/Code.gs`, `admin.html`
 
-Archivos: `index.html`, `assets/js/app.js`, `apps-script/Code.gs`, `admin.html`
+---
 
-### T12. Carrusel de fotos de clientes felices (UGC)
-Sección "La comunidad Vicky GurumiS 🐾":
-1. Carrusel de fotos de clientes con sus mascotas usando los juguetes
-2. Formulario para que clientes suban su foto desde la tienda
-3. Botones para etiquetar en Instagram (@vicky_gurumis) y Facebook
-4. Las fotos solo aparecen si el Admin las aprueba
-5. Admin → nueva pestaña "📸 Fotos Clientes" para aprobar/rechazar
+### T12. Carrusel de fotos de clientes + subida + redes sociales
+**Pedido:** "quiero que la gente pueda compartir las fotos de sus mascotas con los juguetes, que nos etiqueten en ig, fb y que las suban al sitio" / "el carrousel de clientes felices"
+**Plan:**
+1. Sección "La comunidad Vicky GurumiS 🐾" en la tienda
+2. Carrusel de fotos de clientes con sus mascotas usando los juguetes
+3. Formulario para subir foto desde la tienda
+4. Botones para etiquetar en Instagram (@vicky_gurumis) y Facebook
+5. Las fotos solo se muestran si el Admin las aprueba
+6. Admin → nueva pestaña "📸 Fotos Clientes" para aprobar/rechazar
+**Archivos:** `index.html`, `assets/js/app.js`, `apps-script/Code.gs`, `admin.html`
+**Sheet nuevo:** hoja "Fotos_Clientes" con columnas `id | fecha | nombre | url_foto | aprobada`
 
-Archivos: `index.html`, `assets/js/app.js`, `apps-script/Code.gs`, `admin.html`
-Sheet → nueva hoja "Fotos_Clientes": `id | fecha | nombre | url_foto | aprobada`
+---
 
 ### T13. URL del panel Admin — hacerla discreta
-La URL `https://mariavictoria.github.io/VickyGurumiS/admin.html` es obvia.
-El archivo ya tiene `noindex/nofollow` pero el nombre igual es evidente.
-- Renombrar `admin.html` a un nombre que elija Victoria (ej: `gestion-vg.html`)
-- Actualizar referencia en `README.md`
-
-**URL actual del admin:**
-```
-https://mariavictoria.github.io/VickyGurumiS/admin.html
-```
+**Pedido:** "dame el link para entrar que no lo recuerdo y que no sea obvio que nos van a hackear"
+**URL actual:** `https://mariavictoria.github.io/VickyGurumiS/admin.html`
+**Plan:** Renombrar `admin.html` a un nombre que elija Victoria (ej: `gestion-vg.html`). El archivo ya tiene `noindex/nofollow` así que Google no lo indexa. Solo hay que actualizar la referencia en `README.md`.
+**Archivos:** renombrar `admin.html` + `README.md`
 
 ---
 
 ## 📋 TABLA RESUMEN
 
-| # | Tarea | Prioridad | Dónde |
-|---|-------|-----------|-------|
-| T1 | Hint tarjeta: mostrar 3 tramos | 🔴 Alta | app.js |
-| T2 | Logo: quitar borde rosado | 🔴 Alta | mascotas.css |
-| T3 | Navbar: unificar home.html | 🔴 Alta | home.html, style.css |
-| T4 | Footer: unificar home.html | 🔴 Alta | home.html |
-| T5 | Espacio vacío bajo footer | 🔴 Alta | mascotas.css |
-| T6 | Categoría: renombrar texto | 🔴 Alta | Google Sheet |
-| T7 | Unificar categorías + orden A→Z | 🔴 Alta | Sheet + app.js |
-| T8 | Typo "Premiun" → "Premium" | 🔴 Alta | home.html |
-| T9 | Backticks en admin.html | 🔴 Alta | admin.html |
-| T10 | Filtros de ordenamiento | 🟡 Media | index.html, app.js, Sheet, Code.gs |
-| T11 | Pack Random con ruleta | 🟡 Media | index.html, app.js, Code.gs, admin.html |
-| T12 | Carrusel fotos clientes UGC | 🟡 Media | index.html, app.js, Code.gs, admin.html, Sheet |
-| T13 | URL admin discreta | 🟡 Media | admin.html, README.md |
+| # | Lo que pediste | En el doc |
+|---|----------------|-----------|
+| Cambiar título "Elegí por tamaño" | → T6 |
+| No separar pelotas, ordenar A→Z | → T7 |
+| Filtros: novedades, vendidos, precio, alfabético | → T10 |
+| Pack Random con ruleta, persistencia, alerta admin | → T11 |
+| Fotos clientes, etiquetar IG/FB, subir al sitio + carrusel | → T12 |
+| URL admin discreta | → T13 |
+| Quitar círculo rosado del logo, agrandarlo, dejarlo original | → T2 |
+| Navbar diferente en home.html — unificar | → T3 |
+| Footer diferente en home.html — unificar | → T4 |
+| Espacio vacío horrible debajo del footer | → T5 |
