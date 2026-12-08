@@ -39,6 +39,8 @@ const DEFAULT_TIENDA_WHATSAPP_DISPLAY = '+54 9 351 218-2548';
 const DRIVE_DB_FOLDER_NAME = 'VickyGurumiS_BaseDatos';
 const DRIVE_FOTOS_FOLDER_NAME = 'fotos_catalogo';
 const DRIVE_FOTOS_CLIENTES_FOLDER_NAME = 'fotos_clientes';
+const DRIVE_FACTURAS_FOLDER_NAME = 'facturas';
+const STORE_PUBLIC_URL = 'https://mariavictoria.github.io/VickyGurumiS/';
 const DRIVE_DB_JSON_NAME = 'base_datos_pedidos.json';
 const DRIVE_DB_CSV_NAME = 'base_datos_pedidos.csv';
 const DRIVE_CATALOGO_JSON_NAME = 'catalogo_backup.json';
@@ -185,6 +187,62 @@ function obtenerOCrearCarpetaDrive_() {
   return base.createFolder(DRIVE_DB_FOLDER_NAME);
 }
 
+function obtenerOCrearCarpetaFacturas_() {
+  const padre = obtenerOCrearCarpetaDrive_();
+  const existentes = padre.getFoldersByName(DRIVE_FACTURAS_FOLDER_NAME);
+  if (existentes.hasNext()) {
+    return existentes.next();
+  }
+  return padre.createFolder(DRIVE_FACTURAS_FOLDER_NAME);
+}
+
+function obtenerBlobFactura_(facturaRef, pedidoId) {
+  if (typeof DriveApp === 'undefined' || !DriveApp) return null;
+  const ref = String(facturaRef || '').trim();
+  const pid = String(pedidoId || '').trim();
+  let file = null;
+  try {
+    if (ref) {
+      let fileId = '';
+      const mPath = ref.match(/\/file\/d\/([A-Za-z0-9_-]{10,})/);
+      const mParam = ref.match(/[?&]id=([A-Za-z0-9_-]{10,})/);
+      if (mPath && mPath[1]) fileId = mPath[1];
+      else if (mParam && mParam[1]) fileId = mParam[1];
+      else if (/^[A-Za-z0-9_-]{20,}$/.test(ref)) fileId = ref;
+
+      if (fileId && typeof DriveApp.getFileById === 'function') {
+        file = DriveApp.getFileById(fileId);
+      } else {
+        const carpeta = obtenerOCrearCarpetaFacturas_();
+        if (carpeta && typeof carpeta.getFilesByName === 'function') {
+          const it = carpeta.getFilesByName(ref);
+          if (it.hasNext()) file = it.next();
+        }
+      }
+    } else if (pid) {
+      const carpeta = obtenerOCrearCarpetaFacturas_();
+      if (carpeta && typeof carpeta.getFiles === 'function') {
+        const itAll = carpeta.getFiles();
+        while (itAll.hasNext()) {
+          const f = itAll.next();
+          if (String(f.getName() || '').indexOf(pid) !== -1) {
+            file = f;
+            break;
+          }
+        }
+      }
+    }
+    if (!file) return null;
+    return {
+      blob: file.getBlob(),
+      nombre: file.getName(),
+      url: typeof file.getUrl === 'function' ? file.getUrl() : '',
+    };
+  } catch (_) {
+    return null;
+  }
+}
+
 function csvEscape_(valor) {
   const txt = String(valor === null || valor === undefined ? '' : valor);
   if (txt.indexOf('"') !== -1 || txt.indexOf(',') !== -1 || txt.indexOf('\n') !== -1 || txt.indexOf('\r') !== -1) {
@@ -216,6 +274,11 @@ function inicializarArchivosDrive_(carpeta) {
 function guardarEnDriveDB_(registro) {
   const carpeta = obtenerOCrearCarpetaDrive_();
   inicializarArchivosDrive_(carpeta);
+  try {
+    obtenerOCrearCarpetaFacturas_();
+  } catch (_) {
+    // No bloquear diagnóstico si la carpeta no pudo crearse
+  }
 
   // 1. Actualizar JSON acumulativo
   const jsonFile = carpeta.getFilesByName(DRIVE_DB_JSON_NAME).next();
@@ -406,7 +469,8 @@ function enviarEmailsPedido_(registro, detalleItems, configTienda) {
     const textoCliente = [
       '¡Hola ' + registro.cliente + '!',
       '',
-      'Recibimos tu pedido #' + registro.pedidoId + ' en Vicky GurumiS 🐾',
+      'Recibimos tu solicitud de pedido #' + registro.pedidoId + ' en Vicky GurumiS 🐾',
+      'Estado actual: PENDIENTE DE PAGO (tu pedido aún no está confirmado hasta que recibamos tu comprobante e imputemos el pago).',
       '',
       'DATOS DEL CLIENTE Y PEDIDO:',
       '• Cliente: ' + registro.cliente,
@@ -461,8 +525,11 @@ function enviarEmailsPedido_(registro, detalleItems, configTienda) {
       : '';
     const htmlCliente =
       '<div style="font-family:Arial,sans-serif;color:#27211E;max-width:560px;line-height:1.5;">' +
-        '<h2 style="color:#D05F74;margin-bottom:4px;">¡Gracias por tu pedido, ' + esc(registro.cliente) + '!</h2>' +
-        '<p style="margin-top:0;color:#6B625B;">Pedido <strong>#' + esc(registro.pedidoId) + '</strong> registrado en Vicky GurumiS.</p>' +
+        '<h2 style="color:#D05F74;margin-bottom:4px;">¡Recibimos tu solicitud, ' + esc(registro.cliente) + '!</h2>' +
+        '<p style="margin-top:0;color:#6B625B;">Solicitud <strong>#' + esc(registro.pedidoId) + '</strong> registrada en Vicky GurumiS.</p>' +
+        '<div style="background:#FFF6E5;border:1px solid #E5B95C;border-radius:10px;padding:10px 14px;margin:12px 0;">' +
+          '<p style="margin:0;color:#6B4A00;"><strong>⏳ Estado actual: PENDIENTE DE PAGO.</strong> Tu pedido <strong>se confirmará oficialmente</strong> cuando nos envíes el comprobante por WhatsApp y acreditemos el pago.</p>' +
+        '</div>' +
         '<div style="background:#FAF7F2;border:1px solid #EADBCE;border-radius:10px;padding:10px 14px;margin:12px 0;">' +
           '<p style="margin:0 0 4px;"><strong>Cliente:</strong> ' + esc(registro.cliente) + '</p>' +
           '<p style="margin:0 0 4px;"><strong>WhatsApp:</strong> ' + esc(registro.contacto) + '</p>' +
@@ -483,7 +550,7 @@ function enviarEmailsPedido_(registro, detalleItems, configTienda) {
       try {
         MailApp.sendEmail({
           to: registro.email,
-          subject: '✅ Recibimos tu pedido #' + registro.pedidoId + ' — Vicky GurumiS',
+          subject: '⏳ Recibimos tu solicitud de pedido #' + registro.pedidoId + ' (Pendiente de pago) — Vicky GurumiS',
           body: textoCliente,
           htmlBody: htmlCliente,
           replyTo: configTienda && configTienda.emailTienda ? configTienda.emailTienda : undefined,
@@ -529,6 +596,419 @@ function enviarEmailsPedido_(registro, detalleItems, configTienda) {
     resultado.error = errGlobalMail && errGlobalMail.message ? errGlobalMail.message : String(errGlobalMail);
   }
   return resultado;
+}
+
+function asegurarColumnasSeguimientoPedidos_(hojaPedidos) {
+  if (!hojaPedidos) return;
+  try {
+    const titulos = ['Email Cliente', 'Factura (Link Drive)', 'Notificaciones'];
+    const actual = hojaPedidos.getRange(7, 16, 1, 3).getValues()[0];
+    let cambio = false;
+    for (let i = 0; i < 3; i++) {
+      if (!String(actual[i] || '').trim()) {
+        actual[i] = titulos[i];
+        cambio = true;
+      }
+    }
+    if (cambio) {
+      hojaPedidos.getRange(7, 16, 1, 3).setValues([actual]);
+    }
+  } catch (_) {
+    // No bloquear guardado si la hoja mock tiene menos columnas
+  }
+}
+
+function buscarRegistroPedidoEnLog_(ss, filaNum, clienteNombre, nuevoEstado) {
+  const info = {
+    logRow: 0,
+    pedidoId: 'FILA-' + filaNum,
+    email: '',
+    contacto: '',
+    tipoCombo: '',
+    totalEstimado: 0,
+    adicionalesTexto: '',
+    cantP: 0,
+    cantM: 0,
+    cantG: 0,
+    cantGG: 0,
+  };
+  try {
+    const logSheet = ss.getSheetByName(DB_LOG_SHEET_NAME);
+    if (!logSheet || logSheet.getLastRow() < 2) return info;
+    const lastRow = logSheet.getLastRow();
+    const lastCol = Math.max(11, logSheet.getLastColumn());
+    const vals = logSheet.getRange(2, 1, lastRow - 1, lastCol).getValues();
+    let matchIdx = -1;
+    for (let i = vals.length - 1; i >= 0; i--) {
+      const hojaDest = String(vals[i][7] || '').trim();
+      const filaDest = Number(vals[i][8]) || 0;
+      const cliLog = String(vals[i][3] || '').trim().toLowerCase();
+      if (hojaDest === FALLBACK_SHEET_NAME && filaDest === filaNum) {
+        if (!clienteNombre || cliLog === String(clienteNombre).trim().toLowerCase()) {
+          matchIdx = i;
+          break;
+        }
+        if (matchIdx === -1) matchIdx = i;
+      }
+    }
+    if (matchIdx === -1) return info;
+
+    const r = vals[matchIdx];
+    info.logRow = matchIdx + 2;
+    info.pedidoId = String(r[0] || info.pedidoId).trim();
+    info.contacto = String(r[4] || '').trim();
+    info.totalEstimado = Number(r[6]) || 0;
+    try {
+      const parsed = JSON.parse(String(r[10] || '{}'));
+      if (parsed && typeof parsed === 'object') {
+        info.email = String(parsed.email || '').trim();
+        info.tipoCombo = String(parsed.tipoCombo || '').trim();
+        info.adicionalesTexto = String(parsed.adicionalesTexto || '').trim();
+        info.cantP = Number(parsed.cantP) || 0;
+        info.cantM = Number(parsed.cantM) || 0;
+        info.cantG = Number(parsed.cantG) || 0;
+        info.cantGG = Number(parsed.cantGG) || 0;
+        if (parsed.totalEstimado) info.totalEstimado = Number(parsed.totalEstimado) || info.totalEstimado;
+      }
+    } catch (_) {
+      // Ignorar JSON malformado en fila histórica
+    }
+    if (nuevoEstado) {
+      logSheet.getRange(info.logRow, 10).setValue(nuevoEstado);
+    }
+  } catch (_) {
+    // No bloquear por error leyendo log
+  }
+  return info;
+}
+
+function normalizarTokenEstado_(estado) {
+  const e = String(estado || '').trim();
+  const low = e.toLowerCase();
+  if (low === 'confirmado') return 'Confirmado';
+  if (low === 'pagado') return 'Pagado';
+  if (low === 'en preparación' || low === 'en preparacion') return 'En Preparación';
+  if (low === 'entregado') return 'Entregado';
+  if (low === 'cancelado') return 'Cancelado';
+  if (low === 'pendiente') return 'Pendiente';
+  return e;
+}
+
+function enviarEmailCambioEstadoPedido_(ss, filaNum, nuevoEstado, soloFactura) {
+  const res = { enviado: false, tipo: '', facturaAdjunta: false, motivo: '' };
+  if (!ss || filaNum < 8) return res;
+  const hoja = ss.getSheetByName(FALLBACK_SHEET_NAME);
+  if (!hoja) return res;
+
+  asegurarColumnasSeguimientoPedidos_(hoja);
+  const maxCol = Math.max(18, hoja.getLastColumn());
+  const rowVals = hoja.getRange(filaNum, 1, 1, maxCol).getValues()[0];
+  const cliente = String(rowVals[2] || '').trim();
+  if (!cliente) {
+    res.motivo = 'Fila sin cliente';
+    return res;
+  }
+
+  const estadoReal = normalizarTokenEstado_(nuevoEstado || rowVals[14]);
+  const cantP = Number(rowVals[5]) || 0;
+  const cantM = Number(rowVals[6]) || 0;
+  const cantG = Number(rowVals[7]) || 0;
+  const cantGG = Number(rowVals[8]) || 0;
+  const combo = String(rowVals[4] || '').trim();
+  const adicionales = String(rowVals[9] || '').trim();
+  const totalReal = Number(rowVals[13]) || 0;
+  const emailCol = String(rowVals[15] || '').trim();
+  const facturaRef = String(rowVals[16] || '').trim();
+  const notifsActualesRaw = String(rowVals[17] || '').trim();
+  const tokens = notifsActualesRaw
+    ? notifsActualesRaw.split(' · ').map(function (t) { return t.trim(); }).filter(Boolean)
+    : [];
+  const yaNotificado = function (tok) {
+    return tokens.indexOf(tok) !== -1;
+  };
+  const agregarToken = function (tok) {
+    if (tok && tokens.indexOf(tok) === -1) tokens.push(tok);
+  };
+
+  const logInfo = buscarRegistroPedidoEnLog_(ss, filaNum, cliente, estadoReal);
+  const pedidoId = logInfo.pedidoId || ('FILA-' + filaNum);
+  const emailCliente = emailCol || logInfo.email;
+  const configTienda = leerConfigTienda_(ss);
+  const demora = configTienda ? configTienda.demoraDiasHabiles : MIN_DEMORA_DIAS_HABILES;
+  const datosPago = construirDatosPagoPublicos_(configTienda);
+  const totalFmt = '$' + Math.round(totalReal || logInfo.totalEstimado || 0).toLocaleString('es-AR');
+
+  if (!emailCliente || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(emailCliente)) {
+    res.motivo = 'Sin email válido del cliente';
+    return res;
+  }
+  if (typeof MailApp === 'undefined' || !MailApp || typeof MailApp.sendEmail !== 'function') {
+    res.motivo = 'MailApp no disponible';
+    return res;
+  }
+
+  const esc = function (s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  };
+
+  const waLinkEstado = 'https://wa.me/' + DEFAULT_TIENDA_WHATSAPP + '?text=' + encodeURIComponent(
+    'Hola Vicky! Te escribo por mi pedido #' + pedidoId + ' (' + cliente + ').'
+  );
+  const resumenLineas = [
+    cantP > 0 ? ('• Pequeño (gatos / cachorros): ' + cantP + ' u.') : '',
+    cantM > 0 ? ('• Mediano (perros chicos): ' + cantM + ' u.') : '',
+    cantG > 0 ? ('• Grande (perros medianos): ' + cantG + ' u.') : '',
+    cantGG > 0 ? ('• Gigante (perros grandes/mordida fuerte): ' + cantGG + ' u.') : '',
+    adicionales && adicionales !== 'Ninguno' ? ('• Adicionales / Notas: ' + adicionales) : '',
+  ].filter(Boolean);
+  const resumenHtml = resumenLineas.length
+    ? ('<ul>' + resumenLineas.map(function (l) { return '<li>' + esc(l.replace(/^•\s*/, '')) + '</li>'; }).join('') + '</ul>')
+    : '';
+
+  let subject = '';
+  let bodyTxt = '';
+  let bodyHtml = '';
+  let tokenAAgregar = '';
+  let adjuntos = [];
+  let adjuntoFactura = null;
+
+  if (soloFactura) {
+    const habilitadoFactura = estadoReal === 'Pagado' || estadoReal === 'En Preparación' || estadoReal === 'Entregado';
+    if (!habilitadoFactura) {
+      res.motivo = 'Estado aún no pagado';
+      return res;
+    }
+    if (yaNotificado('Factura')) {
+      res.motivo = 'Factura ya enviada';
+      return res;
+    }
+    adjuntoFactura = obtenerBlobFactura_(facturaRef, pedidoId);
+    if (!adjuntoFactura || !adjuntoFactura.blob) {
+      res.motivo = 'No se encontró archivo de factura válido';
+      return res;
+    }
+    adjuntos.push(adjuntoFactura.blob);
+    subject = '🧾 Tu factura del pedido #' + pedidoId + ' — Vicky GurumiS';
+    bodyTxt = [
+      '¡Hola ' + cliente + '!',
+      '',
+      'Adjuntamos la factura correspondiente a tu pedido #' + pedidoId + ' (' + totalFmt + ').',
+      '',
+      '¡Muchas gracias por tu compra! 💕',
+      'Vicky GurumiS · WhatsApp: ' + DEFAULT_TIENDA_WHATSAPP_DISPLAY,
+    ].join('\n');
+    bodyHtml =
+      '<div style="font-family:Arial,sans-serif;color:#27211E;max-width:560px;line-height:1.5;">' +
+        '<h2 style="color:#4E876E;margin-bottom:6px;">🧾 ¡Acá tenés tu factura!</h2>' +
+        '<p>¡Hola <strong>' + esc(cliente) + '</strong>! Te enviamos adjunta la factura de tu pedido <strong>#' + esc(pedidoId) + '</strong> (' + esc(totalFmt) + ').</p>' +
+        resumenHtml +
+        '<p style="margin-top:14px;">Cualquier consulta escribinos por WhatsApp al <strong>' + esc(DEFAULT_TIENDA_WHATSAPP_DISPLAY) + '</strong> 💕</p>' +
+      '</div>';
+    tokenAAgregar = 'Factura';
+    res.tipo = 'Factura';
+  } else {
+    if (['Confirmado', 'Pagado', 'En Preparación', 'Entregado', 'Cancelado'].indexOf(estadoReal) === -1) {
+      res.motivo = 'Estado sin notificación automática';
+      return res;
+    }
+    if (yaNotificado(estadoReal)) {
+      res.motivo = 'Estado ya notificado previamente';
+      return res;
+    }
+
+    if (estadoReal === 'Confirmado') {
+      subject = '✅ Confirmamos disponibilidad de tu pedido #' + pedidoId + ' — Vicky GurumiS';
+      const pagoTxt = datosPago
+        ? [
+            'DATOS PARA ABONAR:',
+            datosPago.alias ? ('• Alias: ' + datosPago.alias) : '',
+            datosPago.cbu ? ('• CBU / CVU: ' + datosPago.cbu) : '',
+            datosPago.titular ? ('• Titular: ' + datosPago.titular) : '',
+            datosPago.entidad ? ('• Entidad: ' + datosPago.entidad) : '',
+            '• Importe: ' + totalFmt,
+          ].filter(Boolean).join('\n')
+        : ('Importe a abonar: ' + totalFmt);
+      bodyTxt = [
+        '¡Hola ' + cliente + '!',
+        '',
+        'Confirmamos la disponibilidad y reserva de tu pedido #' + pedidoId + ' (' + combo + ').',
+        resumenLineas.join('\n'),
+        '• Total: ' + totalFmt,
+        '',
+        pagoTxt,
+        '',
+        'Una vez realizada la transferencia, envianos el comprobante por WhatsApp al ' + DEFAULT_TIENDA_WHATSAPP_DISPLAY + ': ' + waLinkEstado,
+        'Recordá que los ' + demora + ' días hábiles comienzan a contar desde la imputación del pago.',
+      ].filter(Boolean).join('\n');
+      bodyHtml =
+        '<div style="font-family:Arial,sans-serif;color:#27211E;max-width:560px;line-height:1.5;">' +
+          '<h2 style="color:#D05F74;margin-bottom:6px;">✅ ¡Confirmamos disponibilidad de tu pedido!</h2>' +
+          '<p>¡Hola <strong>' + esc(cliente) + '</strong>! Ya revisamos y confirmamos tu pedido <strong>#' + esc(pedidoId) + '</strong> (' + esc(combo) + ').</p>' +
+          resumenHtml +
+          '<p><strong>Total a abonar:</strong> ' + esc(totalFmt) + '</p>' +
+          (datosPago
+            ? ('<div style="background:#FCEEF1;border:1px solid #E27387;border-radius:10px;padding:12px 14px;margin:12px 0;">' +
+                '<p style="margin:0 0 6px;"><strong>💳 Datos para transferir:</strong></p>' +
+                (datosPago.alias ? '<p style="margin:0 0 4px;"><strong>Alias:</strong> ' + esc(datosPago.alias) + '</p>' : '') +
+                (datosPago.cbu ? '<p style="margin:0 0 4px;"><strong>CBU / CVU:</strong> ' + esc(datosPago.cbu) + '</p>' : '') +
+                (datosPago.titular ? '<p style="margin:0 0 4px;"><strong>Titular:</strong> ' + esc(datosPago.titular) + '</p>' : '') +
+                (datosPago.entidad ? '<p style="margin:0 0 4px;"><strong>Entidad:</strong> ' + esc(datosPago.entidad) + '</p>' : '') +
+                '<p style="margin:6px 0 0;"><a href="' + esc(waLinkEstado) + '" style="display:inline-block;background:#25D366;color:#FFFFFF;font-weight:700;text-decoration:none;padding:10px 16px;border-radius:10px;">💬 Enviar comprobante por WhatsApp</a></p>' +
+              '</div>')
+            : '') +
+          '<p style="color:#6B625B;">⏳ Los <strong>' + demora + ' días hábiles</strong> cuentan desde la imputación del pago.</p>' +
+        '</div>';
+    } else if (estadoReal === 'Pagado') {
+      if (!yaNotificado('Factura')) {
+        adjuntoFactura = obtenerBlobFactura_(facturaRef, pedidoId);
+        if (adjuntoFactura && adjuntoFactura.blob) {
+          adjuntos.push(adjuntoFactura.blob);
+        }
+      }
+      const conFacturaTxt = adjuntoFactura
+        ? '📎 Te adjuntamos en este mismo correo tu factura (' + adjuntoFactura.nombre + ').'
+        : '🧾 En breve te enviaremos tu factura por este medio.';
+      const conFacturaHtml = adjuntoFactura
+        ? '<div style="background:#FCEEF1;border:1px solid #E27387;border-radius:10px;padding:12px 14px;margin:12px 0;"><strong>📎 Factura adjunta:</strong> Encontrá tu factura (<em>' + esc(adjuntoFactura.nombre) + '</em>) adjunta en este email.</div>'
+        : '<p>🧾 Te enviaremos tu factura a la brevedad.</p>';
+      subject = '💳 ¡Pago acreditado! Confirmamos tu pedido #' + pedidoId + ' — Vicky GurumiS';
+      bodyTxt = [
+        '¡Hola ' + cliente + '!',
+        '',
+        '¡Recibimos e imputamos tu pago por ' + totalFmt + '! Tu pedido #' + pedidoId + ' está oficialmente confirmado.',
+        resumenLineas.join('\n'),
+        '',
+        '⏳ Elaboración: Desde hoy comienzan a correr los ' + demora + ' días hábiles (mínimo 7 días hábiles). ¡Si está listo antes, te avisamos!',
+        conFacturaTxt,
+        '',
+        '¡Gracias por elegir Vicky GurumiS! 💕',
+      ].filter(Boolean).join('\n');
+      bodyHtml =
+        '<div style="font-family:Arial,sans-serif;color:#27211E;max-width:560px;line-height:1.5;">' +
+          '<h2 style="color:#4E876E;margin-bottom:6px;">💳 ¡Pago acreditado y pedido confirmado!</h2>' +
+          '<p>¡Hola <strong>' + esc(cliente) + '</strong>! Acreditamos tu pago de <strong>' + esc(totalFmt) + '</strong> para el pedido <strong>#' + esc(pedidoId) + '</strong>.</p>' +
+          resumenHtml +
+          '<div style="background:#EBF4F0;border:1px solid #C5DDD1;border-radius:10px;padding:12px 14px;margin:12px 0;">' +
+            '<p style="margin:0;"><strong>⏳ Desde hoy comienzan a correr los ' + demora + ' días hábiles</strong> (mínimo 7 días hábiles) de elaboración artesanal. ¡Si está antes, te avisamos!</p>' +
+          '</div>' +
+          conFacturaHtml +
+          '<p style="color:#6B625B;">Dudas o consultas: WhatsApp <strong>' + esc(DEFAULT_TIENDA_WHATSAPP_DISPLAY) + '</strong>.</p>' +
+        '</div>';
+    } else if (estadoReal === 'En Preparación') {
+      if (!yaNotificado('Factura')) {
+        adjuntoFactura = obtenerBlobFactura_(facturaRef, pedidoId);
+        if (adjuntoFactura && adjuntoFactura.blob) {
+          adjuntos.push(adjuntoFactura.blob);
+        }
+      }
+      subject = '🧶 ¡Tu pedido #' + pedidoId + ' ya está en preparación! — Vicky GurumiS';
+      bodyTxt = [
+        '¡Hola ' + cliente + '!',
+        '',
+        'Queremos contarte que ya estamos tejiendo y preparando tu pedido #' + pedidoId + ' con mucho amor 💕.',
+        resumenLineas.join('\n'),
+        adjuntoFactura ? ('📎 También adjuntamos tu factura (' + adjuntoFactura.nombre + ').') : '',
+        '',
+        'Te vamos a avisar apenas esté listo para retirar o enviar.',
+        'Vicky GurumiS · WhatsApp: ' + DEFAULT_TIENDA_WHATSAPP_DISPLAY,
+      ].filter(Boolean).join('\n');
+      bodyHtml =
+        '<div style="font-family:Arial,sans-serif;color:#27211E;max-width:560px;line-height:1.5;">' +
+          '<h2 style="color:#D05F74;margin-bottom:6px;">🧶 ¡Tu pedido ya está en preparación!</h2>' +
+          '<p>¡Hola <strong>' + esc(cliente) + '</strong>! Ya empezamos a tejer manualmente tu pedido <strong>#' + esc(pedidoId) + '</strong> 💕</p>' +
+          resumenHtml +
+          (adjuntoFactura ? '<p><strong>📎 Factura adjunta en este email.</strong></p>' : '') +
+          '<p>Te avisamos apenas esté terminado para coordinar la entrega.</p>' +
+        '</div>';
+    } else if (estadoReal === 'Entregado') {
+      subject = '🎉 ¡Tu pedido #' + pedidoId + ' fue entregado! — Vicky GurumiS';
+      bodyTxt = [
+        '¡Hola ' + cliente + '!',
+        '',
+        '¡Esperamos que vos y tu mascota disfruten muchísimo sus nuevos juguetes tejidos de tu pedido #' + pedidoId + '! 🐾💕',
+        '',
+        '📸 Si querés, podés subir una foto o video corto de tu mascota feliz en nuestra galería de Comunidad:',
+        STORE_PUBLIC_URL + '#comunidadSection',
+        '',
+        '¡Gracias por apoyar el trabajo artesanal! — Vicky GurumiS',
+      ].join('\n');
+      bodyHtml =
+        '<div style="font-family:Arial,sans-serif;color:#27211E;max-width:560px;line-height:1.5;">' +
+          '<h2 style="color:#4E876E;margin-bottom:6px;">🎉 ¡Gracias por tu compra!</h2>' +
+          '<p>¡Hola <strong>' + esc(cliente) + '</strong>! Registramos la entrega de tu pedido <strong>#' + esc(pedidoId) + '</strong>. ¡Ojalá tu mascota lo ame! 🐾💕</p>' +
+          '<p style="margin:14px 0;"><a href="' + esc(STORE_PUBLIC_URL + '#comunidadSection') + '" style="display:inline-block;background:#E27387;color:#FFFFFF;font-weight:700;text-decoration:none;padding:10px 18px;border-radius:10px;">📸 Compartir foto o video en Comunidad</a></p>' +
+        '</div>';
+    } else if (estadoReal === 'Cancelado') {
+      subject = '❌ Tu pedido #' + pedidoId + ' fue cancelado — Vicky GurumiS';
+      bodyTxt = [
+        '¡Hola ' + cliente + '!',
+        '',
+        'Te informamos que tu pedido #' + pedidoId + ' (' + totalFmt + ') quedó marcado como Cancelado.',
+        'Si fue un error o querés volver a coordinar otro pedido, escribinos por WhatsApp al ' + DEFAULT_TIENDA_WHATSAPP_DISPLAY + ': ' + waLinkEstado,
+        '',
+        'Vicky GurumiS',
+      ].join('\n');
+      bodyHtml =
+        '<div style="font-family:Arial,sans-serif;color:#27211E;max-width:560px;line-height:1.5;">' +
+          '<h2 style="color:#6B625B;margin-bottom:6px;">❌ Pedido cancelado</h2>' +
+          '<p>¡Hola <strong>' + esc(cliente) + '</strong>! Te avisamos que el pedido <strong>#' + esc(pedidoId) + '</strong> quedó en estado <strong>Cancelado</strong>.</p>' +
+          '<p>Si creés que hubo un error o querés armarlo de nuevo, escribinos por WhatsApp: <a href="' + esc(waLinkEstado) + '">' + esc(DEFAULT_TIENDA_WHATSAPP_DISPLAY) + '</a>.</p>' +
+        '</div>';
+    }
+
+    tokenAAgregar = estadoReal;
+    res.tipo = estadoReal;
+  }
+
+  try {
+    const mailOpts = {
+      to: emailCliente,
+      subject: subject,
+      body: bodyTxt,
+      htmlBody: bodyHtml,
+      replyTo: configTienda && configTienda.emailTienda ? configTienda.emailTienda : undefined,
+    };
+    if (adjuntos.length) {
+      mailOpts.attachments = adjuntos;
+      res.facturaAdjunta = true;
+    }
+    MailApp.sendEmail(mailOpts);
+    agregarToken(tokenAAgregar);
+    if (adjuntos.length) agregarToken('Factura');
+    hoja.getRange(filaNum, 18).setValue(tokens.join(' · '));
+    res.enviado = true;
+  } catch (errSend) {
+    res.motivo = errSend && errSend.message ? errSend.message : String(errSend);
+  }
+  return res;
+}
+
+function alEditarEstadoPedido(e) {
+  if (!e || !e.range) return;
+  const rango = e.range;
+  const sheet = typeof rango.getSheet === 'function' ? rango.getSheet() : null;
+  if (!sheet || sheet.getName() !== FALLBACK_SHEET_NAME) return;
+  const row = rango.getRow();
+  const col = rango.getColumn();
+  if (row < 8 || (col !== 15 && col !== 17)) return;
+
+  const lock = LockService.getScriptLock();
+  if (lock && typeof lock.tryLock === 'function' && !lock.tryLock(5000)) return;
+  try {
+    const ss = (typeof e.source !== 'undefined' && e.source) ? e.source : abrirSpreadsheet_();
+    if (col === 15) {
+      invalidarCacheCatalogo_();
+    }
+    const estadoCelda = sheet.getRange(row, 15).getValue();
+    return enviarEmailCambioEstadoPedido_(ss, row, estadoCelda, col === 17);
+  } finally {
+    if (lock && typeof lock.releaseLock === 'function') {
+      try { lock.releaseLock(); } catch (_) {}
+    }
+  }
 }
 
 function guardarPedido(datos) {
@@ -765,15 +1245,19 @@ function guardarPedido(datos) {
         montoAdicional,
       ]]);
 
-      // Columnas L, M, N y O: Total Unidades, Estado Descuento, Total Real ($) y Estado inicial
+      // Columnas L..R: Total Unidades, Estado Descuento, Total Real ($), Estado, Email Cliente, Factura (Link Drive), Notificaciones
       // Se escribe totalEstimado directo para evitar que la vieja fórmula mayorista cobre de menos pedidos chicos
+      asegurarColumnasSeguimientoPedidos_(hojaDestino);
       const etiquetaValidacion = tierPedido.pct > 0
         ? ('✅ ' + tierPedido.pct + '% OFF (' + totalItemsPedido + ' u.)')
         : ('Venta Minorista (' + totalItemsPedido + ' u.)');
-      hojaDestino.getRange(filaDestino, 12, 1, 4).setValues([[
+      hojaDestino.getRange(filaDestino, 12, 1, 7).setValues([[
         totalItemsPedido,
         etiquetaValidacion,
         totalEstimado,
+        'Pendiente',
+        emailCliente,
+        '',
         'Pendiente',
       ]]);
 
@@ -1801,16 +2285,17 @@ function instalarSincronizacionAutomatica() {
   const triggers = ScriptApp.getProjectTriggers();
   for (let i = 0; i < triggers.length; i++) {
     const fn = triggers[i].getHandlerFunction();
-    if (fn === 'sincronizarPreciosConExcel' || fn === 'alCambiarPlanilla') {
+    if (fn === 'sincronizarPreciosConExcel' || fn === 'alCambiarPlanilla' || fn === 'alEditarEstadoPedido') {
       ScriptApp.deleteTrigger(triggers[i]);
     }
   }
   ScriptApp.newTrigger('alCambiarPlanilla').forSpreadsheet(ss).onChange().create();
+  ScriptApp.newTrigger('alEditarEstadoPedido').forSpreadsheet(ss).onEdit().create();
   ScriptApp.newTrigger('sincronizarPreciosConExcel').timeBased().everyMinutes(10).create();
-  Logger.log('Sincronización automática activada: al editar la planilla (onChange) + respaldo cada 10 minutos.');
+  Logger.log('Sincronización automática activada: al editar la planilla (onChange/onEdit) + respaldo cada 10 minutos.');
   return {
     ok: true,
-    triggers: ['alCambiarPlanilla (onChange)', 'sincronizarPreciosConExcel (cada 10 min)'],
+    triggers: ['alCambiarPlanilla (onChange)', 'alEditarEstadoPedido (onEdit)', 'sincronizarPreciosConExcel (cada 10 min)'],
   };
 }
 
@@ -1853,6 +2338,11 @@ function probarConexionYCrearDB() {
   ]);
   const carpeta = obtenerOCrearCarpetaDrive_();
   inicializarArchivosDrive_(carpeta);
+  try {
+    obtenerOCrearCarpetaFacturas_();
+  } catch (_) {
+    // No bloquear diagnóstico si la carpeta no pudo crearse
+  }
 
   const detalle = leerPreciosDetalle_(ss);
   const packs = leerPacksActivos_(ss);
@@ -2380,6 +2870,7 @@ function adminActualizarEstadoPedido_(datos) {
     if (filaNum >= 8) {
       const hojaMayorista = obtenerHojaMayorista_(ss);
       hojaMayorista.getRange(filaNum, 15).setValue(nuevoEstado);
+      enviarEmailCambioEstadoPedido_(ss, filaNum, nuevoEstado, false);
       return { result: 'success', actualizado: true, pedidoId: pedidoId, estado: nuevoEstado };
     }
   }
@@ -2398,6 +2889,9 @@ function adminActualizarEstadoPedido_(datos) {
           if (destSheet) {
             const colEstado = hojaNombre === CONSULTAS_SHEET_NAME ? 7 : 15;
             destSheet.getRange(filaDestino, colEstado).setValue(nuevoEstado);
+            if (hojaNombre === FALLBACK_SHEET_NAME && filaDestino >= 8) {
+              enviarEmailCambioEstadoPedido_(ss, filaDestino, nuevoEstado, false);
+            }
           }
         }
         actualizado = true;

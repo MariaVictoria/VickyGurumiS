@@ -2126,7 +2126,7 @@
         modal.setAttribute('aria-hidden', 'false');
         mostrarExitoMascotas(
           ultimo.resumenTexto,
-          ultimo.titulo || '✅ ¡Pedido registrado con éxito!',
+          ultimo.titulo || '⏳ ¡Solicitud de pedido registrada (Pendiente de pago)!',
           ultimo.bajada || '',
           ultimo.emailNota || '',
           ultimo.datosPago || null
@@ -2300,8 +2300,8 @@
             ? `📧 Te enviamos copia con los datos de pago a ${clienteEmail} (y a nuestra tienda). Tocá el botón verde para enviar el pedido y adjuntar el comprobante por WhatsApp.`
             : `Tocá el botón verde para enviar tu pedido y adjuntar el comprobante por WhatsApp al +54 9 351 218-2548.`;
 
-          const tituloExito = '✅ ¡Pedido registrado con éxito!';
-          const bajadaExito = `Tu pedido${resp.pedidoId ? ` #${resp.pedidoId}` : ''} quedó guardado. Demora estimada: ${Math.max(7, Number(configTienda.demoraDiasHabiles) || 7)} días hábiles contados desde la imputación del pago (si está antes, ¡te avisamos!).`;
+          const tituloExito = '⏳ ¡Solicitud de pedido registrada (Pendiente de pago)!';
+          const bajadaExito = `Tu solicitud${resp.pedidoId ? ` #${resp.pedidoId}` : ''} quedó en estado Pendiente de pago. Apenas nos envíes el comprobante y acreditemos tu transferencia, te enviamos la confirmación oficial con tu factura y comienzan a correr los ${Math.max(7, Number(configTienda.demoraDiasHabiles) || 7)} días hábiles.`;
 
           guardarUltimoPedidoConfirmado({
             pedidoId: resp.pedidoId || '',
