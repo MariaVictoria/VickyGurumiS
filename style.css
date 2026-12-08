@@ -31,6 +31,9 @@
     --victoria-text-main: #33302E;
     --victoria-text-muted: #5E5B58;
     --victoria-border: #D9D3C7;
+    --logo-cocoa: #784848;
+    --logo-cocoa-dark: #5C3636;
+    --logo-blush: #F3E3DC;
 }
 
 body {
@@ -48,8 +51,8 @@ body {
     align-items: center;
     gap: 14px;
     padding: 18px 20px;
-    background: linear-gradient(135deg, var(--victoria-bg-navy) 0%, var(--victoria-bg-ocean) 55%, var(--victoria-bg-dark) 100%);
-    border-bottom: 2px solid var(--victoria-btn-teal);
+    background: linear-gradient(135deg, var(--victoria-cream-warm) 0%, var(--logo-blush) 52%, var(--victoria-rosa-palido) 100%);
+    border-bottom: 2px solid var(--victoria-rosa-viejo);
 }
 
 .brand {
@@ -62,16 +65,16 @@ body {
     height: 170px;
     width: auto;
     border-radius: 50%;
-    border: 2px solid var(--victoria-accent-mint);
+    border: 2.5px solid var(--victoria-rosa-viejo);
     background: var(--victoria-cremita);
     padding: 4px;
-    box-shadow: 0 6px 18px rgba(10, 35, 66, 0.35);
+    box-shadow: 0 6px 18px rgba(120, 72, 72, 0.22);
 }
 
 .logo-text {
     font-size: 20px;
     font-weight: 700;
-    color: var(--victoria-cremita);
+    color: var(--logo-cocoa);
     letter-spacing: 1px;
 }
 
@@ -83,8 +86,8 @@ body {
     padding: 6px;
     background: var(--victoria-cremita);
     border-radius: 999px;
-    box-shadow: 0 6px 20px rgba(10, 35, 66, 0.25);
-    border: 1.5px solid var(--victoria-salvia-light);
+    box-shadow: 0 6px 18px rgba(120, 72, 72, 0.14);
+    border: 1.5px solid var(--victoria-border);
 }
 
 .nav-tab {
@@ -96,20 +99,20 @@ body {
     text-decoration: none;
     font-weight: 700;
     font-size: 14.5px;
-    color: var(--victoria-bg-navy);
+    color: var(--logo-cocoa);
     background: transparent;
     transition: all 0.2s ease;
 }
 
 .nav-tab:hover {
-    background: var(--victoria-lavanda-light);
-    color: var(--victoria-lavanda-deep);
+    background: var(--logo-blush);
+    color: var(--logo-cocoa-dark);
 }
 
 .nav-tab.active {
-    background: linear-gradient(135deg, var(--victoria-btn-primary), var(--victoria-card-emerald));
+    background: linear-gradient(135deg, var(--victoria-rosa-viejo), var(--logo-cocoa));
     color: var(--victoria-cremita);
-    box-shadow: 0 4px 12px rgba(18, 163, 122, 0.32);
+    box-shadow: 0 4px 12px rgba(120, 72, 72, 0.28);
 }
 
 /* ================= HERO ================= */
@@ -123,7 +126,7 @@ body {
 .hero h1 {
     margin: 0 0 10px;
     font-size: 40px;
-    color: var(--victoria-bg-navy);
+    color: var(--logo-cocoa);
 }
 
 .hero p {
@@ -169,7 +172,7 @@ body {
 }
 
 .btn-secondary:hover {
-    background: var(--victoria-card-slate);
+    background: var(--logo-cocoa-dark);
 }
 
 /* ================= SECCIONES & GALERÍA HOME ================= */
@@ -181,7 +184,7 @@ body {
 }
 
 .section h2 {
-    color: var(--victoria-bg-navy);
+    color: var(--logo-cocoa);
     font-size: 28px;
     margin-bottom: 8px;
 }
@@ -198,7 +201,7 @@ body {
     border: 1.5px solid var(--victoria-border);
     border-radius: 16px;
     padding: 14px;
-    box-shadow: 0 5px 15px rgba(10, 35, 66, 0.06);
+    box-shadow: 0 5px 15px rgba(120, 72, 72, 0.08);
 }
 
 .item img {
@@ -213,7 +216,7 @@ body {
     margin: 10px 0 6px;
     font-size: 14.5px;
     font-weight: 700;
-    color: var(--victoria-bg-navy);
+    color: var(--logo-cocoa);
 }
 
 /* Muestras de colores */
@@ -245,9 +248,9 @@ body {
 
 /* ================= FOOTER EJECUTIVO VICTORIA ================= */
 footer {
-    background: linear-gradient(135deg, var(--victoria-bg-navy) 0%, var(--victoria-bg-ocean) 55%, var(--victoria-bg-dark) 100%);
-    color: var(--victoria-surface-light);
-    border-top: 2px solid var(--victoria-btn-teal);
+    background: linear-gradient(135deg, var(--victoria-cream-warm) 0%, var(--logo-blush) 52%, var(--victoria-rosa-palido) 100%);
+    color: var(--victoria-text-main);
+    border-top: 2px solid var(--victoria-rosa-viejo);
     padding: 48px 20px;
     text-align: center;
 }
@@ -258,16 +261,16 @@ footer {
     border-radius: 50%;
     background: var(--victoria-cremita);
     padding: 3px;
-    border: 1.5px solid var(--victoria-accent-mint);
+    border: 2px solid var(--victoria-rosa-viejo);
 }
 
 .footer-top h3 {
     margin: 5px 0;
-    color: var(--victoria-cremita);
+    color: var(--logo-cocoa);
 }
 
 .footer-tagline-light {
-    color: var(--victoria-accent-aqua);
+    color: var(--victoria-rosa-viejo);
     margin: 4px 0 12px;
     font-weight: 600;
 }
@@ -279,18 +282,19 @@ footer {
 .footer-links a {
     margin: 0 12px;
     text-decoration: none;
-    color: var(--victoria-accent-aqua);
+    color: var(--logo-cocoa);
     font-size: 14px;
     font-weight: 700;
 }
 
 .footer-links a:hover {
+    color: var(--victoria-rosa-viejo);
     text-decoration: underline;
 }
 
 .footer-copy {
     font-size: 12px;
-    color: var(--victoria-salvia-light);
+    color: var(--victoria-text-muted);
 }
 
 /* ================= FLOTANTES & MODAL ================= */
@@ -304,7 +308,7 @@ footer {
     padding: 14px 16px;
     border-radius: 50%;
     text-decoration: none;
-    box-shadow: 0 6px 18px rgba(10, 35, 66, 0.35);
+    box-shadow: 0 6px 18px rgba(120, 72, 72, 0.25);
     z-index: 950;
 }
 
@@ -317,7 +321,7 @@ footer {
     top: 0;
     width: 100%;
     height: 100%;
-    background: rgba(10, 35, 66, 0.85);
+    background: rgba(51, 48, 46, 0.82);
     justify-content: center;
     align-items: center;
 }
@@ -350,7 +354,7 @@ footer {
     font-size: 11px;
     z-index: 940;
     border-radius: 4px;
-    box-shadow: 0 3px 8px rgba(10, 35, 66, 0.25);
+    box-shadow: 0 3px 8px rgba(120, 72, 72, 0.25);
     transform: rotate(-45deg);
 }
 
