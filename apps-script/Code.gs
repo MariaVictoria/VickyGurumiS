@@ -990,7 +990,17 @@ function alEditarEstadoPedido(e) {
   if (!e || !e.range) return;
   const rango = e.range;
   const sheet = typeof rango.getSheet === 'function' ? rango.getSheet() : null;
-  if (!sheet || sheet.getName() !== FALLBACK_SHEET_NAME) return;
+  if (!sheet) return;
+  const sheetName = sheet.getName();
+  if (
+    sheetName === 'Calculadora de Precios' ||
+    sheetName === 'Precios Web' ||
+    sheetName === CONFIG_TIENDA_SHEET_NAME
+  ) {
+    invalidarCacheCatalogo_();
+    return;
+  }
+  if (sheetName !== FALLBACK_SHEET_NAME) return;
   const row = rango.getRow();
   const col = rango.getColumn();
   if (row < 8 || (col !== 15 && col !== 17)) return;
@@ -1481,6 +1491,12 @@ function leerPreciosDetalle_(ss) {
     return { hoja: hoja, colStock: colStock, objeto: objeto, mapa: mapa, catalogo: catalogo };
   }
 
+  const escalasActivas = leerEscalasDescuento_(ss);
+  const escalasMap = {};
+  for (let t = 0; t < escalasActivas.length; t++) {
+    escalasMap[escalasActivas[t].key] = escalasActivas[t].pct;
+  }
+
   const etiquetasDefault = { P: 'Tamaño P', M: 'Tamaño M', G: 'Tamaño G', GG: 'Tamaño GG' };
   const descDefault = {
     P: 'Ideal para gatos, cachorros y mascotas chicas.',
@@ -1537,13 +1553,13 @@ function leerPreciosDetalle_(ss) {
       if (rawVal > 0) return rawVal;
       return redondearArriba100_(Math.round(base * (100 - pct)) / 100);
     };
-    const off5 = calcDesc(raw5, 5);
-    const off8 = calcDesc(raw8, 8);
-    const off11 = calcDesc(raw11, 11);
-    const off13 = calcDesc(raw13, 13);
-    const off15 = calcDesc(raw15, 15);
-    const off22 = calcDesc(raw22, 22);
-    const off30 = calcDesc(raw30, 30);
+    const off5 = calcDesc(raw5, escalasMap.off5 || 5);
+    const off8 = calcDesc(raw8, escalasMap.off8 || 8);
+    const off11 = calcDesc(raw11, escalasMap.off11 || 11);
+    const off13 = calcDesc(raw13, escalasMap.off13 || 13);
+    const off15 = calcDesc(raw15, escalasMap.off15 || 15);
+    const off22 = calcDesc(raw22, escalasMap.off22 || 22);
+    const off30 = calcDesc(raw30, escalasMap.off30 || 30);
 
     if (base > 0) {
       const rawFotosLista = [rawFoto, rawFoto2, rawFoto3, rawFoto4, rawFoto5, rawFoto6];

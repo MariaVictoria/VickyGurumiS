@@ -18,7 +18,7 @@
     if (!ctx) return;
 
     const flakes = [];
-    const COUNT = 32;
+    const COUNT = 46;
     let width = 0;
     let height = 0;
     let animId = null;
@@ -33,12 +33,15 @@
     function createFlake(startTop) {
       return {
         x: Math.random() * (width || window.innerWidth),
-        y: startTop ? -10 - Math.random() * 80 : Math.random() * (height || window.innerHeight),
-        r: 1.8 + Math.random() * 2.2,
-        vy: 0.35 + Math.random() * 0.55,
+        y: startTop ? -12 - Math.random() * 80 : Math.random() * (height || window.innerHeight),
+        r: 2.4 + Math.random() * 3.4,
+        vy: 0.4 + Math.random() * 0.6,
         phase: Math.random() * Math.PI * 2,
         drift: 0.25 + Math.random() * 0.4,
-        alpha: 0.45 + Math.random() * 0.4,
+        alpha: 0.78 + Math.random() * 0.22,
+        star: Math.random() < 0.38,
+        rot: Math.random() * Math.PI,
+        vrot: (Math.random() - 0.5) * 0.015,
       };
     }
 
@@ -56,22 +59,42 @@
       for (let i = 0; i < flakes.length; i++) {
         const f = flakes[i];
         f.phase += 0.015;
+        f.rot += f.vrot;
         f.y += f.vy;
         f.x += Math.sin(f.phase) * f.drift;
-        if (f.y > height + 10) {
+        if (f.y > height + 12) {
           flakes[i] = createFlake(true);
         }
-        if (f.x > width + 10) f.x = -10;
-        if (f.x < -10) f.x = width + 10;
+        if (f.x > width + 12) f.x = -12;
+        if (f.x < -12) f.x = width + 12;
 
         ctx.save();
         ctx.globalAlpha = f.alpha;
-        ctx.shadowColor = 'rgba(78, 135, 110, 0.35)';
-        ctx.shadowBlur = 4;
-        ctx.fillStyle = '#FDFBF7';
-        ctx.beginPath();
-        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.shadowColor = 'rgba(95, 125, 150, 0.55)';
+        ctx.shadowBlur = 5;
+        if (f.star) {
+          ctx.translate(f.x, f.y);
+          ctx.rotate(f.rot);
+          ctx.strokeStyle = 'rgb(255, 255, 255)';
+          ctx.lineWidth = Math.max(1.2, f.r * 0.32);
+          ctx.lineCap = 'round';
+          const arm = f.r * 1.15;
+          for (let k = 0; k < 3; k++) {
+            ctx.beginPath();
+            ctx.moveTo(-arm, 0);
+            ctx.lineTo(arm, 0);
+            ctx.stroke();
+            ctx.rotate(Math.PI / 3);
+          }
+        } else {
+          ctx.fillStyle = 'rgb(255, 255, 255)';
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(155, 180, 200, 0.35)';
+          ctx.lineWidth = 0.6;
+          ctx.stroke();
+        }
         ctx.restore();
       }
       animId = window.requestAnimationFrame(step);
