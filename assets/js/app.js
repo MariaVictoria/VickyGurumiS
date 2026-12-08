@@ -252,88 +252,135 @@
       return;
     }
 
-    const grupos = [];
-    const grupoMap = {};
-    catalogo.forEach((item) => {
-      const cat = item.categoria || 'Catálogo';
-      if (!grupoMap[cat]) {
-        grupoMap[cat] = { nombre: cat, items: [] };
-        grupos.push(grupoMap[cat]);
-      }
-      grupoMap[cat].items.push(item);
+    // Ordenar todos los productos A→Z por nombre (T7)
+    const items = catalogo.slice().sort((a, b) => {
+      return String(a.producto || '').localeCompare(String(b.producto || ''), 'es', { sensitivity: 'base' });
     });
 
-    container.innerHTML = grupos
-      .map((grupo) => {
-        const cardsHtml = grupo.items
-          .map((item) => {
-            const code = item.codigo;
-            const codeEsc = escapeHtml(code);
-            const etqHtml = item.etiqueta
-              ? `<span class="badge-size">${escapeHtml(item.etiqueta)}</span>`
-              : '';
-            const primarySrc = escapeHtml(getPrimaryImg(item));
-            const fallbackSrc = escapeHtml(getFallbackImg(code));
-            const wholesaleText = item.aplicaDescuento
-              ? `3+: ${formatARS(precioTramoItem(item, { pct: 5, key: 'off5' }))} · 20+: ${formatARS(precioTramoItem(item, { pct: 30, key: 'off30' }))}`
-              : 'Precio directo';
+    // Nombre de sección único (tomar la primera categoría no vacía, o genérico)
+    const nombreSeccion = items[0].categoria || 'Catálogo';
 
-            return `
-              <article id="card-${codeEsc}" class="product-card" data-code="${codeEsc}">
-                <div class="product-img-wrapper">
-                  <img id="img-${codeEsc}"
-                    src="${primarySrc}"
-                    data-fallback="${fallbackSrc}"
-                    alt="${escapeHtml(item.producto)} (imagen ilustrativa)"
-                    class="product-thumb js-lightbox-img">
-                  ${etqHtml}
-                  <span id="stock-${codeEsc}" class="badge-weight" hidden></span>
-                </div>
-                <div class="product-content">
-                  <h3 class="product-title">${escapeHtml(item.producto)}</h3>
-                  <p class="product-desc">${escapeHtml(item.descripcion || '')}</p>
-                  <p class="img-footnote">* Foto y tono ilustrativos según stock.</p>
-                  <div class="product-pricing">
-                    <div class="price-group">
-                      <span id="price-${codeEsc}" class="price-value">${formatARS(item.base)}</span>
-                      <span id="oldPrice-${codeEsc}" class="price-old" hidden>${formatARS(item.base)}</span>
-                    </div>
-                    <span id="wholesale-${codeEsc}" class="price-wholesale">${escapeHtml(wholesaleText)}</span>
-                  </div>
-                  <div class="qty-controls">
-                    <button type="button" class="qty-btn js-qty-item"
-                      data-code="${codeEsc}" data-delta="-1"
-                      aria-label="Restar ${escapeHtml(item.producto)}">−</button>
-                    <span id="val-${codeEsc}" class="qty-val">0</span>
-                    <button type="button" class="qty-btn js-qty-item"
-                      data-code="${codeEsc}" data-delta="1"
-                      aria-label="Sumar ${escapeHtml(item.producto)}">+</button>
-                  </div>
-                </div>
-              </article>
-            `;
-          })
-          .join('');
+    const cardsHtml = items.map((item) => {
+      const code = item.codigo;
+      const codeEsc = escapeHtml(code);
+      const etqHtml = item.etiqueta
+        ? `<span class="badge-size">${escapeHtml(item.etiqueta)}</span>`
+        : '';
+      const fallbackSrc = escapeHtml(getFallbackImg(code));
 
-        return `
-          <section class="catalog-category-block">
-            <div class="section-title">
-              <h2><i data-lucide="grid" class="icon-rose"></i> ${escapeHtml(grupo.nombre)}</h2>
-              <span>Tocá cualquier foto para ampliarla</span>
-            </div>
-            <div class="products-grid">${cardsHtml}</div>
-          </section>
+      // Construir array de fotos (fotoUrls del servidor o solo fotoUrl)
+      const fotos = Array.isArray(item.fotoUrls) && item.fotoUrls.length
+        ? item.fotoUrls
+        : [String(item.fotoUrl || '').trim()];
+
+      // Filtrar y optimizar URLs válidas
+      const fotosValidas = fotos
+        .map((f) => String(f || '').trim())
+        .filter((f) => f && (/^(https?:|img\/|assets\/)/i).test(f))
+        .map((f) => optimizarUrlFoto(f));
+
+      const primarySrc = escapeHtml(fotosValidas.length ? fotosValidas[0] : `img/mascotas/${imgSlug(code)}.jpg`);
+
+      // Carrusel: si hay más de 1 foto, renderizar slides y puntos
+      let imgHtml;
+      if (fotosValidas.length > 1) {
+        const slides = fotosValidas.map((src, idx) => `
+          <img src="${escapeHtml(src)}"
+            data-fallback="${fallbackSrc}"
+            alt="${escapeHtml(item.producto)} foto ${idx + 1}"
+            class="product-thumb carousel-slide js-lightbox-img${idx === 0 ? ' is-active' : ''}"
+            style="${idx === 0 ? '' : 'display:none'}">
+        `).join('');
+
+        const dots = fotosValidas.map((_, idx) => `
+          <button type="button" class="carousel-dot${idx === 0 ? ' is-active' : ''}"
+            data-idx="${idx}" aria-label="Foto ${idx + 1}"></button>
+        `).join('');
+
+        imgHtml = `
+          <div class="carousel-wrapper js-carousel" data-code="${codeEsc}">
+            ${slides}
+            <div class="carousel-dots">${dots}</div>
+          </div>
         `;
-      })
-      .join('');
+      } else {
+        imgHtml = `
+          <img id="img-${codeEsc}"
+            src="${primarySrc}"
+            data-fallback="${fallbackSrc}"
+            alt="${escapeHtml(item.producto)} (imagen ilustrativa)"
+            class="product-thumb js-lightbox-img">
+        `;
+      }
 
+      const wholesaleText = item.aplicaDescuento
+        ? `3+: ${formatARS(precioTramoItem(item, { pct: 5, key: 'off5' }))} · 10+: ${formatARS(precioTramoItem(item, { pct: 15, key: 'off15' }))} · 20+: ${formatARS(precioTramoItem(item, { pct: 30, key: 'off30' }))}`
+        : 'Precio directo';
+
+      return `
+        <article id="card-${codeEsc}" class="product-card" data-code="${codeEsc}">
+          <div class="product-img-wrapper">
+            ${imgHtml}
+            ${etqHtml}
+            <span id="stock-${codeEsc}" class="badge-weight" hidden></span>
+          </div>
+          <div class="product-content">
+            <h3 class="product-title">${escapeHtml(item.producto)}</h3>
+            <p class="product-desc">${escapeHtml(item.descripcion || '')}</p>
+            <p class="img-footnote">* Foto y tono ilustrativos según stock.</p>
+            <div class="product-pricing">
+              <div class="price-group">
+                <span id="price-${codeEsc}" class="price-value">${formatARS(item.base)}</span>
+                <span id="oldPrice-${codeEsc}" class="price-old" hidden>${formatARS(item.base)}</span>
+              </div>
+              <span id="wholesale-${codeEsc}" class="price-wholesale">${escapeHtml(wholesaleText)}</span>
+            </div>
+            <div class="qty-controls">
+              <button type="button" class="qty-btn js-qty-item"
+                data-code="${codeEsc}" data-delta="-1"
+                aria-label="Restar ${escapeHtml(item.producto)}">−</button>
+              <span id="val-${codeEsc}" class="qty-val">0</span>
+              <button type="button" class="qty-btn js-qty-item"
+                data-code="${codeEsc}" data-delta="1"
+                aria-label="Sumar ${escapeHtml(item.producto)}">+</button>
+            </div>
+          </div>
+        </article>
+      `;
+    }).join('');
+
+    container.innerHTML = `
+      <section class="catalog-category-block">
+        <div class="section-title">
+          <h2><i data-lucide="grid" class="icon-rose"></i> ${escapeHtml(nombreSeccion)}</h2>
+          <span>Tocá cualquier foto para ampliarla</span>
+        </div>
+        <div class="products-grid">${cardsHtml}</div>
+      </section>
+    `;
+
+    // Fallback de imagen para slides individuales
     container.querySelectorAll('img[data-fallback]').forEach((imgEl) => {
       imgEl.addEventListener('error', function onImgErr() {
         const fb = imgEl.getAttribute('data-fallback');
-        if (fb && imgEl.src !== fb) {
-          imgEl.src = fb;
-        }
+        if (fb && imgEl.src !== fb) imgEl.src = fb;
       }, { once: true });
+    });
+
+    // Lógica de carrusel: click en puntos
+    container.querySelectorAll('.js-carousel').forEach((carousel) => {
+      carousel.addEventListener('click', (e) => {
+        const dot = e.target.closest('.carousel-dot');
+        if (!dot) return;
+        const idx = Number(dot.getAttribute('data-idx'));
+        const slides = carousel.querySelectorAll('.carousel-slide');
+        const dots = carousel.querySelectorAll('.carousel-dot');
+        slides.forEach((s, i) => {
+          s.style.display = i === idx ? '' : 'none';
+          s.classList.toggle('is-active', i === idx);
+        });
+        dots.forEach((d, i) => d.classList.toggle('is-active', i === idx));
+      });
     });
 
     refreshIcons();
