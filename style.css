@@ -257,6 +257,77 @@
             transform: rotate(45deg);
         }
 
+        /* ================= PESTAÑAS DE NAVEGACIÓN ================= */
+        .navbar {
+            flex-direction: column;
+            gap: 14px;
+            background: linear-gradient(180deg, #e4fff9 0%, #ecfaff 100%);
+            padding-bottom: 18px;
+        }
+
+        .nav-tabs {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .nav-tab {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 10px 20px;
+            border-radius: 999px;
+            background: #ffffff;
+            color: #713600;
+            text-decoration: none;
+            font-weight: 700;
+            font-size: 14px;
+            border: 1.5px solid #bfeae2;
+            box-shadow: 0 3px 10px rgba(113, 54, 0, 0.06);
+            transition: transform 0.2s ease, background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+        }
+
+        .nav-tab:hover {
+            transform: translateY(-2px);
+            border-color: #12A37A;
+            background: #f2fffb;
+        }
+
+        .nav-tab.active {
+            background: linear-gradient(135deg, #12A37A, #5dc7d3);
+            color: #ffffff;
+            border-color: transparent;
+            box-shadow: 0 5px 14px rgba(18, 163, 122, 0.28);
+        }
+
+        .hero-actions {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 12px;
+            margin: 10px 0 8px;
+        }
+
+        .hero-actions .btn {
+            margin-top: 0;
+        }
+
+        .btn-secondary {
+            background: #12A37A;
+        }
+
+        .btn-secondary:hover {
+            background: #1F6F5B;
+        }
+
+        @media (max-width: 640px) {
+            .nav-tab {
+                font-size: 13px;
+                padding: 9px 15px;
+            }
+        }
+
         /* =================================================================
            NAVEGACION POR PESTAÑAS Y BOTON SECUNDARIO (Estética Vicky GurumiS)
            ================================================================= */

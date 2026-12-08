@@ -25,6 +25,7 @@ const TARGET_SHEET_GID = 1003;
 const FALLBACK_SHEET_NAME = 'Pedidos Clientes';
 const CONSULTAS_SHEET_NAME = 'Consultas VickyGurumiS';
 const DB_LOG_SHEET_NAME = 'BaseDatos_Log';
+const PRECIOS_SHEET_NAME = 'Precios Web';
 
 const DRIVE_DB_FOLDER_NAME = 'VickyGurumiS_BaseDatos';
 const DRIVE_DB_JSON_NAME = 'base_datos_pedidos.json';
@@ -344,9 +345,61 @@ function guardarPedido(datos) {
   }
 }
 
+function obtenerOCrearHojaPrecios_(ss) {
+  let hoja = ss.getSheetByName(PRECIOS_SHEET_NAME);
+  if (!hoja) {
+    hoja = ss.insertSheet(PRECIOS_SHEET_NAME);
+    const filasIniciales = [
+      ['codigo', 'producto', 'precio_base', 'precio_15_off', 'precio_30_off', 'foto_url'],
+      ['P', 'Juguete Pequeño', 2700, 2300, 1900, ''],
+      ['M', 'Juguete Mediano', 3700, 3150, 2600, ''],
+      ['G', 'Juguete Grande', 6700, 5700, 4700, ''],
+      ['GG', 'Juguete Gigante', 8400, 7150, 5900, ''],
+      ['pelotaChica', 'Pelota Chica / Mediana', 2200, '', '', ''],
+      ['pelotaGrande', 'Pelota Grande XL', 3600, '', '', ''],
+    ];
+    hoja.getRange(1, 1, filasIniciales.length, 6).setValues(filasIniciales);
+    hoja.setFrozenRows(1);
+  }
+  return hoja;
+}
+
+function leerPreciosObjeto_(ss) {
+  const hoja = obtenerOCrearHojaPrecios_(ss);
+  const lastRow = hoja.getLastRow();
+  const resultado = {};
+  if (lastRow < 2) return resultado;
+
+  const valores = hoja.getRange(2, 1, lastRow - 1, 6).getValues();
+  for (let i = 0; i < valores.length; i++) {
+    const codigo = String(valores[i][0] || '').trim();
+    if (!codigo) continue;
+
+    const base = Number(valores[i][2]) || 0;
+    const raw15 = Number(valores[i][3]) || 0;
+    const raw30 = Number(valores[i][4]) || 0;
+    const fotoUrl = String(valores[i][5] || '').trim();
+
+    if (codigo === 'pelotaChica' || codigo === 'pelotaGrande') {
+      if (base > 0 || fotoUrl) {
+        resultado[codigo] = { base: base, fotoUrl: fotoUrl };
+      }
+    } else if (base > 0) {
+      resultado[codigo] = {
+        base: base,
+        off15: raw15 > 0 ? raw15 : Math.round((base * 0.85) / 50) * 50,
+        off30: raw30 > 0 ? raw30 : Math.round((base * 0.70) / 50) * 50,
+        fotoUrl: fotoUrl,
+      };
+    }
+  }
+  return resultado;
+}
+
 function probarConexionYCrearDB() {
   const ss = abrirSpreadsheet_();
   const hoja = obtenerHojaMayorista_(ss);
+  obtenerOCrearHojaPrecios_(ss);
   obtenerOCrearHoja_(ss, DB_LOG_SHEET_NAME, [
     'pedido_id',
     'fecha_iso',
@@ -368,6 +421,7 @@ function probarConexionYCrearDB() {
     spreadsheet: ss.getName(),
     hojaMayorista: hoja.getName(),
     gid: hoja.getSheetId(),
+    hojaPrecios: PRECIOS_SHEET_NAME,
     driveFolder: carpeta.getName(),
     driveUrl: carpeta.getUrl(),
   };
@@ -393,6 +447,7 @@ function doGet() {
     const ss = abrirSpreadsheet_();
     const sheet = obtenerHojaMayorista_(ss);
     const carpeta = obtenerOCrearCarpetaDrive_();
+    const precios = leerPreciosObjeto_(ss);
     return jsonResponse_({
       status: 'ok',
       mensaje: 'API Vicky GurumiS & Trapillo activa. Usar POST para registrar pedidos.',
@@ -400,6 +455,7 @@ function doGet() {
       hoja: sheet.getName(),
       gid: sheet.getSheetId(),
       driveFolder: carpeta.getName(),
+      precios: precios,
     });
   } catch (err) {
     return jsonResponse_({ status: 'error', error: err.message || String(err) });

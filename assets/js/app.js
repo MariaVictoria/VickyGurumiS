@@ -6,7 +6,7 @@
   'use strict';
 
   const CONFIG = {
-    WHATSAPP_NUMBER: '5493516665211',
+    WHATSAPP_NUMBER: '5493512182548',
     APPS_SCRIPT_WEBHOOK_URL: 'https://script.google.com/macros/s/AKfycbwzAdBw4So-kSncXfNlMBEcXie7hCNIReiDzltiZQeSd-xPmz43D3preihaV6HGJpJD/exec',
   };
 
@@ -102,7 +102,7 @@
       });
     });
 
-    if (window.location.hash === '#mascotas' || window.location.hash === '#mayorista') {
+    if (window.location.hash === '#mascotas') {
       activarTab('mascotas');
     }
   }
@@ -194,9 +194,22 @@
     ['pelotaChica', 'pelotaGrande'].forEach((k) => {
       const valEl = document.getElementById('val-' + k);
       const cardEl = document.getElementById('card-' + k);
+      const priceEl = document.getElementById('price-' + k);
       if (valEl) valEl.textContent = String(extras[k]);
       if (cardEl) cardEl.classList.toggle('product-has-qty', extras[k] > 0);
+      if (priceEl) priceEl.textContent = formatARS(PRECIOS[k]);
     });
+
+    const packSurtidoEl = document.getElementById('packPrice-surtido');
+    if (packSurtidoEl) {
+      const totalSurtido = 5 * PRECIOS.P.off30 + 5 * PRECIOS.M.off30 + 5 * PRECIOS.G.off30 + 5 * PRECIOS.GG.off30;
+      packSurtidoEl.textContent = formatARS(totalSurtido);
+    }
+    const packVariadoEl = document.getElementById('packPrice-variado');
+    if (packVariadoEl) {
+      const totalVariado = 8 * PRECIOS.P.off30 + 6 * PRECIOS.M.off30 + 4 * PRECIOS.G.off30 + 2 * PRECIOS.GG.off30;
+      packVariadoEl.textContent = formatARS(totalVariado);
+    }
 
     const cardBase = document.getElementById('tierCardBase');
     const card15 = document.getElementById('tierCard15');
@@ -575,10 +588,51 @@
     }
   }
 
+  async function cargarPreciosDesdeSheet() {
+    if (!CONFIG.APPS_SCRIPT_WEBHOOK_URL) return;
+    try {
+      const res = await fetch(CONFIG.APPS_SCRIPT_WEBHOOK_URL + '?action=precios', {
+        method: 'GET',
+        cache: 'no-store',
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!data || data.status !== 'ok' || !data.precios) return;
+
+      const p = data.precios;
+      ['P', 'M', 'G', 'GG'].forEach((k) => {
+        if (p[k] && Number(p[k].base) > 0) {
+          PRECIOS[k].base = Number(p[k].base);
+          PRECIOS[k].off15 = Number(p[k].off15) > 0 ? Number(p[k].off15) : Math.round((PRECIOS[k].base * 0.85) / 50) * 50;
+          PRECIOS[k].off30 = Number(p[k].off30) > 0 ? Number(p[k].off30) : Math.round((PRECIOS[k].base * 0.70) / 50) * 50;
+        }
+        if (p[k] && p[k].fotoUrl && (/^(https?:|img\/)/i).test(p[k].fotoUrl)) {
+          const imgEl = document.getElementById('img-' + k);
+          if (imgEl) imgEl.src = p[k].fotoUrl;
+        }
+      });
+
+      ['pelotaChica', 'pelotaGrande'].forEach((k) => {
+        if (p[k] && Number(p[k].base) > 0) {
+          PRECIOS[k] = Number(p[k].base);
+        }
+        if (p[k] && p[k].fotoUrl && (/^(https?:|img\/)/i).test(p[k].fotoUrl)) {
+          const imgEl = document.getElementById('img-' + k);
+          if (imgEl) imgEl.src = p[k].fotoUrl;
+        }
+      });
+
+      actualizarUI();
+    } catch (_) {
+      // Mantiene los precios locales si Apps Script todavía no se actualizó o no hay red
+    }
+  }
+
   document.addEventListener('DOMContentLoaded', () => {
     initTabs();
     initLightbox();
     wireEvents();
     actualizarUI();
+    cargarPreciosDesdeSheet();
   });
 })();
