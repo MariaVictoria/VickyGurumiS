@@ -329,9 +329,32 @@ function enviarEmailsPedido_(registro, detalleItems, configTienda) {
       return '• ' + it.cantidad + 'x ' + it.nombre + ': $' + Math.round(it.subtotal).toLocaleString('es-AR');
     });
     const totalFmt = '$' + Math.round(Number(registro.totalEstimado) || 0).toLocaleString('es-AR');
-    const waTextoComprobante =
-      'Hola Vicky! Realicé el pago de mi pedido #' + registro.pedidoId +
-      ' (' + registro.cliente + ' · Total ' + totalFmt + '). Adjunto el comprobante por acá 🐾';
+    const waLineas = [
+      '🐾 *NUEVO PEDIDO — VICKY GURUMIS MASCOTAS (' + registro.pedidoId + ')*',
+      '• *Cliente:* ' + registro.cliente,
+      '• *WhatsApp:* ' + registro.contacto,
+      registro.email ? ('• *Email:* ' + registro.email) : '',
+      '• *Modalidad:* ' + registro.tipoCombo,
+    ].concat(
+      (detalleItems || []).map(function (it) {
+        return '• *' + it.nombre + ':* ' + it.cantidad + ' u. ($' + Math.round(it.subtotal).toLocaleString('es-AR') + ')';
+      })
+    ).concat([
+      registro.adicionalesTexto && registro.adicionalesTexto !== 'Ninguno' ? ('• *Notas:* ' + registro.adicionalesTexto) : '',
+      '• *Total estimado:* ' + totalFmt,
+      '• *Demora estimada:* ' + demora + ' días hábiles (mínimo 7 días hábiles contados desde la imputación del pago; si está antes, ¡te avisamos!).',
+    ]);
+    if (datosPago) {
+      waLineas.push('');
+      waLineas.push('💳 *DATOS PARA ABONAR (DEPÓSITO / TRANSFERENCIA):*');
+      if (datosPago.alias) waLineas.push('• *Alias:* ' + datosPago.alias);
+      if (datosPago.cbu) waLineas.push('• *CBU / CVU:* ' + datosPago.cbu);
+      if (datosPago.titular) waLineas.push('• *Titular:* ' + datosPago.titular);
+      if (datosPago.entidad) waLineas.push('• *Entidad:* ' + datosPago.entidad);
+      waLineas.push('• *Importe a transferir:* ' + totalFmt);
+    }
+    waLineas.push('• _Realizo el pago y adjunto el comprobante por acá para comenzar la elaboración._');
+    const waTextoComprobante = waLineas.filter(function (l) { return l !== ''; }).join('\n');
     const waTiendaUrl = 'https://wa.me/' + DEFAULT_TIENDA_WHATSAPP + '?text=' + encodeURIComponent(waTextoComprobante);
 
     const lineasPagoTxt = [];
@@ -353,9 +376,12 @@ function enviarEmailsPedido_(registro, detalleItems, configTienda) {
       '',
       'Recibimos tu pedido #' + registro.pedidoId + ' en Vicky GurumiS 🐾',
       '',
-      'RESUMEN DEL PEDIDO:',
-      lineasProd.length ? lineasProd.join('\n') : ('• ' + registro.tipoCombo),
+      'DATOS DEL CLIENTE Y PEDIDO:',
+      '• Cliente: ' + registro.cliente,
+      '• WhatsApp: ' + registro.contacto,
+      registro.email ? ('• Email: ' + registro.email) : '',
       '• Modalidad: ' + registro.tipoCombo,
+      lineasProd.length ? lineasProd.join('\n') : ('• ' + registro.tipoCombo),
       registro.adicionalesTexto && registro.adicionalesTexto !== 'Ninguno' ? ('• Notas: ' + registro.adicionalesTexto) : '',
       '• Total estimado: ' + totalFmt,
       '',
@@ -387,6 +413,7 @@ function enviarEmailsPedido_(registro, detalleItems, configTienda) {
           (datosPago.cbu ? '<p style="margin:0 0 4px;"><strong>CBU / CVU:</strong> ' + esc(datosPago.cbu) + '</p>' : '') +
           (datosPago.titular ? '<p style="margin:0 0 4px;"><strong>Titular:</strong> ' + esc(datosPago.titular) + '</p>' : '') +
           (datosPago.entidad ? '<p style="margin:0 0 4px;"><strong>Entidad:</strong> ' + esc(datosPago.entidad) + '</p>' : '') +
+          '<p style="margin:0 0 6px;"><strong>Importe a transferir:</strong> ' + esc(totalFmt) + '</p>' +
           '<p style="margin:8px 0 6px;">📎 Una vez abonado, enviá tu comprobante por WhatsApp al <strong>' + esc(DEFAULT_TIENDA_WHATSAPP_DISPLAY) + '</strong>:</p>' +
           '<p style="margin:4px 0 0;"><a href="' + esc(waTiendaUrl) + '" style="display:inline-block;background:#25D366;color:#FFFFFF;font-weight:700;text-decoration:none;padding:11px 18px;border-radius:10px;">💬 Enviar comprobante por WhatsApp</a></p>' +
         '</div>';
@@ -397,10 +424,20 @@ function enviarEmailsPedido_(registro, detalleItems, configTienda) {
           '<p style="margin:4px 0 0;"><a href="' + esc(waTiendaUrl) + '" style="display:inline-block;background:#25D366;color:#FFFFFF;font-weight:700;text-decoration:none;padding:11px 18px;border-radius:10px;">💬 Enviar comprobante por WhatsApp</a></p>' +
         '</div>';
     }
+    const notasHtml = registro.adicionalesTexto && registro.adicionalesTexto !== 'Ninguno'
+      ? ('<p style="margin:0 0 4px;"><strong>Notas:</strong> ' + esc(registro.adicionalesTexto) + '</p>')
+      : '';
     const htmlCliente =
       '<div style="font-family:Arial,sans-serif;color:#27211E;max-width:560px;line-height:1.5;">' +
         '<h2 style="color:#D05F74;margin-bottom:4px;">¡Gracias por tu pedido, ' + esc(registro.cliente) + '!</h2>' +
         '<p style="margin-top:0;color:#6B625B;">Pedido <strong>#' + esc(registro.pedidoId) + '</strong> registrado en Vicky GurumiS.</p>' +
+        '<div style="background:#FAF7F2;border:1px solid #EADBCE;border-radius:10px;padding:10px 14px;margin:12px 0;">' +
+          '<p style="margin:0 0 4px;"><strong>Cliente:</strong> ' + esc(registro.cliente) + '</p>' +
+          '<p style="margin:0 0 4px;"><strong>WhatsApp:</strong> ' + esc(registro.contacto) + '</p>' +
+          (registro.email ? '<p style="margin:0 0 4px;"><strong>Email:</strong> ' + esc(registro.email) + '</p>' : '') +
+          '<p style="margin:0 0 4px;"><strong>Modalidad:</strong> ' + esc(registro.tipoCombo) + '</p>' +
+          notasHtml +
+        '</div>' +
         '<ul>' + (itemsHtml || ('<li>' + esc(registro.tipoCombo) + '</li>')) + '</ul>' +
         '<p><strong>Total estimado:</strong> ' + esc(totalFmt) + '</p>' +
         pagoHtml +

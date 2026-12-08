@@ -1090,7 +1090,7 @@
     return 'Por unidad (1-2 u.)';
   }
 
-  function construirResumenMascotas(payload, info, pedidoId) {
+  function construirResumenMascotas(payload, info, pedidoId, datosPago) {
     const headId = pedidoId ? ` (${pedidoId})` : '';
     const demora = Math.max(7, Number(configTienda.demoraDiasHabiles) || 7);
     const lineas = [
@@ -1116,6 +1116,16 @@
     }
     lineas.push(`• *Total estimado:* ${formatARS(info.totalGeneral)}`);
     lineas.push(`• *Demora estimada:* ${demora} días hábiles (mínimo 7 días hábiles contados desde la imputación del pago; si está antes, ¡te avisamos!).`);
+    const dp = datosPago && typeof datosPago === 'object' ? datosPago : null;
+    if (dp && (dp.alias || dp.cbu || dp.titular || dp.entidad)) {
+      lineas.push('');
+      lineas.push('💳 *DATOS PARA ABONAR (DEPÓSITO / TRANSFERENCIA):*');
+      if (dp.alias) lineas.push(`• *Alias:* ${dp.alias}`);
+      if (dp.cbu) lineas.push(`• *CBU / CVU:* ${dp.cbu}`);
+      if (dp.titular) lineas.push(`• *Titular:* ${dp.titular}`);
+      if (dp.entidad) lineas.push(`• *Entidad:* ${dp.entidad}`);
+      lineas.push(`• *Importe a transferir:* ${formatARS(info.totalGeneral)}`);
+    }
     lineas.push('• _Realizo el pago y adjunto el comprobante por acá para comenzar la elaboración._');
     lineas.push('• _Nota: Fotos, colores y formas ilustrativos según stock._');
     return lineas.join('\n');
@@ -2179,7 +2189,8 @@
           const resumen = construirResumenMascotas(
             Object.assign({}, payload, { notaUsuario: otroTxt }),
             info,
-            resp.pedidoId
+            resp.pedidoId,
+            resp.datosPago || null
           );
 
           if (Array.isArray(resp.catalogo)) {
