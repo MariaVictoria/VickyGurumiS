@@ -74,10 +74,18 @@
     return SVG_KNOWN[codigo] || PLACEHOLDER_SVG_URI;
   }
 
+  function optimizarUrlFoto(url) {
+    // Fotos de Drive (lh3.googleusercontent.com/d/ID): pedirlas redimensionadas para carga rápida
+    if (/^https:\/\/lh3\.googleusercontent\.com\/d\/[^=?]+$/i.test(url)) {
+      return url + '=w900';
+    }
+    return url;
+  }
+
   function getPrimaryImg(item) {
     const foto = String(item.fotoUrl || '').trim();
     if (foto && (/^(https?:|img\/|assets\/)/i).test(foto)) {
-      return foto;
+      return optimizarUrlFoto(foto);
     }
     return `img/mascotas/${imgSlug(item.codigo)}.jpg`;
   }
