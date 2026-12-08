@@ -809,12 +809,11 @@ function sincronizarFormulasPreciosYPacks_(ss) {
   }
 
   const refP = function (filaCat, filaStk, cod, cat, etq, prod, desc, fallbackBase, fallback30, fallbackStk) {
-    const pBase = hojaCatalogo ? `=IFERROR('Catálogo Visual'!E${filaCat}*1,${fallbackBase})` : fallbackBase;
-    const p15Fallback = Math.round((fallbackBase * 0.85) / 50) * 50;
-    const p15 = hojaCatalogo ? `=IFERROR(ROUND('Catálogo Visual'!E${filaCat}*0.85/50,0)*50,${p15Fallback})` : p15Fallback;
-    const p30 = hojaCatalogo ? `=IFERROR('Catálogo Visual'!F${filaCat}*1,${fallback30})` : fallback30;
-    const stk = hojaStock ? `=IFERROR('Stock e Inventario'!G${filaStk}*1,${fallbackStk})` : fallbackStk;
-    const act = hojaCatalogo ? `=IFERROR(IF('Catálogo Visual'!G${filaCat}=FALSE,"NO","SI"),"SI")` : 'SI';
+    const pBase = hojaCatalogo ? `='Catálogo Visual'!E${filaCat}` : fallbackBase;
+    const p15 = hojaCatalogo ? '' : Math.round((fallbackBase * 0.85) / 50) * 50;
+    const p30 = hojaCatalogo ? `='Catálogo Visual'!F${filaCat}` : fallback30;
+    const stk = hojaStock ? `='Stock e Inventario'!G${filaStk}` : fallbackStk;
+    const act = hojaCatalogo ? `='Catálogo Visual'!G${filaCat}` : 'SI';
     return [cod, cat, etq, prod, desc, pBase, p15, p30, 'SI', stk, fotosPrevias[cod] || '', act];
   };
 
@@ -834,8 +833,8 @@ function sincronizarFormulasPreciosYPacks_(ss) {
 
   const hojaPacks = obtenerOCrearHojaPacks_(ss);
   const colsPacks = ['codigo', 'titulo', 'etiqueta', 'descripcion', 'items', 'precio_fijo', 'activo'];
-  const pParejo = hojaCombos ? `=IFERROR('Combos x20'!F11*1,75500)` : 75500;
-  const pComercial = hojaCombos ? `=IFERROR('Combos x20'!F12*1,61400)` : 61400;
+  const pParejo = hojaCombos ? `='Combos x20'!F11` : 75500;
+  const pComercial = hojaCombos ? `='Combos x20'!F12` : 61400;
   const filasPacks = [
     colsPacks,
     ['pack_surtido', 'Mix Parejo (x20)', '30% OFF aplicado', '5 de cada tamaño (equilibrado: 5 Pequeños + 5 Medianos + 5 Grandes + 5 Gigantes).', 'P:5, M:5, G:5, GG:5', pParejo, 'SI'],
@@ -877,6 +876,7 @@ function probarConexionYCrearDB() {
 
   const detalle = leerPreciosDetalle_(ss);
   const packs = leerPacksActivos_(ss);
+  const resumenPrecios = detalle.catalogo.map((p) => p.codigo + ': $' + p.base + ' (stk ' + p.stock + ')');
 
   const resumen = {
     ok: true,
@@ -887,6 +887,7 @@ function probarConexionYCrearDB() {
     hojaPacks: PACKS_SHEET_NAME,
     productosActivos: detalle.catalogo.length,
     packsActivos: packs.length,
+    resumenPrecios: resumenPrecios,
     adminTokenConfigurado: Boolean(PropertiesService.getScriptProperties().getProperty('ADMIN_TOKEN')),
     driveFolder: carpeta.getName(),
     driveUrl: carpeta.getUrl(),
