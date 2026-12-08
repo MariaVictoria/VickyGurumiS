@@ -93,6 +93,8 @@
 
   function initChristmasMusic() {
     const btn = document.getElementById('christmasMusicBtn');
+    const wrap = document.getElementById('christmasAudioWrap') || btn;
+    const volRange = document.getElementById('christmasVolRange');
     if (!btn) return;
 
     const PLAYLIST = [
@@ -109,37 +111,44 @@
 
     let trackIdx = 0;
     let consecutiveErrors = 0;
+    let savedVol = 0.18;
     const audioEl = new Audio(trackUrl(trackIdx));
     audioEl.loop = false;
-    audioEl.volume = 0.18;
-    audioEl.preload = 'metadata';
+    audioEl.volume = savedVol;
+    audioEl.preload = 'auto';
 
     let userMuted = false;
     let isPlaying = false;
-    let mp3Available = false;
+    let audioFailed = false;
 
-    btn.hidden = true;
+    const GESTURE_EVENTS = ['pointerdown', 'touchstart', 'click', 'keydown'];
 
     function updateBtnState() {
-      if (!mp3Available) {
-        btn.hidden = true;
+      if (audioFailed) {
+        wrap.hidden = true;
         return;
       }
-      btn.hidden = false;
-      btn.classList.toggle('is-playing', isPlaying);
-      btn.setAttribute('aria-pressed', isPlaying ? 'true' : 'false');
-      btn.textContent = isPlaying
-        ? `🔊 Silenciar música (${trackIdx + 1}/${PLAYLIST.length})`
-        : '🔇 Activar música';
+      wrap.hidden = false;
+      const muted = userMuted || audioEl.volume === 0;
+      btn.classList.toggle('is-playing', isPlaying && !muted);
+      btn.setAttribute('aria-pressed', (isPlaying && !muted) ? 'true' : 'false');
+      btn.textContent = muted ? '🔇' : '🔊';
     }
 
     function detachFirstInteraction() {
-      document.removeEventListener('pointerdown', onFirstInteraction);
-      document.removeEventListener('keydown', onFirstInteraction);
+      GESTURE_EVENTS.forEach((evt) => {
+        document.removeEventListener(evt, onFirstInteraction);
+      });
+    }
+
+    function attachFirstInteraction() {
+      GESTURE_EVENTS.forEach((evt) => {
+        document.addEventListener(evt, onFirstInteraction, { passive: true });
+      });
     }
 
     async function tryStartAudio() {
-      if (!mp3Available || userMuted || isPlaying) return;
+      if (audioFailed || userMuted || isPlaying || audioEl.volume === 0) return;
       try {
         await audioEl.play();
         isPlaying = true;
@@ -147,31 +156,41 @@
         detachFirstInteraction();
         updateBtnState();
       } catch (_) {
-        // Navegador bloquea autoplay hasta el primer toque o clic válido del visitante
+        // Navegador bloquea autoplay sin gesto; se inicia en el primer toque o clic
       }
     }
 
-    function onFirstInteraction() {
+    function onFirstInteraction(e) {
+      if (wrap !== btn && e && e.target && wrap.contains(e.target)) return;
       tryStartAudio();
     }
 
-    audioEl.addEventListener('canplaythrough', () => {
-      consecutiveErrors = 0;
-      if (!mp3Available) {
-        mp3Available = true;
-        updateBtnState();
-        tryStartAudio();
-        if (!isPlaying && !userMuted) {
-          document.addEventListener('pointerdown', onFirstInteraction);
-          document.addEventListener('keydown', onFirstInteraction);
+    if (volRange) {
+      volRange.value = String(Math.round(savedVol * 100));
+      volRange.addEventListener('input', () => {
+        const nextVol = Math.max(0, Math.min(100, Number(volRange.value) || 0)) / 100;
+        if (nextVol <= 0) {
+          userMuted = true;
+          audioEl.volume = 0;
+          audioEl.pause();
+          isPlaying = false;
+          detachFirstInteraction();
+        } else {
+          savedVol = nextVol;
+          userMuted = false;
+          audioEl.volume = nextVol;
+          if (!isPlaying) {
+            tryStartAudio();
+          }
         }
-      }
-    });
+        updateBtnState();
+      });
+    }
 
     audioEl.addEventListener('ended', () => {
       trackIdx = (trackIdx + 1) % PLAYLIST.length;
       audioEl.src = trackUrl(trackIdx);
-      if (userMuted) {
+      if (userMuted || audioEl.volume === 0) {
         isPlaying = false;
         updateBtnState();
         return;
@@ -189,38 +208,47 @@
     audioEl.addEventListener('error', () => {
       consecutiveErrors += 1;
       if (consecutiveErrors >= PLAYLIST.length) {
-        mp3Available = false;
+        audioFailed = true;
         isPlaying = false;
         detachFirstInteraction();
-        btn.hidden = true;
+        wrap.hidden = true;
         return;
       }
       trackIdx = (trackIdx + 1) % PLAYLIST.length;
       audioEl.src = trackUrl(trackIdx);
-      if (isPlaying && !userMuted) {
+      if (isPlaying && !userMuted && audioEl.volume > 0) {
         audioEl.play().catch(() => {});
       }
     });
 
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
-      if (!mp3Available) return;
-      if (isPlaying) {
+      if (audioFailed) return;
+      if (isPlaying && !userMuted) {
         userMuted = true;
         detachFirstInteraction();
         audioEl.pause();
         isPlaying = false;
+        if (volRange) volRange.value = '0';
+        updateBtnState();
       } else {
         userMuted = false;
+        if (audioEl.volume === 0) audioEl.volume = savedVol;
+        if (volRange) volRange.value = String(Math.round(audioEl.volume * 100));
         audioEl.play().then(() => {
           isPlaying = true;
           consecutiveErrors = 0;
           detachFirstInteraction();
           updateBtnState();
-        }).catch(() => {});
+        }).catch(() => {
+          updateBtnState();
+        });
       }
-      updateBtnState();
     });
+
+    updateBtnState();
+    attachFirstInteraction();
+    tryStartAudio();
   }
 
   document.addEventListener('DOMContentLoaded', () => {

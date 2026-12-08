@@ -2483,44 +2483,77 @@ body.theme-navidad .snow-canvas {
   display: block;
 }
 
-.festive-music-btn {
+.festive-audio-ctrl {
   display: none;
   position: fixed;
-  left: 18px;
-  bottom: 18px;
+  left: 16px;
+  bottom: 16px;
   z-index: 48;
   align-items: center;
-  gap: 6px;
-  padding: 9px 15px;
+  gap: 0;
+  padding: 2px;
+  overflow: hidden;
   border-radius: 9999px;
   border: 1.5px solid var(--border-soft);
   background: var(--bg-surface);
-  color: var(--text-dark);
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
   box-shadow: var(--shadow-md);
   transition: var(--transition);
 }
 
-body.theme-navidad .festive-music-btn {
+body.theme-navidad .festive-audio-ctrl {
   display: inline-flex;
 }
 
-body.theme-navidad .festive-music-btn[hidden] {
+body.theme-navidad .festive-audio-ctrl[hidden] {
   display: none;
 }
 
-.festive-music-btn:hover {
-  border-color: var(--accent-sage);
-  transform: translateY(-2px);
+.festive-vol-btn {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-dark);
+  font-size: 15px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: var(--transition);
 }
 
-.festive-music-btn.is-playing {
+.festive-vol-btn:hover {
   background: var(--accent-sage-light);
-  border-color: var(--accent-sage);
+}
+
+.festive-vol-btn.is-playing {
+  background: var(--accent-sage-light);
   color: var(--accent-sage);
+}
+
+.festive-vol-slider {
+  width: 0;
+  height: 20px;
+  opacity: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  pointer-events: none;
+  accent-color: var(--accent-sage);
+  cursor: pointer;
+  transition: width 0.2s ease, opacity 0.2s ease, margin 0.2s ease;
+}
+
+.festive-audio-ctrl:hover .festive-vol-slider,
+.festive-audio-ctrl:focus-within .festive-vol-slider {
+  width: 72px;
+  opacity: 1;
+  margin: 0 8px 0 6px;
+  pointer-events: auto;
 }
 
 .community-featured-video {
@@ -2575,10 +2608,8 @@ body.theme-navidad .festive-music-btn[hidden] {
     background-attachment: scroll;
   }
 
-  .festive-music-btn {
+  .festive-audio-ctrl {
     left: 12px;
     bottom: 12px;
-    padding: 8px 12px;
-    font-size: 12px;
   }
 }

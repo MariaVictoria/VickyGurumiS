@@ -48,7 +48,7 @@
     href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap"
     rel="stylesheet">
   <script src="https://unpkg.com/lucide@latest"></script>
-  <link rel="stylesheet" href="assets/css/mascotas.css?v=19">
+  <link rel="stylesheet" href="assets/css/mascotas.css?v=20">
 </head>
 
 <body class="theme-navidad">
@@ -498,11 +498,15 @@
   <div id="discountCelebration" class="discount-celebration" role="status" aria-live="polite" hidden></div>
 
   <canvas id="snowCanvas" class="snow-canvas" aria-hidden="true"></canvas>
-  <button id="christmasMusicBtn" type="button" class="festive-music-btn" aria-pressed="false"
-    aria-label="Silenciar o activar música navideña" hidden>🔊 Silenciar música</button>
+  <div id="christmasAudioWrap" class="festive-audio-ctrl">
+    <button id="christmasMusicBtn" type="button" class="festive-vol-btn" aria-pressed="false"
+      aria-label="Silenciar o activar música navideña" title="Volumen música navideña">🔊</button>
+    <input id="christmasVolRange" type="range" class="festive-vol-slider" min="0" max="100" value="18"
+      aria-label="Volumen de música navideña">
+  </div>
 
   <script src="assets/js/app.js?v=21"></script>
-  <script src="assets/js/navidad.js?v=3"></script>
+  <script src="assets/js/navidad.js?v=4"></script>
 </body>
 
 </html>
