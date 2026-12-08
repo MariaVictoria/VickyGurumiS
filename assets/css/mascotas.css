@@ -173,6 +173,22 @@ body {
   box-shadow: var(--shadow-sm);
 }
 
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.header-audio-slot {
+  display: none;
+  align-items: center;
+}
+
+body.theme-navidad .header-audio-slot {
+  display: inline-flex;
+}
+
 .header-cart-btn {
   display: inline-flex;
   align-items: center;
@@ -2469,19 +2485,16 @@ body.theme-navidad .snow-canvas {
 
 .festive-audio-ctrl {
   display: none;
-  position: fixed;
-  left: 16px;
-  bottom: 16px;
-  z-index: 48;
+  position: static;
   align-items: center;
   gap: 0;
-  padding: 2px;
+  padding: 3px;
   overflow: hidden;
   border-radius: 9999px;
   border: 1.5px solid var(--border-soft);
   background: var(--bg-surface);
-  box-shadow: var(--shadow-md);
-  transition: var(--transition);
+  box-shadow: var(--shadow-sm);
+  transition: opacity 0.25s ease, transform 0.25s ease, border-color 0.2s ease;
 }
 
 body.theme-navidad .festive-audio-ctrl {
@@ -2493,8 +2506,8 @@ body.theme-navidad .festive-audio-ctrl[hidden] {
 }
 
 .festive-vol-btn {
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -2520,24 +2533,15 @@ body.theme-navidad .festive-audio-ctrl[hidden] {
 }
 
 .festive-vol-slider {
-  width: 0;
+  width: 74px;
   height: 20px;
-  opacity: 0;
-  margin: 0;
+  opacity: 1;
+  margin: 0 10px 0 6px;
   padding: 0;
   border: 0;
-  pointer-events: none;
+  pointer-events: auto;
   accent-color: var(--accent-sage);
   cursor: pointer;
-  transition: width 0.2s ease, opacity 0.2s ease, margin 0.2s ease;
-}
-
-.festive-audio-ctrl:hover .festive-vol-slider,
-.festive-audio-ctrl:focus-within .festive-vol-slider {
-  width: 72px;
-  opacity: 1;
-  margin: 0 8px 0 6px;
-  pointer-events: auto;
 }
 
 .community-featured-video {
@@ -2592,8 +2596,26 @@ body.theme-navidad .festive-audio-ctrl[hidden] {
     background-attachment: scroll;
   }
 
+  body.theme-navidad .header-audio-slot {
+    display: none;
+  }
+
   .festive-audio-ctrl {
-    left: 12px;
-    bottom: 12px;
+    position: fixed;
+    left: 14px;
+    bottom: 14px;
+    z-index: 48;
+    padding: 4px;
+    box-shadow: var(--shadow-md);
+  }
+
+  .festive-audio-ctrl.is-scroll-hidden {
+    opacity: 0;
+    transform: translateY(16px);
+    pointer-events: none;
+  }
+
+  .festive-vol-slider {
+    width: 84px;
   }
 }

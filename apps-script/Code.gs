@@ -3101,6 +3101,9 @@ function subirFotoCliente_(datos) {
     'video/mp4': '.mp4',
     'video/webm': '.webm',
     'video/quicktime': '.mov',
+    'video/x-m4v': '.mp4',
+    'video/m4v': '.mp4',
+    'video/3gpp': '.mp4',
   };
   const ext = extMap[mimeType];
   if (!ext) {

@@ -269,6 +269,64 @@
       }
     });
 
+    const slot = document.getElementById('headerAudioSlot');
+    const mobileMq = window.matchMedia ? window.matchMedia('(max-width: 768px)') : null;
+    let scrollIdleTimer = null;
+    let interactingAudio = false;
+
+    function syncAudioPlacement() {
+      const isMobile = Boolean(mobileMq && mobileMq.matches);
+      if (isMobile) {
+        if (wrap !== btn && wrap.parentNode !== document.body) {
+          document.body.appendChild(wrap);
+        }
+      } else {
+        wrap.classList.remove('is-scroll-hidden');
+        if (slot && wrap !== btn && wrap.parentNode !== slot) {
+          slot.appendChild(wrap);
+        }
+      }
+    }
+
+    if (mobileMq) {
+      if (typeof mobileMq.addEventListener === 'function') {
+        mobileMq.addEventListener('change', syncAudioPlacement);
+      } else if (typeof mobileMq.addListener === 'function') {
+        mobileMq.addListener(syncAudioPlacement);
+      }
+    }
+
+    const startAudioInteract = () => {
+      interactingAudio = true;
+      wrap.classList.remove('is-scroll-hidden');
+      if (scrollIdleTimer) {
+        clearTimeout(scrollIdleTimer);
+        scrollIdleTimer = null;
+      }
+    };
+    const endAudioInteract = () => {
+      setTimeout(() => {
+        interactingAudio = false;
+      }, 120);
+    };
+
+    wrap.addEventListener('pointerdown', startAudioInteract, { passive: true });
+    wrap.addEventListener('touchstart', startAudioInteract, { passive: true });
+    document.addEventListener('pointerup', endAudioInteract, { passive: true });
+    document.addEventListener('touchend', endAudioInteract, { passive: true });
+    document.addEventListener('pointercancel', endAudioInteract, { passive: true });
+
+    window.addEventListener('scroll', () => {
+      if (!(mobileMq && mobileMq.matches) || interactingAudio || wrap.hidden) return;
+      wrap.classList.add('is-scroll-hidden');
+      if (scrollIdleTimer) clearTimeout(scrollIdleTimer);
+      scrollIdleTimer = setTimeout(() => {
+        wrap.classList.remove('is-scroll-hidden');
+        scrollIdleTimer = null;
+      }, 260);
+    }, { passive: true });
+
+    syncAudioPlacement();
     updateBtnState();
     attachFirstInteraction();
     tryStartAudio();

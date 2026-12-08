@@ -1705,6 +1705,17 @@
       .join('');
   }
 
+  function detectarTipoVideo(file) {
+    const mime = String((file && file.type) || '').trim().toLowerCase();
+    const name = String((file && file.name) || '').trim().toLowerCase();
+    if (mime === 'video/mp4' || mime === 'video/webm' || mime === 'video/quicktime') return mime;
+    if (mime.indexOf('video/') === 0) return 'video/mp4';
+    if (/\.webm$/i.test(name)) return 'video/webm';
+    if (/\.mov$/i.test(name)) return 'video/quicktime';
+    if (/\.(mp4|m4v|3gp)$/i.test(name)) return 'video/mp4';
+    return '';
+  }
+
   function leerVideoComoBase64(file) {
     return new Promise((resolve, reject) => {
       const maxBytes = 6 * 1024 * 1024;
@@ -1717,7 +1728,7 @@
       reader.onload = () => {
         const dataUrl = String(reader.result || '');
         const base64 = dataUrl.split(',')[1] || '';
-        resolve({ base64: base64, mimeType: file.type || 'video/mp4' });
+        resolve({ base64: base64, mimeType: detectarTipoVideo(file) || 'video/mp4' });
       };
       reader.readAsDataURL(file);
     });
@@ -1828,7 +1839,7 @@
           return;
         }
 
-        const esVideoArchivo = String(file.type || '').indexOf('video/') === 0;
+        const esVideoArchivo = Boolean(detectarTipoVideo(file));
         if (submitFc) submitFc.disabled = true;
         setFcStatus(esVideoArchivo ? 'Subiendo video...' : 'Subiendo foto...', false);
         try {
