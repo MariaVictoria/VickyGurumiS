@@ -29,10 +29,10 @@
     'data:image/svg+xml;charset=UTF-8,' +
     encodeURIComponent(
       '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 220">' +
-        '<rect width="320" height="220" rx="18" fill="#e4fff9"/>' +
-        '<circle cx="160" cy="96" r="38" fill="#12A37A" opacity="0.18"/>' +
+        '<rect width="320" height="220" rx="18" fill="#FCEEF1"/>' +
+        '<circle cx="160" cy="96" r="38" fill="#E27387" opacity="0.22"/>' +
         '<text x="160" y="106" text-anchor="middle" font-size="34">🐾</text>' +
-        '<text x="160" y="156" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="700" fill="#1F6F5B">Imagen ilustrativa</text>' +
+        '<text x="160" y="156" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="700" fill="#6B625B">Imagen ilustrativa</text>' +
       '</svg>'
     );
 
@@ -41,8 +41,8 @@
   let packs = [];
   const cantidades = {};
   let packSeleccionado = '';
-  let desafioHumano = { a: 3, b: 4, expected: 7 };
   let ultimoResumenMascotas = '';
+  let packToastTimer = null;
 
   function escapeHtml(str) {
     return String(str == null ? '' : str)
@@ -90,6 +90,23 @@
       : `https://api.whatsapp.com/send?text=${encoded}`;
   }
 
+  function refreshIcons() {
+    if (window.lucide && typeof window.lucide.createIcons === 'function') {
+      window.lucide.createIcons();
+    }
+  }
+
+  function showPackToast(msg) {
+    const el = document.getElementById('packToast');
+    if (!el) return;
+    el.textContent = msg;
+    el.hidden = false;
+    if (packToastTimer) clearTimeout(packToastTimer);
+    packToastTimer = setTimeout(() => {
+      el.hidden = true;
+    }, 3200);
+  }
+
   function mostrarErrorFormulario(msg) {
     const errEl = document.getElementById('formSecurityMsg');
     if (!errEl) return;
@@ -102,16 +119,6 @@
     if (!errEl) return;
     errEl.textContent = '';
     errEl.hidden = true;
-  }
-
-  function generarDesafioHumano() {
-    const a = Math.floor(Math.random() * 8) + 2;
-    const b = Math.floor(Math.random() * 8) + 1;
-    desafioHumano = { a, b, expected: a + b };
-    const lbl = document.getElementById('humanCheckLabel');
-    const inp = document.getElementById('humanCheck');
-    if (lbl) lbl.textContent = `Verificación rápida: ¿cuánto es ${a} + ${b}? *`;
-    if (inp) inp.value = '';
   }
 
   function maxPermitidoPara(codigo) {
@@ -130,7 +137,6 @@
     if (btnM) {
       const totalItems = calcularTotales().totalItems;
       btnM.disabled = activo || totalItems === 0;
-      btnM.textContent = activo ? 'Enviando pedido...' : 'Confirmar Pedido';
     }
   }
 
@@ -221,39 +227,38 @@
             const code = item.codigo;
             const codeEsc = escapeHtml(code);
             const etqHtml = item.etiqueta
-              ? `<span class="product-badge">${escapeHtml(item.etiqueta)}</span>`
+              ? `<span class="badge-size">${escapeHtml(item.etiqueta)}</span>`
               : '';
             const primarySrc = escapeHtml(getPrimaryImg(item));
             const fallbackSrc = escapeHtml(getFallbackImg(code));
+            const wholesaleText = item.aplicaDescuento
+              ? `20+ u.: ${formatARS(item.off30)}`
+              : 'Precio directo';
 
             return `
               <article id="card-${codeEsc}" class="product-card" data-code="${codeEsc}">
-                <div>
-                  <figure class="product-figure">
-                    <div class="product-thumb-wrap">
-                      <img id="img-${codeEsc}"
-                        src="${primarySrc}"
-                        data-fallback="${fallbackSrc}"
-                        alt="${escapeHtml(item.producto)} (imagen ilustrativa)"
-                        class="product-thumb js-lightbox-img">
-                    </div>
-                    <figcaption class="img-footnote">* Foto, color y forma ilustrativos según stock. Se elige el tamaño.</figcaption>
-                  </figure>
-                  <div class="badge-row">
-                    ${etqHtml}
-                    <span id="stock-${codeEsc}" class="stock-pill" hidden></span>
-                  </div>
-                  <h3>${escapeHtml(item.producto)}</h3>
-                  <p class="product-desc">${escapeHtml(item.descripcion || '')}</p>
+                <div class="product-img-wrapper">
+                  <img id="img-${codeEsc}"
+                    src="${primarySrc}"
+                    data-fallback="${fallbackSrc}"
+                    alt="${escapeHtml(item.producto)} (imagen ilustrativa)"
+                    class="product-thumb js-lightbox-img">
+                  ${etqHtml}
+                  <span id="stock-${codeEsc}" class="badge-weight" hidden></span>
                 </div>
-                <div>
-                  <div class="price-row">
-                    <span id="price-${codeEsc}" class="price-now">${formatARS(item.base)}</span>
-                    <span id="oldPrice-${codeEsc}" class="price-old" hidden>${formatARS(item.base)}</span>
-                    <span id="hint-${codeEsc}" class="price-hint">x1 u.</span>
+                <div class="product-content">
+                  <h3 class="product-title">${escapeHtml(item.producto)}</h3>
+                  <p class="product-desc">${escapeHtml(item.descripcion || '')}</p>
+                  <p class="img-footnote">* Foto y tono ilustrativos según stock.</p>
+                  <div class="product-pricing">
+                    <div class="price-group">
+                      <span id="price-${codeEsc}" class="price-value">${formatARS(item.base)}</span>
+                      <span id="oldPrice-${codeEsc}" class="price-old" hidden>${formatARS(item.base)}</span>
+                    </div>
+                    <span id="wholesale-${codeEsc}" class="price-wholesale">${escapeHtml(wholesaleText)}</span>
                   </div>
-                  <div class="qty-stepper">
-                    <button type="button" class="qty-btn qty-btn-minus js-qty-item"
+                  <div class="qty-controls">
+                    <button type="button" class="qty-btn js-qty-item"
                       data-code="${codeEsc}" data-delta="-1"
                       aria-label="Restar ${escapeHtml(item.producto)}">−</button>
                     <span id="val-${codeEsc}" class="qty-val">0</span>
@@ -268,10 +273,12 @@
           .join('');
 
         return `
-          <section class="section-mascotas catalog-category-block">
-            <h2>${escapeHtml(grupo.nombre)}</h2>
-            <p class="section-lead">Hacé clic en cualquier imagen para verla ampliada y sumá las unidades que quieras.</p>
-            <div class="catalog-grid">${cardsHtml}</div>
+          <section class="catalog-category-block">
+            <div class="section-title">
+              <h2><i data-lucide="grid" class="icon-rose"></i> ${escapeHtml(grupo.nombre)}</h2>
+              <span>Tocá cualquier foto para ampliarla</span>
+            </div>
+            <div class="products-grid">${cardsHtml}</div>
           </section>
         `;
       })
@@ -285,6 +292,8 @@
         }
       }, { once: true });
     });
+
+    refreshIcons();
   }
 
   function calcularPrecioPack(pack) {
@@ -296,6 +305,18 @@
       if (item && cant > 0) {
         const unit = item.aplicaDescuento ? item.off30 : item.base;
         suma += cant * unit;
+      }
+    });
+    return suma;
+  }
+
+  function calcularPrecioRetailPack(pack) {
+    let suma = 0;
+    Object.keys(pack.items || {}).forEach((code) => {
+      const item = catalogoByCode[code];
+      const cant = Number(pack.items[code]) || 0;
+      if (item && cant > 0) {
+        suma += cant * (Number(item.base) || 0);
       }
     });
     return suma;
@@ -317,31 +338,41 @@
       .map((pack) => {
         const codeEsc = escapeHtml(pack.codigo);
         const totalPack = calcularPrecioPack(pack);
+        const totalRetail = calcularPrecioRetailPack(pack);
         const sinStock = Object.keys(pack.items || {}).some((c) => maxPermitidoPara(c) === 0);
         const etqHtml = pack.etiqueta
-          ? `<span class="pack-pill">${escapeHtml(pack.etiqueta)}</span>`
+          ? `<span class="pack-badge">${escapeHtml(pack.etiqueta)}</span>`
+          : '';
+        const retailHtml = totalRetail > totalPack
+          ? `<div class="pack-price-old">${formatARS(totalRetail)}</div>`
           : '';
 
         return `
           <article class="pack-card">
             <div>
-              <div class="pack-head">
-                <h3>${escapeHtml(pack.titulo)}</h3>
+              <div class="pack-header">
+                <h4>${escapeHtml(pack.titulo)}</h4>
                 ${etqHtml}
               </div>
-              <p class="pack-detail">${escapeHtml(pack.descripcion || '')}</p>
+              <p class="pack-desc">${escapeHtml(pack.descripcion || '')}</p>
             </div>
             <div class="pack-footer">
-              <span class="pack-price">${formatARS(totalPack)}</span>
-              <button type="button" class="btn-pack js-apply-pack"
+              <div>
+                ${retailHtml}
+                <div class="pack-price-now">${formatARS(totalPack)}</div>
+              </div>
+              <button type="button" class="pack-btn js-apply-pack"
                 data-pack-code="${codeEsc}" ${sinStock ? 'disabled' : ''}>
-                ${sinStock ? 'Sin stock suficiente' : 'Cargar Pack'}
+                <i data-lucide="plus-circle" class="icon-sm"></i>
+                <span>${sinStock ? 'Sin stock suficiente' : 'Cargar Pack'}</span>
               </button>
             </div>
           </article>
         `;
       })
       .join('');
+
+    refreshIcons();
   }
 
   function actualizarStockCard(item) {
@@ -377,7 +408,7 @@
 
   function actualizarUI() {
     const info = calcularTotales();
-    const { totalConDescuento, totalItems, tier, tieneProductosConDescuento, ahorro, totalGeneral } = info;
+    const { totalConDescuento, totalItems, tier, ahorro, totalGeneral } = info;
     const topeAlcanzado = totalItems >= LIMITES.MAX_TOTAL_ORDER;
 
     catalogo.forEach((item) => {
@@ -387,7 +418,7 @@
       const cardEl = document.getElementById('card-' + k);
       const priceEl = document.getElementById('price-' + k);
       const oldEl = document.getElementById('oldPrice-' + k);
-      const hintEl = document.getElementById('hint-' + k);
+      const wholesaleEl = document.getElementById('wholesale-' + k);
 
       const unitPrice = item.aplicaDescuento ? item[tier.key] : item.base;
       if (valEl) valEl.textContent = String(c);
@@ -397,9 +428,16 @@
         oldEl.textContent = formatARS(item.base);
         oldEl.hidden = !item.aplicaDescuento || tier.pct === 0;
       }
-      if (hintEl) {
-        hintEl.hidden = !item.aplicaDescuento;
-        hintEl.textContent = tier.pct > 0 ? `${tier.pct}% OFF` : 'x1 u.';
+      if (wholesaleEl) {
+        if (!item.aplicaDescuento) {
+          wholesaleEl.textContent = 'Precio directo';
+        } else if (tier.pct === 30) {
+          wholesaleEl.textContent = '30% OFF activo';
+        } else if (tier.pct === 15) {
+          wholesaleEl.textContent = `15% OFF · 20+: ${formatARS(item.off30)}`;
+        } else {
+          wholesaleEl.textContent = `10+: ${formatARS(item.off15)} · 20+: ${formatARS(item.off30)}`;
+        }
       }
       actualizarStockCard(item);
 
@@ -410,46 +448,81 @@
       if (plusBtn) plusBtn.disabled = c >= maxK || topeAlcanzado;
     });
 
-    const savingsBox = document.getElementById('savingsBox');
-    const hintEl = document.getElementById('savingsHintText');
-    const badgeEl = document.getElementById('discountBadge');
-    const progressEl = document.getElementById('savingsProgress');
+    const cartBar = document.getElementById('cartBar');
+    const cartCount = document.getElementById('cartCount');
+    const cartTotal = document.getElementById('cartTotal');
+    const cartTierHint = document.getElementById('cartTierHint');
 
-    if (savingsBox) savingsBox.hidden = !tieneProductosConDescuento;
-    if (tieneProductosConDescuento && hintEl && badgeEl && progressEl) {
-      const pctBar = Math.min(100, Math.round((totalConDescuento / 20) * 100));
-      progressEl.style.width = `${pctBar}%`;
-
-      if (totalConDescuento >= 20) {
-        hintEl.textContent = '🔥 ¡Desbloqueaste el máximo descuento (30% OFF)!';
-        badgeEl.textContent = '30% OFF';
-        badgeEl.classList.add('is-max');
-      } else if (totalConDescuento >= 10) {
-        hintEl.textContent = `🎉 Tenés 15% OFF. ¡Sumá ${20 - totalConDescuento} más y bajás al 30% OFF!`;
-        badgeEl.textContent = '15% OFF';
-        badgeEl.classList.remove('is-max');
+    if (cartBar) cartBar.hidden = totalItems === 0;
+    if (cartCount) cartCount.textContent = String(totalItems);
+    if (cartTotal) cartTotal.textContent = formatARS(totalGeneral);
+    if (cartTierHint) {
+      if (tier.pct === 30) {
+        cartTierHint.textContent = `30% OFF aplicado · Ahorrás ${formatARS(ahorro)}`;
+      } else if (tier.pct === 15) {
+        cartTierHint.textContent = `15% OFF activo · Sumá ${20 - totalConDescuento} u. para 30% OFF`;
       } else if (totalConDescuento > 0) {
-        hintEl.textContent = `Sumá ${10 - totalConDescuento} u. más para activar 15% OFF`;
-        badgeEl.textContent = 'Precio unidad';
-        badgeEl.classList.remove('is-max');
+        cartTierHint.textContent = `Sumá ${10 - totalConDescuento} u. más para activar 15% OFF`;
       } else {
-        hintEl.textContent = 'Agregá productos para armar tu pedido';
-        badgeEl.textContent = '0% OFF';
-        badgeEl.classList.remove('is-max');
+        cartTierHint.textContent = 'Total Estimado';
       }
     }
 
-    const totalUnitsEl = document.getElementById('totalUnits');
-    const savedEl = document.getElementById('savedAmountText');
-    const totalPriceEl = document.getElementById('totalPrice');
     const submitBtn = document.getElementById('submitBtn');
-
-    if (totalUnitsEl) totalUnitsEl.textContent = String(totalItems);
-    if (savedEl) {
-      savedEl.textContent = ahorro > 0 ? `✨ Estás ahorrando ${formatARS(ahorro)} en este pedido` : '';
-    }
-    if (totalPriceEl) totalPriceEl.textContent = formatARS(totalGeneral);
     if (submitBtn) submitBtn.disabled = totalItems === 0;
+  }
+
+  function renderModalSummary() {
+    const summaryBox = document.getElementById('orderItemsSummary');
+    if (!summaryBox) return;
+
+    const info = calcularTotales();
+    const lines = [];
+    catalogo.forEach((item) => {
+      const c = Number(cantidades[item.codigo]) || 0;
+      if (c <= 0) return;
+      const unit = item.aplicaDescuento ? item[info.tier.key] : item.base;
+      const sub = c * unit;
+      lines.push(
+        `<li class="summary-item-line"><span>${c}x ${escapeHtml(item.producto)}</span><strong>${formatARS(sub)}</strong></li>`
+      );
+    });
+
+    const discountLabel = info.tier.pct > 0 ? ` — ${info.tier.pct}% OFF` : '';
+    const savingHtml = info.ahorro > 0
+      ? `<div class="summary-saving-note">✨ Estás ahorrando ${formatARS(info.ahorro)}</div>`
+      : '';
+
+    summaryBox.innerHTML = `
+      <ul class="summary-items-list">${lines.join('')}</ul>
+      <div class="summary-total-line">
+        <span>Total (${info.totalItems} u.${discountLabel})</span>
+        <span class="summary-total-accent">${formatARS(info.totalGeneral)}</span>
+      </div>
+      ${savingHtml}
+    `;
+  }
+
+  function openCheckoutModal() {
+    const modal = document.getElementById('checkoutModal');
+    const formEl = document.getElementById('orderForm');
+    const successEl = document.getElementById('successScreen');
+    if (!modal) return;
+
+    limpiarErrorFormulario();
+    if (formEl) formEl.hidden = false;
+    if (successEl) successEl.hidden = true;
+    renderModalSummary();
+    modal.classList.add('is-open');
+    modal.setAttribute('aria-hidden', 'false');
+    refreshIcons();
+  }
+
+  function closeCheckoutModal() {
+    const modal = document.getElementById('checkoutModal');
+    if (!modal) return;
+    modal.classList.remove('is-open');
+    modal.setAttribute('aria-hidden', 'true');
   }
 
   function applyPackByCode(packCode) {
@@ -475,11 +548,11 @@
     });
 
     actualizarUI();
-    if (limitado) {
-      mostrarErrorFormulario('Ajustamos el pack según el stock disponible en este momento.');
-    }
-    const orderForm = document.getElementById('orderForm');
-    if (orderForm) orderForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    showPackToast(
+      limitado
+        ? `✅ ${pack.titulo} ajustado al stock actual. Tocá Finalizar Pedido.`
+        : `✅ ${pack.titulo} cargado en tu carrito. Tocá Finalizar Pedido.`
+    );
   }
 
   function encontrarPackCoincidente() {
@@ -543,10 +616,8 @@
     if (receiptEl) receiptEl.textContent = resumenTexto;
     if (waBtn) waBtn.setAttribute('href', buildWhatsAppUrl(resumenTexto));
     if (formEl) formEl.hidden = true;
-    if (successEl) {
-      successEl.hidden = false;
-      successEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
+    if (successEl) successEl.hidden = false;
+    refreshIcons();
   }
 
   async function enviarBackend(payload) {
@@ -600,8 +671,10 @@
     });
 
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && !lightbox.hidden) {
-        lightbox.hidden = true;
+      if (e.key === 'Escape') {
+        if (!lightbox.hidden) lightbox.hidden = true;
+        const modal = document.getElementById('checkoutModal');
+        if (modal && modal.classList.contains('is-open')) closeCheckoutModal();
       }
     });
   }
@@ -639,12 +712,12 @@
         if (delta > 0) {
           const infoActual = calcularTotales();
           if (infoActual.totalItems >= LIMITES.MAX_TOTAL_ORDER) {
-            mostrarErrorFormulario(`El máximo por pedido web es de ${LIMITES.MAX_TOTAL_ORDER} unidades. Para pedidos más grandes escribinos por WhatsApp.`);
+            showPackToast(`Máximo ${LIMITES.MAX_TOTAL_ORDER} u. por pedido web.`);
             return;
           }
           const maxK = maxPermitidoPara(code);
           if (actual >= maxK) {
-            mostrarErrorFormulario(maxK === 0 ? 'Sin stock disponible para este producto.' : `Máximo disponible para este producto: ${maxK} u.`);
+            showPackToast(maxK === 0 ? 'Sin stock disponible.' : `Máximo disponible: ${maxK} u.`);
             return;
           }
         }
@@ -661,6 +734,23 @@
         if (!btn) return;
         const packCode = btn.getAttribute('data-pack-code');
         if (packCode) applyPackByCode(packCode);
+      });
+    }
+
+    const openBtn = document.getElementById('openCheckoutBtn');
+    if (openBtn) {
+      openBtn.addEventListener('click', openCheckoutModal);
+    }
+
+    const closeBtn = document.getElementById('closeCheckoutBtn');
+    if (closeBtn) {
+      closeBtn.addEventListener('click', closeCheckoutModal);
+    }
+
+    const modalOverlay = document.getElementById('checkoutModal');
+    if (modalOverlay) {
+      modalOverlay.addEventListener('click', (e) => {
+        if (e.target === modalOverlay) closeCheckoutModal();
       });
     }
 
@@ -681,7 +771,7 @@
         }
         if (successEl) successEl.hidden = true;
         limpiarErrorFormulario();
-        generarDesafioHumano();
+        closeCheckoutModal();
         actualizarUI();
       });
     }
@@ -723,20 +813,6 @@
         const esTelefono = digitosContacto.length >= 8 && digitosContacto.length <= 15;
         if (!esEmail && !esTelefono) {
           mostrarErrorFormulario('Ingresá un WhatsApp (entre 8 y 15 dígitos) o un email válido.');
-          return;
-        }
-
-        const respuestaHumana = Number(document.getElementById('humanCheck')?.value);
-        if (respuestaHumana !== desafioHumano.expected) {
-          mostrarErrorFormulario(`La verificación rápida es incorrecta: cuánto es ${desafioHumano.a} + ${desafioHumano.b}.`);
-          const hc = document.getElementById('humanCheck');
-          if (hc) hc.focus();
-          return;
-        }
-
-        const confirmChk = document.getElementById('confirmRealOrder');
-        if (confirmChk && !confirmChk.checked) {
-          mostrarErrorFormulario('Marcá la casilla de confirmación antes de enviar tu pedido.');
           return;
         }
 
@@ -819,11 +895,10 @@
             info,
             ''
           );
-          alert('No se pudo registrar automáticamente (' + (err?.message || 'Error de conexión') + '). Igual podés enviarlo por WhatsApp.');
           mostrarExitoMascotas(
             resumen,
-            '⚠️ Tu pedido está listo para WhatsApp',
-            'Hubo un error de conexión al guardar en la planilla; envialo por WhatsApp para confirmarlo.'
+            '💬 ¡Tu pedido está listo para WhatsApp!',
+            'No pudimos guardarlo automáticamente en la planilla en este momento; envialo directo por WhatsApp para confirmarlo.'
           );
         }
       });
@@ -868,9 +943,9 @@
     stateEl.innerHTML = `
       <p class="catalog-state-msg">${escapeHtml(mensaje)}</p>
       <div class="catalog-state-actions">
-        <button type="button" id="retryCatalogBtn" class="btn btn-secondary">🔄 Reintentar</button>
+        <button type="button" id="retryCatalogBtn" class="btn-outline">🔄 Reintentar</button>
         <a href="${buildWhatsAppUrl('Hola! Quiero consultar la lista de precios y stock actualizados 🐾')}"
-          target="_blank" rel="noopener" class="btn">💬 Consultar por WhatsApp</a>
+          target="_blank" rel="noopener" class="btn-checkout">💬 Consultar por WhatsApp</a>
       </div>
     `;
     const retryBtn = document.getElementById('retryCatalogBtn');
@@ -900,7 +975,7 @@
   async function cargarCatalogoDesdeSheet() {
     mostrarEstadoCatalogo('loading', 'Cargando catálogo, precios y stock actualizados desde nuestra planilla...');
 
-    // 1. Carga instantánea desde el archivo generado por el Panel Python (si existe en el sitio)
+    // 1. Carga instantánea desde catalogo.json (si existe en el sitio)
     let cargaLocalOk = false;
     const localFotoByCode = {};
     const versionMinuto = Math.floor(Date.now() / 60000);
@@ -935,7 +1010,7 @@
         aplicarCatalogo([], remoteData.packs || []);
         mostrarEstadoCatalogo(
           'error',
-          'No hay productos activos cargados en la pestaña "Precios Web" del Excel en este momento.'
+          'No hay productos activos cargados en el catálogo en este momento.'
         );
         return;
       }
@@ -950,9 +1025,9 @@
   }
 
   document.addEventListener('DOMContentLoaded', () => {
+    refreshIcons();
     initLightbox();
     wireEvents();
-    generarDesafioHumano();
     actualizarUI();
     cargarCatalogoDesdeSheet();
   });
