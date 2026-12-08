@@ -551,14 +551,18 @@ function obtenerOCrearHojaPrecios_(ss) {
   ];
   if (!hoja) {
     hoja = ss.insertSheet(PRECIOS_SHEET_NAME);
+    const pad22 = function (arr) {
+      while (arr.length < colsEsperadas.length) arr.push('');
+      return arr;
+    };
     const filasIniciales = [
       colsEsperadas,
-      ['P', 'Elegí por tamaño', 'Tamaño P', 'Pequeño', 'Ideal para gatos, cachorros y mascotas chicas.', 2700, 2300, 1900, 'SI', 20, '', 'SI'],
-      ['M', 'Elegí por tamaño', 'Tamaño M', 'Mediano', 'El clásico todoterreno para mascotas medianas y juegos diarios.', 3700, 3150, 2600, 'SI', 20, '', 'SI'],
-      ['G', 'Elegí por tamaño', 'Tamaño G', 'Grande', 'Trenzado reforzado de trapillo para juegos intensos y tironeos.', 6700, 5700, 4700, 'SI', 20, '', 'SI'],
-      ['GG', 'Elegí por tamaño', 'Tamaño GG', 'Gigante', 'Formato extra resistente pensado para mascotas grandes y con mucha energía.', 8400, 7150, 5900, 'SI', 20, '', 'SI'],
-      ['pelotaChica', 'Pelotas de Trapillo', '', 'Pelota Chica / Mediana', 'Liviana, ideal para gatos y mascotas chicas; rebota suave y no raya pisos.', 2200, '', '', 'NO', 20, '', 'SI'],
-      ['pelotaGrande', 'Pelotas de Trapillo', '', 'Pelota Grande XL', 'Tamaño XL tejido compacto para mascotas medianas y grandes.', 3600, '', '', 'NO', 20, '', 'SI'],
+      pad22(['P', 'Elegí por tamaño', 'Tamaño P', 'Pequeño', 'Ideal para gatos, cachorros y mascotas chicas.', 2700, 2300, 1900, 'SI', 20, '', 'SI']),
+      pad22(['M', 'Elegí por tamaño', 'Tamaño M', 'Mediano', 'El clásico todoterreno para mascotas medianas y juegos diarios.', 3700, 3150, 2600, 'SI', 20, '', 'SI']),
+      pad22(['G', 'Elegí por tamaño', 'Tamaño G', 'Grande', 'Trenzado reforzado de trapillo para juegos intensos y tironeos.', 6700, 5700, 4700, 'SI', 20, '', 'SI']),
+      pad22(['GG', 'Elegí por tamaño', 'Tamaño GG', 'Gigante', 'Formato extra resistente pensado para mascotas grandes y con mucha energía.', 8400, 7150, 5900, 'SI', 20, '', 'SI']),
+      pad22(['pelotaChica', 'Pelotas de Trapillo', '', 'Pelota Chica / Mediana', 'Liviana, ideal para gatos y mascotas chicas; rebota suave y no raya pisos.', 2200, '', '', 'NO', 20, '', 'SI']),
+      pad22(['pelotaGrande', 'Pelotas de Trapillo', '', 'Pelota Grande XL', 'Tamaño XL tejido compacto para mascotas medianas y grandes.', 3600, '', '', 'NO', 20, '', 'SI']),
     ];
     hoja.getRange(1, 1, filasIniciales.length, colsEsperadas.length).setValues(filasIniciales);
     hoja.setFrozenRows(1);
@@ -708,6 +712,17 @@ function leerPreciosDetalle_(ss) {
     const off30 = calcDesc(raw30, 30);
 
     if (base > 0) {
+      const rawFotosLista = [rawFoto, rawFoto2, rawFoto3, rawFoto4, rawFoto5, rawFoto6];
+      const fotoUrls = [];
+      const fotoSeen = {};
+      for (let fIdx = 0; fIdx < rawFotosLista.length; fIdx++) {
+        const cand = String(rawFotosLista[fIdx] || '').trim();
+        if (cand && /^(https?:|img\/|assets\/)/i.test(cand) && !fotoSeen[cand]) {
+          fotoSeen[cand] = true;
+          fotoUrls.push(cand);
+        }
+      }
+      const fotoPrincipal = fotoUrls.length > 0 ? fotoUrls[0] : '';
       const entryObj = {
         codigo: codigo,
         categoria: categoria,
@@ -724,8 +739,8 @@ function leerPreciosDetalle_(ss) {
         off30: off30,
         aplicaDescuento: aplicaDescuento,
         stock: stock,
-        fotoUrl: rawFoto,
-        fotoUrls: [rawFoto, rawFoto2, rawFoto3, rawFoto4, rawFoto5, rawFoto6].filter(function(u) { return u !== ''; }),
+        fotoUrl: fotoPrincipal,
+        fotoUrls: fotoUrls,
         activo: activo,
       };
       objeto[codigo] = entryObj;
@@ -815,13 +830,29 @@ function leerPreciosObjeto_(ss) {
   return leerPreciosDetalle_(ss).objeto;
 }
 
+function normalizarEncabezado_(txt) {
+  return String(txt || '')
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[\/\s-]+/g, '_')
+    .replace(/[^a-z0-9_]/g, '');
+}
+
 function esCatalogoUnificado_(hojaCatalogo) {
-  if (!hojaCatalogo || hojaCatalogo.getLastRow() < 4 || hojaCatalogo.getLastColumn() < 11) {
+  if (!hojaCatalogo || hojaCatalogo.getLastRow() < 4 || hojaCatalogo.getLastColumn() < 8) {
     return false;
   }
-  const hB3 = String(hojaCatalogo.getRange('B3').getValue() || '').trim().toLowerCase();
-  const hG3 = String(hojaCatalogo.getRange('G3').getValue() || '').trim().toLowerCase();
-  return (hB3 === 'código' || hB3 === 'codigo') && hG3.indexOf('precio') !== -1;
+  const hdrs = hojaCatalogo.getRange(3, 1, 1, hojaCatalogo.getLastColumn()).getValues()[0];
+  let hasCodigo = false;
+  let hasPrecio = false;
+  for (let c = 0; c < hdrs.length; c++) {
+    const key = normalizarEncabezado_(hdrs[c]);
+    if (key === 'codigo' || key === 'code') hasCodigo = true;
+    if (key.indexOf('precio') !== -1) hasPrecio = true;
+  }
+  return hasCodigo && hasPrecio;
 }
 
 function hexMd5_(bytes) {
@@ -830,78 +861,128 @@ function hexMd5_(bytes) {
     .join('');
 }
 
-function guardarFotoEnDrive_(codigo, bytes, mimeType) {
+function guardarFotoEnDrive_(codigo, bytes, mimeType, slot) {
   const extMap = { 'image/jpeg': '.jpg', 'image/jpg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif' };
   const mime = String(mimeType || 'image/jpeg').toLowerCase();
   const ext = extMap[mime] || '.jpg';
   const mimeFinal = extMap[mime] ? mime : 'image/jpeg';
   const slug = String(codigo).replace(/[^A-Za-z0-9_-]/g, '_');
+  const slotNum = Number(slot) > 1 ? Math.floor(Number(slot)) : 1;
+  const prefijo = slug + (slotNum > 1 ? ('_foto' + slotNum) : '_foto');
   const carpetaFotos = obtenerOCrearCarpetaFotos_();
 
-  // Elimina fotos previas de ese código para mantener la carpeta limpia
+  // Elimina fotos previas del mismo slot para mantener la carpeta limpia sin pisar otros slots
   const viejos = carpetaFotos.getFiles();
   while (viejos.hasNext()) {
     const f = viejos.next();
-    if (f.getName().indexOf(slug + '_foto.') === 0) {
+    if (f.getName().indexOf(prefijo + '.') === 0) {
       f.setTrashed(true);
     }
   }
 
-  const blob = Utilities.newBlob(bytes, mimeFinal, slug + '_foto' + ext);
+  const blob = Utilities.newBlob(bytes, mimeFinal, prefijo + ext);
   const archivo = carpetaFotos.createFile(blob);
   archivo.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
   return { fotoUrl: 'https://lh3.googleusercontent.com/d/' + archivo.getId(), fileId: archivo.getId() };
 }
 
 /**
- * Lee las imágenes insertadas "en celda" (columna A de Catálogo Visual), las publica en Drive
- * (carpeta fotos_catalogo) y devuelve { fotos: {codigo: url}, resumen }.
- * Nunca falla: ante cualquier problema deja foto_url como estaba.
+ * Lee imágenes insertadas "en celda" (o flotantes sobre celda) en A y foto_url_2..6 de Catálogo Visual,
+ * las publica en Drive (carpeta fotos_catalogo) y devuelve { fotos: {codigo: {1: url, 2: url...}}, resumen }.
  */
-function importarImagenesCeldasCatalogo_(hoja, catRows, desdeIdx, hastaIdx, fotosPrevias) {
+function importarImagenesCeldasCatalogo_(hoja, catRows, desdeIdx, hastaIdx, colCodigo, fotoCols, fotosPreviasPorSlot) {
   const salida = { fotos: {}, resumen: { importadas: 0, sinCambios: 0, errores: [] } };
   try {
     const props = PropertiesService.getScriptProperties();
-    const valoresA = hoja.getRange(desdeIdx + 1, 1, Math.max(1, hastaIdx - desdeIdx), 1).getValues();
-    for (let i = 0; i < valoresA.length; i++) {
-      const celda = valoresA[i][0];
-      const cod = String((catRows[desdeIdx + i] || [])[1] || '').trim();
-      if (!cod || !celda || typeof celda !== 'object' || typeof celda.getContentUrl !== 'function') continue;
-      try {
-        let blob = null;
-        const contentUrl = celda.getContentUrl();
-        if (contentUrl) {
-          const resp = UrlFetchApp.fetch(contentUrl, {
-            headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },
-            muteHttpExceptions: true,
-          });
-          if (resp.getResponseCode() === 200) blob = resp.getBlob();
+    const numRows = Math.max(1, hastaIdx - desdeIdx);
+
+    const registrarImagen = function (cod, slot, blob) {
+      if (!blob) return;
+      const bytes = blob.getBytes();
+      const hash = hexMd5_(bytes);
+      const claveHash = 'IMG_HASH_' + cod + '_S' + slot;
+      const prevSlotUrl = (fotosPreviasPorSlot[cod] && fotosPreviasPorSlot[cod][slot]) || '';
+      if (!salida.fotos[cod]) salida.fotos[cod] = {};
+      if (props.getProperty(claveHash) === hash && prevSlotUrl) {
+        salida.fotos[cod][slot] = prevSlotUrl;
+        salida.resumen.sinCambios++;
+        return;
+      }
+      const guardada = guardarFotoEnDrive_(cod, bytes, blob.getContentType(), slot);
+      salida.fotos[cod][slot] = guardada.fotoUrl;
+      props.setProperty(claveHash, hash);
+      salida.resumen.importadas++;
+    };
+
+    const colsList = Array.isArray(fotoCols) && fotoCols.length ? fotoCols : [1];
+    for (let sIdx = 0; sIdx < colsList.length; sIdx++) {
+      const colNum = colsList[sIdx];
+      const slot = sIdx + 1;
+      if (!colNum) continue;
+      const valsCol = hoja.getRange(desdeIdx + 1, colNum, numRows, 1).getValues();
+      for (let i = 0; i < valsCol.length; i++) {
+        const celda = valsCol[i][0];
+        const cod = String((catRows[desdeIdx + i] || [])[colCodigo - 1] || '').trim();
+        if (!cod || !celda || typeof celda !== 'object' || typeof celda.getContentUrl !== 'function') continue;
+        try {
+          let blob = null;
+          const contentUrl = celda.getContentUrl();
+          if (contentUrl) {
+            const resp = UrlFetchApp.fetch(contentUrl, {
+              headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },
+              muteHttpExceptions: true,
+            });
+            if (resp.getResponseCode() === 200) blob = resp.getBlob();
+          }
+          if (!blob) {
+            const urlOrigen = typeof celda.getUrl === 'function' ? String(celda.getUrl() || '') : '';
+            if (/^https?:\/\//i.test(urlOrigen)) {
+              const resp2 = UrlFetchApp.fetch(urlOrigen, { muteHttpExceptions: true });
+              if (resp2.getResponseCode() === 200) blob = resp2.getBlob();
+            }
+          }
+          if (!blob) {
+            salida.resumen.errores.push(cod + ' (slot ' + slot + '): no se pudo leer la imagen');
+            continue;
+          }
+          registrarImagen(cod, slot, blob);
+        } catch (errImg) {
+          salida.resumen.errores.push(cod + ' (slot ' + slot + '): ' + (errImg && errImg.message ? errImg.message : String(errImg)));
         }
-        if (!blob) {
-          const urlOrigen = typeof celda.getUrl === 'function' ? String(celda.getUrl() || '') : '';
-          if (/^https?:\/\//i.test(urlOrigen)) {
-            const resp2 = UrlFetchApp.fetch(urlOrigen, { muteHttpExceptions: true });
-            if (resp2.getResponseCode() === 200) blob = resp2.getBlob();
+      }
+    }
+
+    // Respaldo para imágenes insertadas "sobre las celdas" (OverGridImage) dentro del bloque A..F
+    try {
+      if (typeof hoja.getImages === 'function') {
+        const flotantes = hoja.getImages() || [];
+        for (let f = 0; f < flotantes.length; f++) {
+          const ov = flotantes[f];
+          const anchor = ov && typeof ov.getAnchorCell === 'function' ? ov.getAnchorCell() : null;
+          if (!anchor) continue;
+          const rIdx = anchor.getRow() - 1;
+          const cNum = anchor.getColumn();
+          if (rIdx < desdeIdx || rIdx >= hastaIdx) continue;
+          const slotIdx = colsList.indexOf(cNum);
+          if (slotIdx === -1) continue;
+          const slot = slotIdx + 1;
+          const cod = String((catRows[rIdx] || [])[colCodigo - 1] || '').trim();
+          if (!cod || (salida.fotos[cod] && salida.fotos[cod][slot])) continue;
+          const urlOv = typeof ov.getUrl === 'function' ? String(ov.getUrl() || '') : '';
+          if (/^https?:\/\//i.test(urlOv)) {
+            const rOv = UrlFetchApp.fetch(urlOv, { muteHttpExceptions: true });
+            if (rOv.getResponseCode() === 200) {
+              registrarImagen(cod, slot, rOv.getBlob());
+            } else {
+              salida.resumen.errores.push(cod + ' (slot ' + slot + '): imagen flotante no accesible (colocala dentro de la celda)');
+            }
+          } else {
+            salida.resumen.errores.push(cod + ' (slot ' + slot + '): imagen flotante sobre celda (clic derecho -> Colocar imagen en la celda seleccionada)');
           }
         }
-        if (!blob) {
-          salida.resumen.errores.push(cod + ': no se pudo leer la imagen de la celda');
-          continue;
-        }
-        const bytes = blob.getBytes();
-        const hash = hexMd5_(bytes);
-        const claveHash = 'IMG_HASH_' + cod;
-        if (props.getProperty(claveHash) === hash && fotosPrevias[cod]) {
-          salida.resumen.sinCambios++;
-          continue;
-        }
-        const guardada = guardarFotoEnDrive_(cod, bytes, blob.getContentType());
-        salida.fotos[cod] = guardada.fotoUrl;
-        props.setProperty(claveHash, hash);
-        salida.resumen.importadas++;
-      } catch (errImg) {
-        salida.resumen.errores.push(cod + ': ' + (errImg && errImg.message ? errImg.message : String(errImg)));
       }
+    } catch (_) {
+      // OverGridImage no disponible o sin URL pública
     }
   } catch (errGlobal) {
     salida.resumen.errores.push('general: ' + (errGlobal && errGlobal.message ? errGlobal.message : String(errGlobal)));
@@ -928,17 +1009,20 @@ function sincronizarFormulasPreciosYPacks_(ss) {
     'precio_base', 'precio_15_off', 'precio_30_off', 'aplica_descuento',
     'stock', 'foto_url', 'activo',
     'precio_5_off', 'precio_8_off', 'precio_11_off', 'precio_13_off', 'precio_22_off',
+    'foto_url_2', 'foto_url_3', 'foto_url_4', 'foto_url_5', 'foto_url_6',
   ];
 
-  // Preservar foto_url ya cargada y filas personalizadas agregadas en Precios Web
+  // Preservar fotos ya cargadas (slots 1..6) y filas personalizadas agregadas en Precios Web
   const colsAct = mapearColumnasPrecios_(hojaPrecios);
   const lastRowP = hojaPrecios.getLastRow();
   const lastColP = Math.max(1, hojaPrecios.getLastColumn());
   const fotosPrevias = {};
+  const fotosPreviasPorSlot = {};
   const fotosPreviasPorNombre = {};
   const filasPreviasPorCod = {};
   let resumenImagenes = null;
   const ordenPrevioCod = [];
+  const fotoColNames = ['foto_url', 'foto_url_2', 'foto_url_3', 'foto_url_4', 'foto_url_5', 'foto_url_6'];
 
   if (lastRowP >= 2) {
     const valsP = hojaPrecios.getRange(2, 1, lastRowP - 1, lastColP).getValues();
@@ -946,11 +1030,20 @@ function sincronizarFormulasPreciosYPacks_(ss) {
     for (let i = 0; i < valsP.length; i++) {
       const cod = colsAct.codigo ? String(valsP[i][colsAct.codigo - 1] || '').trim() : '';
       if (!cod) continue;
-      const foto = colsAct.foto_url ? String(valsP[i][colsAct.foto_url - 1] || '').trim() : '';
-      if (foto) {
-        fotosPrevias[cod] = foto;
-        const nomPrev = colsAct.producto ? String(valsP[i][colsAct.producto - 1] || '').trim().toLowerCase() : '';
-        if (nomPrev) fotosPreviasPorNombre[nomPrev] = foto;
+      const nomPrev = colsAct.producto ? String(valsP[i][colsAct.producto - 1] || '').trim().toLowerCase() : '';
+      if (!fotosPreviasPorSlot[cod]) fotosPreviasPorSlot[cod] = {};
+      if (nomPrev && !fotosPreviasPorNombre[nomPrev]) fotosPreviasPorNombre[nomPrev] = {};
+
+      for (let sIdx = 0; sIdx < fotoColNames.length; sIdx++) {
+        const cFoto = colsAct[fotoColNames[sIdx]];
+        if (!cFoto) continue;
+        const valF = String(valsP[i][cFoto - 1] || '').trim();
+        if (/^(https?:|img\/|assets\/)/i.test(valF)) {
+          const slot = sIdx + 1;
+          if (slot === 1) fotosPrevias[cod] = valF;
+          fotosPreviasPorSlot[cod][slot] = valF;
+          if (nomPrev) fotosPreviasPorNombre[nomPrev][slot] = valF;
+        }
       }
 
       const filaMapeada = [];
@@ -992,57 +1085,89 @@ function sincronizarFormulasPreciosYPacks_(ss) {
       }
     }
 
-    // Imágenes insertadas "en celda" (col. A) -> se publican en Drive y quedan en foto_url
-    const imagenesCeldas = importarImagenesCeldasCatalogo_(hojaCatalogo, catRows, 3, finProductos, fotosPrevias);
-    resumenImagenes = imagenesCeldas.resumen;
-
-    // Mapear encabezados de Catálogo Visual por nombre para no depender de posición fija de columnas
-    const catHeaders = catRows[2] || []; // fila 3 (índice 2) tiene los encabezados
+    // Mapear encabezados de Catálogo Visual por nombre normalizado (sin acentos ni posiciones fijas)
+    const catHeaders = catRows[2] || [];
     const catColIdx = {};
     for (let c = 0; c < catHeaders.length; c++) {
-      const key = String(catHeaders[c] || '').trim().toLowerCase()
-        .replace(/[\/\s]+/g, '_')
-        .replace(/[^a-z0-9_]/g, '');
-      if (key) catColIdx[key] = c + 1; // 1-based
+      const key = normalizarEncabezado_(catHeaders[c]);
+      if (key && !catColIdx[key]) catColIdx[key] = c + 1; // 1-based
     }
-    // Claves normalizadas esperadas
-    // "código" -> "codigo", "categoría" -> "categoria", "producto_/_tamaño" -> "producto__tamao" etc.
-    // Usamos búsqueda flexible
-    function findCatCol(candidates) {
-      for (var ci = 0; ci < candidates.length; ci++) {
+    const findCatCol = function (candidates) {
+      for (let ci = 0; ci < candidates.length; ci++) {
         if (catColIdx[candidates[ci]]) return catColIdx[candidates[ci]];
       }
       return null;
-    }
-    const colCodigo     = findCatCol(['cdigo', 'codigo', 'code']) || 7;
-    const colCategoria  = findCatCol(['categora', 'categoria', 'category']) || 8;
-    const colProducto   = findCatCol(['producto__tamao', 'producto', 'product']) || 9;
-    const colDesc       = findCatCol(['descripcin_y_medidas', 'descripcion', 'description']) || 10;
-    const colPVP        = findCatCol(['precio_minorista_pvp', 'precio_minorista', 'pvp']) || 12;
-    const colP10        = findCatCol(['x_10_u__15', 'x_10_u', 'p10']) || 13;
-    const colP30        = findCatCol(['mayorista_x20__30', 'mayorista', 'p30']) || 14;
-    const colStock      = findCatCol(['stock']) || 15;
-    const colActivo     = findCatCol(['activo', 'active']) || 16;
-    const colP3         = findCatCol(['x_3_u__5', 'x_3_u', 'p3']) || 17;
-    const colP5         = findCatCol(['x_5_u__8', 'x_5_u', 'p5']) || 18;
-    const colP7         = findCatCol(['x_7_u__11', 'x_7_u', 'p7']) || 19;
-    const colP9         = findCatCol(['x_9_u__13', 'x_9_u', 'p9']) || 20;
-    const colP15        = findCatCol(['x_15_u__22', 'x_15_u', 'p15']) || 21;
-    const colFoto2      = findCatCol(['foto_url_2']) || null;
-    const colFoto3      = findCatCol(['foto_url_3']) || null;
-    const colFoto4      = findCatCol(['foto_url_4']) || null;
-    const colFoto5      = findCatCol(['foto_url_5']) || null;
-    const colFoto6      = findCatCol(['foto_url_6']) || null;
+    };
+    const findCatColContains = function (substr) {
+      const keys = Object.keys(catColIdx);
+      for (let ki = 0; ki < keys.length; ki++) {
+        if (keys[ki].indexOf(substr) !== -1) return catColIdx[keys[ki]];
+      }
+      return null;
+    };
 
-    function colLetter(n) {
-      var s = '';
+    const colCodigo    = findCatCol(['codigo', 'code']) || 7;
+    const colCategoria = findCatCol(['categoria', 'category']) || 8;
+    const colProducto  = findCatCol(['producto_tamano', 'producto__tamano', 'producto', 'product']) || findCatColContains('producto') || 9;
+    const colDesc      = findCatCol(['descripcion_y_medidas', 'descripcion', 'description']) || findCatColContains('descrip') || 10;
+    const colPVP       = findCatCol(['precio_minorista_pvp', 'precio_minorista', 'pvp']) || findCatColContains('minorista') || 12;
+    const colP10       = findCatCol(['x_10_u_15', 'x_10_u__15', 'x_10_u']) || findCatColContains('10_u') || 13;
+    const colP30       = findCatCol(['mayorista_x20_30', 'mayorista_x20__30', 'mayorista']) || findCatColContains('mayorista') || 14;
+    const colStock     = findCatCol(['stock']) || 15;
+    const colActivo    = findCatCol(['activo', 'active']) || 16;
+    const colP3        = findCatCol(['x_3_u_5', 'x_3_u__5', 'x_3_u']) || findCatColContains('3_u') || 17;
+    const colP5        = findCatCol(['x_5_u_8', 'x_5_u__8', 'x_5_u']) || findCatColContains('5_u') || 18;
+    const colP7        = findCatCol(['x_7_u_11', 'x_7_u__11', 'x_7_u']) || findCatColContains('7_u') || 19;
+    const colP9        = findCatCol(['x_9_u_13', 'x_9_u__13', 'x_9_u']) || findCatColContains('9_u') || 20;
+    const colP15       = findCatCol(['x_15_u_22', 'x_15_u__22', 'x_15_u']) || findCatColContains('15_u') || 21;
+    const colFoto1     = findCatCol(['imagen_de_ejemplo', 'foto_url', 'foto_url_1']) || 1;
+    const colFoto2     = findCatCol(['foto_url_2']) || null;
+    const colFoto3     = findCatCol(['foto_url_3']) || null;
+    const colFoto4     = findCatCol(['foto_url_4']) || null;
+    const colFoto5     = findCatCol(['foto_url_5']) || null;
+    const colFoto6     = findCatCol(['foto_url_6']) || null;
+
+    const fotoCols = [colFoto1, colFoto2, colFoto3, colFoto4, colFoto5, colFoto6];
+    const imagenesCeldas = importarImagenesCeldasCatalogo_(
+      hojaCatalogo,
+      catRows,
+      3,
+      finProductos,
+      colCodigo,
+      fotoCols,
+      fotosPreviasPorSlot
+    );
+    resumenImagenes = imagenesCeldas.resumen;
+
+    const colLetter = function (n) {
+      let s = '';
       while (n > 0) {
-        var r = (n - 1) % 26;
-        s = String.fromCharCode(65 + r) + s;
+        const rem = (n - 1) % 26;
+        s = String.fromCharCode(65 + rem) + s;
         n = Math.floor((n - 1) / 26);
       }
       return s;
-    }
+    };
+
+    const resolveFotoSlot = function (cod, nombreFila, rIdx, filaExcel, slot, colSheet) {
+      if (!cod) return '';
+      if (imagenesCeldas.fotos[cod] && imagenesCeldas.fotos[cod][slot]) {
+        return imagenesCeldas.fotos[cod][slot];
+      }
+      if (slot > 1 && colSheet) {
+        const rawCell = catRows[rIdx][colSheet - 1];
+        if (typeof rawCell === 'string' && /^(https?:|img\/|assets\/)/i.test(rawCell.trim())) {
+          return `='Catálogo Visual'!${colLetter(colSheet)}${filaExcel}`;
+        }
+      }
+      if (fotosPreviasPorSlot[cod] && fotosPreviasPorSlot[cod][slot]) {
+        return fotosPreviasPorSlot[cod][slot];
+      }
+      if (nombreFila && fotosPreviasPorNombre[nombreFila] && fotosPreviasPorNombre[nombreFila][slot]) {
+        return fotosPreviasPorNombre[nombreFila][slot];
+      }
+      return '';
+    };
 
     // TODAS las filas del catálogo quedan vinculadas por fórmula
     for (let r = 3; r < finProductos; r++) {
@@ -1050,11 +1175,9 @@ function sincronizarFormulasPreciosYPacks_(ss) {
       const nombreFila = String(catRows[r][colProducto - 1] || '').trim().toLowerCase();
       const filaExcel = r + 1;
       if (cod) codigosEnCatalogo[cod] = true;
-      const fotoFila = cod
-        ? (imagenesCeldas.fotos[cod] || fotosPrevias[cod] || fotosPreviasPorNombre[nombreFila] || '')
-        : '';
-
-      const f = (col) => col ? `='Catálogo Visual'!${colLetter(col)}${filaExcel}` : '';
+      const f = function (col) {
+        return col ? `='Catálogo Visual'!${colLetter(col)}${filaExcel}` : '';
+      };
 
       todasPrecios.push([
         f(colCodigo),
@@ -1067,18 +1190,18 @@ function sincronizarFormulasPreciosYPacks_(ss) {
         f(colP30),
         'SI',
         f(colStock),
-        fotoFila,
+        resolveFotoSlot(cod, nombreFila, r, filaExcel, 1, colFoto1),
         f(colActivo),
         f(colP3),
         f(colP5),
         f(colP7),
         f(colP9),
         f(colP15),
-        colFoto2 ? f(colFoto2) : '',
-        colFoto3 ? f(colFoto3) : '',
-        colFoto4 ? f(colFoto4) : '',
-        colFoto5 ? f(colFoto5) : '',
-        colFoto6 ? f(colFoto6) : '',
+        resolveFotoSlot(cod, nombreFila, r, filaExcel, 2, colFoto2),
+        resolveFotoSlot(cod, nombreFila, r, filaExcel, 3, colFoto3),
+        resolveFotoSlot(cod, nombreFila, r, filaExcel, 4, colFoto4),
+        resolveFotoSlot(cod, nombreFila, r, filaExcel, 5, colFoto5),
+        resolveFotoSlot(cod, nombreFila, r, filaExcel, 6, colFoto6),
       ]);
     }
 
@@ -1137,7 +1260,7 @@ function sincronizarFormulasPreciosYPacks_(ss) {
       const p15 = (hojaPrecio || hojaCatalogo) ? '' : Math.round((fallbackBase * 0.85) / 50) * 50;
       const stk = hojaStock ? `='Stock e Inventario'!G${filaStk}` : fallbackStk;
       const act = hojaCatalogo ? `='Catálogo Visual'!G${filaCat}` : 'SI';
-      return [cod, cat, etq, prod, desc, pBase, p15, p30, 'SI', stk, fotosPrevias[cod] || '', act, '', '', '', '', ''];
+      return [cod, cat, etq, prod, desc, pBase, p15, p30, 'SI', stk, fotosPrevias[cod] || '', act, '', '', '', '', '', '', '', '', '', ''];
     };
 
     todasPrecios = [
@@ -1227,11 +1350,12 @@ function probarConexionYCrearDB() {
   const packs = leerPacksActivos_(ss);
   const hojaCatalogo = ss.getSheetByName('Catálogo Visual');
   const origenPrecios = esCatalogoUnificado_(hojaCatalogo)
-    ? 'Catálogo Visual Unificado (G/H/I/J/K + Packs)'
+    ? 'Catálogo Visual Unificado (Encabezados Dinámicos + 6 Fotos + Packs)'
     : (ss.getSheetByName('PRECIO') ? 'PRECIO (P..GG) + Catálogo Visual (Pelotas)' : 'Catálogo Visual');
-  const resumenPrecios = detalle.catalogo.map((p) => (
-    p.codigo + ': $' + p.base + ' | 3+ $' + p.off5 + ' | 10+ $' + p.off15 + ' | 15+ $' + p.off22 + ' | 20+ $' + p.off30 + ' (stk ' + p.stock + ')'
-  ));
+  const resumenPrecios = detalle.catalogo.map((p) => {
+    const nFotos = Array.isArray(p.fotoUrls) ? p.fotoUrls.length : (p.fotoUrl ? 1 : 0);
+    return p.codigo + ': $' + p.base + ' | 3+ $' + p.off5 + ' | 10+ $' + p.off15 + ' | 15+ $' + p.off22 + ' | 20+ $' + p.off30 + ' (stk ' + p.stock + ', fotos ' + nFotos + ')';
+  });
   const resumenPacks = packs.map((pk) => pk.titulo + ': ' + (pk.precioFijo ? ('$' + pk.precioFijo) : 'Auto'));
 
   const resumen = {
