@@ -166,10 +166,9 @@
 
     let userMuted = false;
     let isPlaying = false;
-    let playPending = false;
     let audioFailed = false;
 
-    const GESTURE_EVENTS = ['touchend', 'pointerup', 'click', 'touchstart', 'pointerdown', 'keydown'];
+    const GESTURE_EVENTS = ['click', 'touchend', 'keydown'];
 
     function updateBtnState() {
       if (audioFailed) {
@@ -198,19 +197,16 @@
     }
 
     function tryStartAudio() {
-      if (audioFailed || userMuted || isPlaying || playPending || audioEl.volume === 0) return;
+      if (audioFailed || userMuted || isPlaying || audioEl.volume === 0) return;
       try {
         const p = audioEl.play();
         if (p && typeof p.then === 'function') {
-          playPending = true;
           p.then(() => {
-            playPending = false;
             isPlaying = true;
             consecutiveErrors = 0;
             detachFirstInteraction();
             updateBtnState();
           }).catch(() => {
-            playPending = false;
             isPlaying = false;
             updateBtnState();
           });
@@ -221,7 +217,7 @@
           updateBtnState();
         }
       } catch (_) {
-        playPending = false;
+        // Navegador bloquea autoplay hasta clic o toque real
       }
     }
 
@@ -230,8 +226,10 @@
       tryStartAudio();
     }
 
-    audioEl.addEventListener('play', () => {
+    audioEl.addEventListener('playing', () => {
       isPlaying = true;
+      consecutiveErrors = 0;
+      detachFirstInteraction();
       updateBtnState();
     });
 
