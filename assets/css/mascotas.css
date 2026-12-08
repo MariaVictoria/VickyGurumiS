@@ -2476,7 +2476,7 @@ body.theme-navidad .santa-hat-svg {
   width: 100%;
   height: 100%;
   pointer-events: none;
-  z-index: 45;
+  z-index: 46;
 }
 
 body.theme-navidad .snow-canvas {
@@ -2525,6 +2525,15 @@ body.theme-navidad .festive-audio-ctrl[hidden] {
 
 .festive-vol-btn:hover {
   background: var(--accent-sage-light);
+}
+
+@keyframes festiveAudioPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(78, 135, 110, 0.45); }
+  50% { box-shadow: 0 0 0 6px rgba(78, 135, 110, 0); }
+}
+
+.festive-vol-btn.is-waiting {
+  animation: festiveAudioPulse 1.8s ease-in-out infinite;
 }
 
 .festive-vol-btn.is-playing {

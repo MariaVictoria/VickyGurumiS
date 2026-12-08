@@ -9,40 +9,62 @@
   function initSnow() {
     const canvas = document.getElementById('snowCanvas');
     if (!canvas) return;
-    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      canvas.hidden = true;
-      return;
-    }
+    canvas.hidden = false;
 
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
+    const reducedMotion = Boolean(
+      window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    );
+    const slowFactor = reducedMotion ? 0.55 : 1;
+
     const flakes = [];
-    const COUNT = 46;
+    const COUNT = 54;
     let width = 0;
     let height = 0;
     let animId = null;
 
     function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
       width = window.innerWidth;
       height = window.innerHeight;
-      canvas.width = width;
-      canvas.height = height;
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
 
     function createFlake(startTop) {
+      const star = Math.random() < 0.55;
       return {
         x: Math.random() * (width || window.innerWidth),
-        y: startTop ? -12 - Math.random() * 80 : Math.random() * (height || window.innerHeight),
-        r: 2.4 + Math.random() * 3.4,
-        vy: 0.4 + Math.random() * 0.6,
+        y: startTop ? -14 - Math.random() * 80 : Math.random() * (height || window.innerHeight),
+        star: star,
+        r: star ? (5.5 + Math.random() * 5.5) : (3.0 + Math.random() * 2.5),
+        vy: (0.45 + Math.random() * 0.65) * slowFactor,
         phase: Math.random() * Math.PI * 2,
-        drift: 0.25 + Math.random() * 0.4,
-        alpha: 0.78 + Math.random() * 0.22,
-        star: Math.random() < 0.38,
+        drift: (0.25 + Math.random() * 0.4) * slowFactor,
+        alpha: 0.85 + Math.random() * 0.15,
         rot: Math.random() * Math.PI,
-        vrot: (Math.random() - 0.5) * 0.015,
+        vrot: ((Math.random() - 0.5) * 0.014) * slowFactor,
       };
+    }
+
+    function strokeCrystal(arm) {
+      const branchPos = arm * 0.62;
+      const branchLen = arm * 0.34;
+      const diag = branchLen * 0.707;
+      for (let k = 0; k < 6; k++) {
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(arm, 0);
+        ctx.moveTo(branchPos, 0);
+        ctx.lineTo(branchPos + diag, -diag);
+        ctx.moveTo(branchPos, 0);
+        ctx.lineTo(branchPos + diag, diag);
+        ctx.stroke();
+        ctx.rotate(Math.PI / 3);
+      }
     }
 
     resize();
@@ -62,37 +84,37 @@
         f.rot += f.vrot;
         f.y += f.vy;
         f.x += Math.sin(f.phase) * f.drift;
-        if (f.y > height + 12) {
+        if (f.y > height + 16) {
           flakes[i] = createFlake(true);
         }
-        if (f.x > width + 12) f.x = -12;
-        if (f.x < -12) f.x = width + 12;
+        if (f.x > width + 16) f.x = -16;
+        if (f.x < -16) f.x = width + 16;
 
         ctx.save();
         ctx.globalAlpha = f.alpha;
-        ctx.shadowColor = 'rgba(95, 125, 150, 0.55)';
-        ctx.shadowBlur = 5;
         if (f.star) {
           ctx.translate(f.x, f.y);
           ctx.rotate(f.rot);
-          ctx.strokeStyle = 'rgb(255, 255, 255)';
-          ctx.lineWidth = Math.max(1.2, f.r * 0.32);
           ctx.lineCap = 'round';
-          const arm = f.r * 1.15;
-          for (let k = 0; k < 3; k++) {
-            ctx.beginPath();
-            ctx.moveTo(-arm, 0);
-            ctx.lineTo(arm, 0);
-            ctx.stroke();
-            ctx.rotate(Math.PI / 3);
-          }
+          ctx.lineJoin = 'round';
+          ctx.strokeStyle = 'rgba(72, 110, 142, 0.58)';
+          ctx.lineWidth = Math.max(2.6, f.r * 0.34);
+          strokeCrystal(f.r);
+          ctx.strokeStyle = 'rgb(255, 255, 255)';
+          ctx.lineWidth = Math.max(1.4, f.r * 0.18);
+          strokeCrystal(f.r);
         } else {
+          ctx.shadowColor = 'rgba(65, 102, 134, 0.55)';
+          ctx.shadowBlur = 3;
+          ctx.shadowOffsetY = 1;
           ctx.fillStyle = 'rgb(255, 255, 255)';
           ctx.beginPath();
           ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
           ctx.fill();
-          ctx.strokeStyle = 'rgba(155, 180, 200, 0.35)';
-          ctx.lineWidth = 0.6;
+          ctx.shadowBlur = 0;
+          ctx.shadowOffsetY = 0;
+          ctx.strokeStyle = 'rgba(85, 125, 158, 0.55)';
+          ctx.lineWidth = 1;
           ctx.stroke();
         }
         ctx.restore();
@@ -134,17 +156,20 @@
 
     let trackIdx = 0;
     let consecutiveErrors = 0;
-    let savedVol = 0.18;
+    let savedVol = 0.45;
     const audioEl = new Audio(trackUrl(trackIdx));
     audioEl.loop = false;
     audioEl.volume = savedVol;
     audioEl.preload = 'auto';
+    audioEl.muted = false;
+    audioEl.setAttribute('playsinline', '');
 
     let userMuted = false;
     let isPlaying = false;
+    let playPending = false;
     let audioFailed = false;
 
-    const GESTURE_EVENTS = ['pointerdown', 'touchstart', 'click', 'keydown'];
+    const GESTURE_EVENTS = ['touchend', 'pointerup', 'click', 'touchstart', 'pointerdown', 'keydown'];
 
     function updateBtnState() {
       if (audioFailed) {
@@ -153,33 +178,50 @@
       }
       wrap.hidden = false;
       const muted = userMuted || audioEl.volume === 0;
+      const waitingUnlock = !isPlaying && !muted;
       btn.classList.toggle('is-playing', isPlaying && !muted);
+      btn.classList.toggle('is-waiting', waitingUnlock);
       btn.setAttribute('aria-pressed', (isPlaying && !muted) ? 'true' : 'false');
       btn.textContent = muted ? '🔇' : '🔊';
     }
 
     function detachFirstInteraction() {
       GESTURE_EVENTS.forEach((evt) => {
-        document.removeEventListener(evt, onFirstInteraction);
+        document.removeEventListener(evt, onFirstInteraction, true);
       });
     }
 
     function attachFirstInteraction() {
       GESTURE_EVENTS.forEach((evt) => {
-        document.addEventListener(evt, onFirstInteraction, { passive: true });
+        document.addEventListener(evt, onFirstInteraction, { capture: true, passive: true });
       });
     }
 
-    async function tryStartAudio() {
-      if (audioFailed || userMuted || isPlaying || audioEl.volume === 0) return;
+    function tryStartAudio() {
+      if (audioFailed || userMuted || isPlaying || playPending || audioEl.volume === 0) return;
       try {
-        await audioEl.play();
-        isPlaying = true;
-        consecutiveErrors = 0;
-        detachFirstInteraction();
-        updateBtnState();
+        const p = audioEl.play();
+        if (p && typeof p.then === 'function') {
+          playPending = true;
+          p.then(() => {
+            playPending = false;
+            isPlaying = true;
+            consecutiveErrors = 0;
+            detachFirstInteraction();
+            updateBtnState();
+          }).catch(() => {
+            playPending = false;
+            isPlaying = false;
+            updateBtnState();
+          });
+        } else {
+          isPlaying = !audioEl.paused;
+          consecutiveErrors = 0;
+          detachFirstInteraction();
+          updateBtnState();
+        }
       } catch (_) {
-        // Navegador bloquea autoplay sin gesto; se inicia en el primer toque o clic
+        playPending = false;
       }
     }
 
@@ -187,6 +229,18 @@
       if (wrap !== btn && e && e.target && wrap.contains(e.target)) return;
       tryStartAudio();
     }
+
+    audioEl.addEventListener('play', () => {
+      isPlaying = true;
+      updateBtnState();
+    });
+
+    audioEl.addEventListener('pause', () => {
+      if (!audioEl.ended) {
+        isPlaying = false;
+        updateBtnState();
+      }
+    });
 
     if (volRange) {
       volRange.value = String(Math.round(savedVol * 100));
