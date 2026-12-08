@@ -547,6 +547,7 @@ function obtenerOCrearHojaPrecios_(ss) {
     'precio_base', 'precio_15_off', 'precio_30_off', 'aplica_descuento',
     'stock', 'foto_url', 'activo',
     'precio_5_off', 'precio_8_off', 'precio_11_off', 'precio_13_off', 'precio_22_off',
+    'foto_url_2', 'foto_url_3', 'foto_url_4', 'foto_url_5', 'foto_url_6',
   ];
   if (!hoja) {
     hoja = ss.insertSheet(PRECIOS_SHEET_NAME);
@@ -673,6 +674,11 @@ function leerPreciosDetalle_(ss) {
     const raw22 = cols.precio_22_off ? parsearNumero_(row[cols.precio_22_off - 1]) : 0;
     const raw30 = cols.precio_30_off ? parsearNumero_(row[cols.precio_30_off - 1]) : 0;
     const rawFoto = cols.foto_url ? String(row[cols.foto_url - 1] || '').trim() : '';
+    const rawFoto2 = cols.foto_url_2 ? String(row[cols.foto_url_2 - 1] || '').trim() : '';
+    const rawFoto3 = cols.foto_url_3 ? String(row[cols.foto_url_3 - 1] || '').trim() : '';
+    const rawFoto4 = cols.foto_url_4 ? String(row[cols.foto_url_4 - 1] || '').trim() : '';
+    const rawFoto5 = cols.foto_url_5 ? String(row[cols.foto_url_5 - 1] || '').trim() : '';
+    const rawFoto6 = cols.foto_url_6 ? String(row[cols.foto_url_6 - 1] || '').trim() : '';
     const rawStockCell = cols.stock ? row[cols.stock - 1] : '';
     const hasStock = esStockNumerico_(rawStockCell);
     const stock = hasStock ? Math.max(0, Math.floor(parsearNumero_(rawStockCell))) : null;
@@ -719,6 +725,7 @@ function leerPreciosDetalle_(ss) {
         aplicaDescuento: aplicaDescuento,
         stock: stock,
         fotoUrl: rawFoto,
+        fotoUrls: [rawFoto, rawFoto2, rawFoto3, rawFoto4, rawFoto5, rawFoto6].filter(function(u) { return u !== ''; }),
         activo: activo,
       };
       objeto[codigo] = entryObj;
