@@ -277,7 +277,7 @@ body {
   background: var(--bg-surface);
   border: 1.5px solid var(--border-subtle);
   border-radius: var(--radius-md);
-  overflow: hidden;
+  overflow: visible;
   transition: var(--transition);
   display: flex;
   flex-direction: column;
@@ -288,6 +288,7 @@ body {
   transform: translateY(-4px);
   box-shadow: var(--shadow-md);
   border-color: var(--brand-rose);
+  z-index: 15;
 }
 
 .product-card.product-has-qty {
@@ -307,7 +308,10 @@ body {
   justify-content: center;
   position: relative;
   border-bottom: 1px solid var(--border-subtle);
+  border-radius: calc(var(--radius-md) - 1.5px) calc(var(--radius-md) - 1.5px) 0 0;
   overflow: hidden;
+  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.28s ease, border-radius 0.28s ease;
+  will-change: transform;
 }
 
 .product-thumb {
@@ -319,8 +323,25 @@ body {
   transition: transform 0.3s ease;
 }
 
-.product-card:hover .product-thumb {
-  transform: scale(1.04);
+@media (hover: hover) and (pointer: fine) {
+  .product-img-wrapper:hover {
+    transform: scale(1.16);
+    z-index: 16;
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-lg);
+  }
+
+  .product-img-wrapper:hover .carousel-nav {
+    width: 34px;
+    height: 34px;
+    font-size: 20px;
+    background: rgba(39, 33, 30, 0.78);
+  }
+
+  .product-img-wrapper:hover .carousel-dot {
+    width: 8px;
+    height: 8px;
+  }
 }
 
 .badge-size {
@@ -1025,33 +1046,136 @@ body.cart-visible {
 .img-lightbox {
   position: fixed;
   inset: 0;
-  background: rgba(39, 33, 30, 0.86);
+  background: rgba(39, 33, 30, 0.88);
+  backdrop-filter: blur(4px);
   z-index: 90;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   padding: 24px;
-  gap: 12px;
-  cursor: zoom-out;
+  gap: 14px;
+  cursor: default;
 }
 
 .img-lightbox[hidden] {
   display: none;
 }
 
-.img-lightbox img {
-  max-width: 92vw;
-  max-height: 78vh;
+.lightbox-close {
+  position: fixed;
+  top: 18px;
+  right: 18px;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 1px solid var(--border-soft);
+  background: rgba(39, 33, 30, 0.72);
+  color: var(--bg-surface);
+  font-size: 24px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  z-index: 92;
+  transition: var(--transition);
+}
+
+.lightbox-close:hover {
+  background: var(--brand-rose);
+  border-color: var(--brand-rose);
+}
+
+.lightbox-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 94vw;
+  max-height: 82vh;
+}
+
+.lightbox-stage img {
+  max-width: 88vw;
+  max-height: 76vh;
   border-radius: var(--radius-md);
   border: 2px solid var(--border-soft);
   background: var(--bg-surface);
+  display: block;
+  object-fit: contain;
+  user-select: none;
 }
 
-.img-lightbox p {
+.lightbox-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 1px solid var(--border-soft);
+  background: rgba(39, 33, 30, 0.75);
+  color: var(--bg-surface);
+  font-size: 28px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  z-index: 2;
+  transition: var(--transition);
+}
+
+.lightbox-nav:hover {
+  background: var(--brand-rose);
+  border-color: var(--brand-rose);
+}
+
+.lightbox-nav[hidden] {
+  display: none;
+}
+
+.lightbox-prev { left: 12px; }
+.lightbox-next { right: 12px; }
+
+.lightbox-footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+}
+
+.lightbox-footer p {
   color: var(--bg-surface);
   font-size: 14px;
   font-weight: 600;
+}
+
+.lightbox-dots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.lightbox-dots[hidden] {
+  display: none;
+}
+
+.lightbox-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(253, 251, 247, 0.45);
+  cursor: pointer;
+  padding: 0;
+  transition: var(--transition);
+}
+
+.lightbox-dot.is-active {
+  background: var(--bg-surface);
+  transform: scale(1.25);
 }
 
 /* Carousel de fotos por producto */
@@ -1447,4 +1571,7 @@ body.cart-visible {
   .btn-checkout { padding: 10px 14px; font-size: 13px; }
   .success-secondary-row { grid-template-columns: 1fr; }
   .community-form-grid { grid-template-columns: 1fr; }
+  .lightbox-nav { width: 38px; height: 38px; font-size: 22px; }
+  .lightbox-prev { left: 6px; }
+  .lightbox-next { right: 6px; }
 }

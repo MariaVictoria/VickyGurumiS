@@ -782,24 +782,167 @@
     const lightbox = document.getElementById('imgLightbox');
     const lbImg = document.getElementById('lightboxImg');
     const lbCap = document.getElementById('lightboxCaption');
+    const lbDots = document.getElementById('lightboxDots');
+    const prevBtn = document.getElementById('lightboxPrevBtn');
+    const nextBtn = document.getElementById('lightboxNextBtn');
+    const closeBtn = document.getElementById('lightboxCloseBtn');
+    const stage = lightbox ? lightbox.querySelector('.lightbox-stage') : null;
     if (!lightbox || !lbImg) return;
+
+    let lbSlides = [];
+    let lbIndex = 0;
+    let lbSourceCarousel = null;
+    let touchStartX = null;
+
+    function syncSourceCarousel() {
+      if (!lbSourceCarousel) return;
+      const slides = Array.from(lbSourceCarousel.querySelectorAll('.carousel-slide'));
+      const dots = Array.from(lbSourceCarousel.querySelectorAll('.carousel-dot'));
+      slides.forEach((s, i) => s.classList.toggle('is-active', i === lbIndex));
+      dots.forEach((d, i) => d.classList.toggle('is-active', i === lbIndex));
+    }
+
+    function renderLightboxSlide() {
+      if (!lbSlides.length) return;
+      lbIndex = ((lbIndex % lbSlides.length) + lbSlides.length) % lbSlides.length;
+      const actual = lbSlides[lbIndex];
+      lbImg.src = actual.src || '';
+      lbImg.alt = actual.alt || '';
+
+      const multi = lbSlides.length > 1;
+      if (lbCap) {
+        const sufijo = multi ? ` · Foto ${lbIndex + 1} de ${lbSlides.length}` : '';
+        lbCap.textContent = (actual.alt || 'Vista ampliada') + sufijo;
+      }
+      if (prevBtn) prevBtn.hidden = !multi;
+      if (nextBtn) nextBtn.hidden = !multi;
+      if (lbDots) {
+        lbDots.hidden = !multi;
+        lbDots.innerHTML = multi
+          ? lbSlides
+              .map(
+                (_, idx) =>
+                  `<button type="button" class="lightbox-dot${idx === lbIndex ? ' is-active' : ''}" data-idx="${idx}" aria-label="Foto ${idx + 1}"></button>`
+              )
+              .join('')
+          : '';
+      }
+      syncSourceCarousel();
+    }
+
+    function closeLightbox() {
+      lightbox.hidden = true;
+      lbSlides = [];
+      lbSourceCarousel = null;
+    }
+
+    function stepLightbox(delta) {
+      if (lbSlides.length <= 1) return;
+      lbIndex = (lbIndex + delta + lbSlides.length) % lbSlides.length;
+      renderLightboxSlide();
+    }
 
     document.addEventListener('click', (e) => {
       const img = e.target.closest('.js-lightbox-img');
       if (!img) return;
-      lbImg.src = img.getAttribute('src') || '';
-      lbImg.alt = img.getAttribute('alt') || '';
-      if (lbCap) lbCap.textContent = img.getAttribute('alt') || '';
+
+      const carousel = img.closest('.js-carousel');
+      const communityGrid = img.closest('#comunidadGaleria');
+
+      if (carousel) {
+        const slidesEl = Array.from(carousel.querySelectorAll('.carousel-slide'));
+        lbSlides = slidesEl.map((s) => ({
+          src: s.getAttribute('src') || '',
+          alt: s.getAttribute('alt') || '',
+        }));
+        const clickedIdx = slidesEl.indexOf(img);
+        const activeIdx = slidesEl.findIndex((s) => s.classList.contains('is-active'));
+        lbIndex = clickedIdx >= 0 ? clickedIdx : (activeIdx >= 0 ? activeIdx : 0);
+        lbSourceCarousel = carousel;
+      } else if (communityGrid) {
+        const imgsEl = Array.from(communityGrid.querySelectorAll('.js-lightbox-img'));
+        lbSlides = imgsEl.map((s) => ({
+          src: s.getAttribute('src') || '',
+          alt: s.getAttribute('alt') || '',
+        }));
+        lbIndex = Math.max(0, imgsEl.indexOf(img));
+        lbSourceCarousel = null;
+      } else {
+        lbSlides = [{ src: img.getAttribute('src') || '', alt: img.getAttribute('alt') || '' }];
+        lbIndex = 0;
+        lbSourceCarousel = null;
+      }
+
+      renderLightboxSlide();
       lightbox.hidden = false;
     });
 
-    lightbox.addEventListener('click', () => {
-      lightbox.hidden = true;
+    if (prevBtn) {
+      prevBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        stepLightbox(-1);
+      });
+    }
+    if (nextBtn) {
+      nextBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        stepLightbox(1);
+      });
+    }
+    if (lbDots) {
+      lbDots.addEventListener('click', (e) => {
+        const dot = e.target.closest('.lightbox-dot');
+        if (!dot) return;
+        e.stopPropagation();
+        lbIndex = Number(dot.getAttribute('data-idx')) || 0;
+        renderLightboxSlide();
+      });
+    }
+    if (closeBtn) {
+      closeBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        closeLightbox();
+      });
+    }
+
+    lightbox.addEventListener('click', (e) => {
+      if (e.target === lightbox) closeLightbox();
     });
 
+    if (stage) {
+      stage.addEventListener('touchstart', (e) => {
+        if (e.touches && e.touches.length === 1) {
+          touchStartX = e.touches[0].clientX;
+        }
+      }, { passive: true });
+      stage.addEventListener('touchend', (e) => {
+        if (touchStartX === null || !e.changedTouches || !e.changedTouches.length) return;
+        const dx = e.changedTouches[0].clientX - touchStartX;
+        touchStartX = null;
+        if (Math.abs(dx) >= 40) {
+          stepLightbox(dx < 0 ? 1 : -1);
+        }
+      }, { passive: true });
+    }
+
     document.addEventListener('keydown', (e) => {
+      if (!lightbox.hidden) {
+        if (e.key === 'Escape') {
+          closeLightbox();
+          return;
+        }
+        if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          stepLightbox(-1);
+          return;
+        }
+        if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          stepLightbox(1);
+          return;
+        }
+      }
       if (e.key === 'Escape') {
-        if (!lightbox.hidden) lightbox.hidden = true;
         const modal = document.getElementById('checkoutModal');
         if (modal && modal.classList.contains('is-open')) closeCheckoutModal();
       }
@@ -1395,18 +1538,77 @@
     }
   }
 
-  async function cargarCatalogoDesdeSheet() {
-    mostrarEstadoCatalogo('loading', 'Cargando catálogo, precios y stock actualizados desde nuestra planilla...');
+  const CATALOGO_CACHE_KEY = 'vicky_catalogo_live_v2';
+  const CATALOGO_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 
-    // 1. Consulta EN VIVO primero desde Google Sheets / Apps Script (evita flash de precios viejos al hacer F5)
+  function leerCacheCatalogoLive() {
+    try {
+      const raw = localStorage.getItem(CATALOGO_CACHE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || !Array.isArray(parsed.catalogo) || !parsed.catalogo.length) return null;
+      if (parsed.ts && (Date.now() - Number(parsed.ts)) > CATALOGO_CACHE_TTL_MS) return null;
+      return parsed;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function guardarCacheCatalogoLive(data) {
+    try {
+      localStorage.setItem(CATALOGO_CACHE_KEY, JSON.stringify({
+        ts: Date.now(),
+        catalogo: Array.isArray(data.catalogo) ? data.catalogo : [],
+        packs: Array.isArray(data.packs) ? data.packs : [],
+        fotosClientes: Array.isArray(data.fotosClientes) ? data.fotosClientes : [],
+      }));
+    } catch (_) {
+      // Sin espacio en localStorage
+    }
+  }
+
+  function firmaDatosCatalogo(cat, pks, fotos) {
+    try {
+      return JSON.stringify({
+        c: Array.isArray(cat) ? cat : [],
+        p: Array.isArray(pks) ? pks : [],
+        f: Array.isArray(fotos) ? fotos : [],
+      });
+    } catch (_) {
+      return '';
+    }
+  }
+
+  async function cargarCatalogoDesdeSheet() {
+    let firmaPintada = '';
+    const cached = leerCacheCatalogoLive();
+
+    // 1. Si hay caché de la última visita en vivo, pintar al instante (0 ms en F5) sin spinner ni precios viejos
+    if (cached) {
+      mostrarEstadoCatalogo('ok', '');
+      aplicarCatalogo(cached.catalogo, cached.packs || [], cached.fotosClientes || []);
+      firmaPintada = firmaDatosCatalogo(cached.catalogo, cached.packs || [], cached.fotosClientes || []);
+    } else {
+      mostrarEstadoCatalogo('loading', 'Cargando catálogo, precios y stock actualizados desde nuestra planilla...');
+    }
+
+    // 2. Consultar EN VIVO a Google Sheets / Apps Script en segundo plano y actualizar solo si hubo cambios
     const remoteData = await fetchJsonConTimeout(CONFIG.APPS_SCRIPT_WEBHOOK_URL + '?action=catalogo', 10000);
     if (remoteData && remoteData.status === 'ok' && Array.isArray(remoteData.catalogo) && remoteData.catalogo.length > 0) {
-      mostrarEstadoCatalogo('ok', '');
-      aplicarCatalogo(remoteData.catalogo, remoteData.packs || [], remoteData.fotosClientes || []);
+      guardarCacheCatalogoLive(remoteData);
+      const nuevaFirma = firmaDatosCatalogo(remoteData.catalogo, remoteData.packs || [], remoteData.fotosClientes || []);
+      if (!firmaPintada || nuevaFirma !== firmaPintada) {
+        mostrarEstadoCatalogo('ok', '');
+        aplicarCatalogo(remoteData.catalogo, remoteData.packs || [], remoteData.fotosClientes || []);
+      }
       return;
     }
 
-    // 2. Respaldo offline desde catalogo.json si Apps Script no respondió o vino vacío
+    if (firmaPintada) {
+      return;
+    }
+
+    // 3. Respaldo offline desde catalogo.json solo en primera visita sin caché si Apps Script no respondió
     const versionMinuto = Math.floor(Date.now() / 60000);
     const localData = await fetchJsonConTimeout(`assets/data/catalogo.json?v=${versionMinuto}`, 4000);
     if (localData && localData.status === 'ok' && Array.isArray(localData.catalogo) && localData.catalogo.length > 0) {
@@ -1416,7 +1618,7 @@
     }
 
     if (remoteData && remoteData.status === 'ok') {
-      aplicarCatalogo([], remoteData.packs || []);
+      aplicarCatalogo([], remoteData.packs || [], remoteData.fotosClientes || []);
       mostrarEstadoCatalogo(
         'error',
         'No hay productos activos cargados en el catálogo en este momento.'

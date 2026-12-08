@@ -38,6 +38,21 @@ const DRIVE_DB_JSON_NAME = 'base_datos_pedidos.json';
 const DRIVE_DB_CSV_NAME = 'base_datos_pedidos.csv';
 const DRIVE_CATALOGO_JSON_NAME = 'catalogo_backup.json';
 const MAX_PACKS_RANDOM_ACTIVOS = 12;
+const CATALOGO_CACHE_KEY = 'VICKY_CATALOGO_PUBLICO_V1';
+const CATALOGO_CACHE_TTL_SEC = 120;
+
+function invalidarCacheCatalogo_() {
+  try {
+    if (typeof CacheService !== 'undefined' && CacheService && typeof CacheService.getScriptCache === 'function') {
+      const cache = CacheService.getScriptCache();
+      if (cache && typeof cache.remove === 'function') {
+        cache.remove(CATALOGO_CACHE_KEY);
+      }
+    }
+  } catch (_) {
+    // Sin caché disponible en el entorno de ejecución
+  }
+}
 
 const TRAMOS_DESCUENTO = [
   { min: 20, pct: 30, key: 'off30' },
@@ -525,6 +540,7 @@ function guardarPedido(datos) {
     }
 
     const detalleActualizado = origen !== 'vicky_gurumis' ? leerPreciosDetalle_(ss) : null;
+    invalidarCacheCatalogo_();
     return {
       result: 'success',
       pedidoId: pedidoId,
@@ -873,6 +889,20 @@ function hexMd5_(bytes) {
     .join('');
 }
 
+function eliminarFotoEnDrive_(codigo, slot) {
+  const slug = String(codigo).replace(/[^A-Za-z0-9_-]/g, '_');
+  const slotNum = Number(slot) > 1 ? Math.floor(Number(slot)) : 1;
+  const prefijo = slug + (slotNum > 1 ? ('_foto' + slotNum) : '_foto');
+  const carpetaFotos = obtenerOCrearCarpetaFotos_();
+  const viejos = carpetaFotos.getFiles();
+  while (viejos.hasNext()) {
+    const f = viejos.next();
+    if (f.getName().indexOf(prefijo + '.') === 0) {
+      f.setTrashed(true);
+    }
+  }
+}
+
 function guardarFotoEnDrive_(codigo, bytes, mimeType, slot) {
   const extMap = { 'image/jpeg': '.jpg', 'image/jpg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif' };
   const mime = String(mimeType || 'image/jpeg').toLowerCase();
@@ -884,13 +914,7 @@ function guardarFotoEnDrive_(codigo, bytes, mimeType, slot) {
   const carpetaFotos = obtenerOCrearCarpetaFotos_();
 
   // Elimina fotos previas del mismo slot para mantener la carpeta limpia sin pisar otros slots
-  const viejos = carpetaFotos.getFiles();
-  while (viejos.hasNext()) {
-    const f = viejos.next();
-    if (f.getName().indexOf(prefijo + '.') === 0) {
-      f.setTrashed(true);
-    }
-  }
+  eliminarFotoEnDrive_(codigo, slot);
 
   const blob = Utilities.newBlob(bytes, mimeFinal, prefijo + ext);
   const archivo = carpetaFotos.createFile(blob);
@@ -900,13 +924,24 @@ function guardarFotoEnDrive_(codigo, bytes, mimeType, slot) {
 
 /**
  * Lee imágenes insertadas "en celda" (o flotantes sobre celda) en A y foto_url_2..6 de Catálogo Visual,
- * las publica en Drive (carpeta fotos_catalogo) y devuelve { fotos: {codigo: {1: url, 2: url...}}, resumen }.
+ * las publica en Drive (carpeta fotos_catalogo) y detecta fotos eliminadas para limpiar Drive y Precios Web.
  */
 function importarImagenesCeldasCatalogo_(hoja, catRows, desdeIdx, hastaIdx, colCodigo, fotoCols, fotosPreviasPorSlot) {
-  const salida = { fotos: {}, resumen: { importadas: 0, sinCambios: 0, errores: [] } };
+  const salida = {
+    fotos: {},
+    eliminadasSlots: {},
+    erroresSlots: {},
+    resumen: { importadas: 0, sinCambios: 0, eliminadas: 0, errores: [] },
+  };
   try {
     const props = PropertiesService.getScriptProperties();
     const numRows = Math.max(1, hastaIdx - desdeIdx);
+
+    const marcarErrorSlot = function (cod, slot, msg) {
+      if (!salida.erroresSlots[cod]) salida.erroresSlots[cod] = {};
+      salida.erroresSlots[cod][slot] = true;
+      salida.resumen.errores.push(msg);
+    };
 
     const registrarImagen = function (cod, slot, blob) {
       if (!blob) return;
@@ -969,7 +1004,11 @@ function importarImagenesCeldasCatalogo_(hoja, catRows, desdeIdx, hastaIdx, colC
             }
           }
           if (!blob) {
-            salida.resumen.errores.push(cod + ' (slot ' + slot + '): no se pudo leer la imagen' + (ultimoStatus ? ' (' + ultimoStatus + ')' : ''));
+            marcarErrorSlot(
+              cod,
+              slot,
+              cod + ' (slot ' + slot + '): no se pudo leer la imagen' + (ultimoStatus ? ' (' + ultimoStatus + ')' : '')
+            );
             continue;
           }
           registrarImagen(cod, slot, blob);
@@ -978,7 +1017,7 @@ function importarImagenesCeldasCatalogo_(hoja, catRows, desdeIdx, hastaIdx, colC
           const hint = msgErr.indexOf('script.external_request') !== -1
             ? ' -> En Apps Script elegí la función "autorizarPermisosFotos" y hacé clic en Ejecutar > Revisar permisos.'
             : '';
-          salida.resumen.errores.push(cod + ' (slot ' + slot + '): ' + msgErr + hint);
+          marcarErrorSlot(cod, slot, cod + ' (slot ' + slot + '): ' + msgErr + hint);
         }
       }
     }
@@ -1005,15 +1044,47 @@ function importarImagenesCeldasCatalogo_(hoja, catRows, desdeIdx, hastaIdx, colC
             if (rOv.getResponseCode() === 200) {
               registrarImagen(cod, slot, rOv.getBlob());
             } else {
-              salida.resumen.errores.push(cod + ' (slot ' + slot + '): imagen flotante no accesible (colocala dentro de la celda)');
+              marcarErrorSlot(cod, slot, cod + ' (slot ' + slot + '): imagen flotante no accesible (colocala dentro de la celda)');
             }
           } else {
-            salida.resumen.errores.push(cod + ' (slot ' + slot + '): imagen flotante sobre celda (clic derecho -> Colocar imagen en la celda seleccionada)');
+            marcarErrorSlot(cod, slot, cod + ' (slot ' + slot + '): imagen flotante sobre celda (clic derecho -> Colocar imagen en la celda seleccionada)');
           }
         }
       }
     } catch (_) {
       // OverGridImage no disponible o sin URL pública
+    }
+
+    // Detectar fotos quitadas del Catálogo Visual: si antes había IMG_HASH_<cod>_S<slot> y ahora la celda está vacía
+    for (let r = desdeIdx; r < hastaIdx; r++) {
+      const cod = String((catRows[r] || [])[colCodigo - 1] || '').trim();
+      if (!cod) continue;
+      for (let sIdx = 0; sIdx < colsList.length; sIdx++) {
+        const colNum = colsList[sIdx];
+        const slot = sIdx + 1;
+        if (!colNum) continue;
+        if (salida.fotos[cod] && salida.fotos[cod][slot]) continue;
+        if (salida.erroresSlots[cod] && salida.erroresSlots[cod][slot]) continue;
+        const rawCell = (catRows[r] || [])[colNum - 1];
+        if (typeof rawCell === 'string' && /^(https?:|img\/|assets\/)/i.test(rawCell.trim())) continue;
+
+        const claveHash = 'IMG_HASH_' + cod + '_S' + slot;
+        if (props.getProperty(claveHash)) {
+          try {
+            if (typeof props.deleteProperty === 'function') {
+              props.deleteProperty(claveHash);
+            } else {
+              props.setProperty(claveHash, '');
+            }
+            eliminarFotoEnDrive_(cod, slot);
+          } catch (_) {
+            // Si fallara borrar en Drive igual limpiamos el enlace en Precios Web
+          }
+          if (!salida.eliminadasSlots[cod]) salida.eliminadasSlots[cod] = {};
+          salida.eliminadasSlots[cod][slot] = true;
+          salida.resumen.eliminadas++;
+        }
+      }
     }
   } catch (errGlobal) {
     salida.resumen.errores.push('general: ' + (errGlobal && errGlobal.message ? errGlobal.message : String(errGlobal)));
@@ -1188,6 +1259,9 @@ function sincronizarFormulasPreciosYPacks_(ss) {
       if (imagenesCeldas.fotos[cod] && imagenesCeldas.fotos[cod][slot]) {
         return imagenesCeldas.fotos[cod][slot];
       }
+      if (imagenesCeldas.eliminadasSlots && imagenesCeldas.eliminadasSlots[cod] && imagenesCeldas.eliminadasSlots[cod][slot]) {
+        return '';
+      }
       if (slot > 1 && colSheet) {
         const rawCell = catRows[rIdx][colSheet - 1];
         if (typeof rawCell === 'string' && /^(https?:|img\/|assets\/)/i.test(rawCell.trim())) {
@@ -1356,6 +1430,7 @@ function sincronizarFormulasPreciosYPacks_(ss) {
   hojaPacks.setFrozenRows(1);
 
   SpreadsheetApp.flush();
+  invalidarCacheCatalogo_();
   return {
     vinculado: true,
     unificado: esUnificado,
@@ -1365,16 +1440,33 @@ function sincronizarFormulasPreciosYPacks_(ss) {
   };
 }
 
+function alCambiarPlanilla() {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(4000)) return { skipped: true };
+  try {
+    const ss = abrirSpreadsheet_();
+    return sincronizarFormulasPreciosYPacks_(ss);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 function instalarSincronizacionAutomatica() {
+  const ss = abrirSpreadsheet_();
   const triggers = ScriptApp.getProjectTriggers();
   for (let i = 0; i < triggers.length; i++) {
-    if (triggers[i].getHandlerFunction() === 'sincronizarPreciosConExcel') {
+    const fn = triggers[i].getHandlerFunction();
+    if (fn === 'sincronizarPreciosConExcel' || fn === 'alCambiarPlanilla') {
       ScriptApp.deleteTrigger(triggers[i]);
     }
   }
-  ScriptApp.newTrigger('sincronizarPreciosConExcel').timeBased().everyHours(1).create();
-  Logger.log('Sincronización automática activada: cada 1 hora (fotos de celdas, packs y productos nuevos).');
-  return { ok: true };
+  ScriptApp.newTrigger('alCambiarPlanilla').forSpreadsheet(ss).onChange().create();
+  ScriptApp.newTrigger('sincronizarPreciosConExcel').timeBased().everyMinutes(10).create();
+  Logger.log('Sincronización automática activada: al editar la planilla (onChange) + respaldo cada 10 minutos.');
+  return {
+    ok: true,
+    triggers: ['alCambiarPlanilla (onChange)', 'sincronizarPreciosConExcel (cada 10 min)'],
+  };
 }
 
 function sincronizarPreciosConExcel() {
@@ -1387,7 +1479,10 @@ function sincronizarPreciosConExcel() {
 function autorizarPermisosFotos() {
   // Fuerza la solicitud explícita del scope script.external_request fuera de try/catch
   UrlFetchApp.fetch('https://www.google.com/generate_204', { muteHttpExceptions: true });
-  return probarConexionYCrearDB();
+  const resumen = probarConexionYCrearDB();
+  resumen.autoSync = instalarSincronizacionAutomatica();
+  Logger.log('autoSync=' + JSON.stringify(resumen.autoSync));
+  return resumen;
 }
 
 function probarConexionYCrearDB() {
@@ -1624,6 +1719,7 @@ function adminSyncCatalogo_(datos) {
       packs: packs,
       materiaPrima: materiaPrima,
     });
+    invalidarCacheCatalogo_();
 
     return {
       result: 'success',
@@ -1796,6 +1892,7 @@ function adminSubirFotoDrive_(datos) {
     }
   }
 
+  invalidarCacheCatalogo_();
   return { result: 'success', fotoUrl: fotoUrl, fileId: guardada.fileId };
 }
 
@@ -1859,6 +1956,7 @@ function adminGuardarProducto_(datos) {
     setIfCol('activo', datos.activo === false ? 'NO' : 'SI');
 
     const detalle = leerPreciosDetalle_(ss);
+    invalidarCacheCatalogo_();
     return {
       result: 'success',
       codigo: codigo,
@@ -1911,6 +2009,7 @@ function adminGuardarPack_(datos) {
   setPackCol('precio_fijo', Number(datos.precioFijo) > 0 ? Number(datos.precioFijo) : '');
   setPackCol('activo', datos.activo === false ? 'NO' : 'SI');
 
+  invalidarCacheCatalogo_();
   return { result: 'success', packs: leerPacksActivos_(ss) };
 }
 
@@ -2106,6 +2205,7 @@ function guardarPackRandom_(datos) {
       precioFijo: null,
     };
 
+    invalidarCacheCatalogo_();
     return {
       result: 'success',
       reutilizado: false,
@@ -2155,6 +2255,7 @@ function subirFotoCliente_(datos) {
 
   const hoja = obtenerOCrearHojaFotosClientes_(ss);
   hoja.appendRow([idFoto, fechaIso, nombre, mascota, comentario, urlFoto, 'NO']);
+  invalidarCacheCatalogo_();
 
   return {
     result: 'success',
@@ -2179,6 +2280,7 @@ function adminModerarFotoCliente_(datos) {
     for (let i = 0; i < vals.length; i++) {
       if (String(vals[i][0] || '').trim() === idFoto) {
         hoja.getRange(i + 2, cols.aprobada).setValue(aprobar ? 'SI' : 'NO');
+        invalidarCacheCatalogo_();
         return { result: 'success', id: idFoto, aprobada: aprobar };
       }
     }
@@ -2232,25 +2334,50 @@ function doPost(e) {
 
 function doGet() {
   try {
+    let cache = null;
+    try {
+      if (typeof CacheService !== 'undefined' && CacheService && typeof CacheService.getScriptCache === 'function') {
+        cache = CacheService.getScriptCache();
+        const cachedJson = cache ? cache.get(CATALOGO_CACHE_KEY) : null;
+        if (cachedJson) {
+          return ContentService
+            .createTextOutput(cachedJson)
+            .setMimeType(ContentService.MimeType.JSON);
+        }
+      }
+    } catch (_) {
+      cache = null;
+    }
+
     const ss = abrirSpreadsheet_();
-    const sheet = obtenerHojaMayorista_(ss);
-    const carpeta = obtenerOCrearCarpetaDrive_();
     const detalle = leerPreciosDetalle_(ss);
     const packs = leerPacksActivos_(ss);
     const fotosClientes = leerFotosClientesAprobadas_(ss);
-    return jsonResponse_({
+    const jsonStr = JSON.stringify({
       status: 'ok',
       mensaje: 'API Vicky GurumiS & Trapillo activa. Usar POST para registrar pedidos.',
       spreadsheetId: SPREADSHEET_ID,
-      hoja: sheet.getName(),
-      gid: sheet.getSheetId(),
-      driveFolder: carpeta.getName(),
+      hoja: FALLBACK_SHEET_NAME,
+      gid: TARGET_SHEET_GID,
+      driveFolder: DRIVE_DB_FOLDER_NAME,
       catalogo: detalle.catalogo,
       packs: packs,
       alertaPocosPacks: packs.length < 5,
       fotosClientes: fotosClientes,
       precios: detalle.objeto,
     });
+
+    if (cache && jsonStr.length < 95000) {
+      try {
+        cache.put(CATALOGO_CACHE_KEY, jsonStr, CATALOGO_CACHE_TTL_SEC);
+      } catch (_) {
+        // Ignorar si supera cuota de caché
+      }
+    }
+
+    return ContentService
+      .createTextOutput(jsonStr)
+      .setMimeType(ContentService.MimeType.JSON);
   } catch (err) {
     return jsonResponse_({ status: 'error', error: err.message || String(err) });
   }
