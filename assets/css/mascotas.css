@@ -102,12 +102,13 @@ body {
 }
 
 .brand-avatar {
+  position: relative;
   width: 64px;
   height: 64px;
   border-radius: 50%;
   background: transparent;
   border: none;
-  overflow: hidden;
+  overflow: visible;
   display: grid;
   place-items: center;
   flex-shrink: 0;
@@ -116,6 +117,7 @@ body {
 .brand-avatar-img {
   width: 100%;
   height: 100%;
+  border-radius: 50%;
   object-fit: cover;
   display: block;
 }
@@ -2421,5 +2423,158 @@ body {
   .pending-order-open-btn {
     flex: 1;
     justify-content: center;
+  }
+}
+
+/* ==========================================================================
+   Modo Navidad (body.theme-navidad) + Videos en Comunidad
+   ========================================================================== */
+body.theme-navidad {
+  background-image:
+    linear-gradient(rgba(250, 247, 242, 0.48), rgba(250, 247, 242, 0.48)),
+    url('../img/fondo-navidad-pinito.jpg');
+  background-size: cover;
+  background-position: center top;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+}
+
+.footer-logo-wrap {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.santa-hat-svg {
+  display: none;
+  position: absolute;
+  top: -19px;
+  right: -10px;
+  width: 44px;
+  height: 36px;
+  transform: rotate(12deg);
+  pointer-events: none;
+  filter: drop-shadow(0 2px 4px rgba(39, 33, 30, 0.16));
+  z-index: 3;
+}
+
+.santa-hat-svg.santa-hat-footer {
+  top: -17px;
+  right: -9px;
+  width: 38px;
+  height: 31px;
+}
+
+body.theme-navidad .santa-hat-svg {
+  display: block;
+}
+
+.snow-canvas {
+  display: none;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 45;
+}
+
+body.theme-navidad .snow-canvas {
+  display: block;
+}
+
+.festive-music-btn {
+  display: none;
+  position: fixed;
+  left: 18px;
+  bottom: 18px;
+  z-index: 48;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 15px;
+  border-radius: 9999px;
+  border: 1.5px solid var(--border-soft);
+  background: var(--bg-surface);
+  color: var(--text-dark);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: var(--shadow-md);
+  transition: var(--transition);
+}
+
+body.theme-navidad .festive-music-btn {
+  display: inline-flex;
+}
+
+.festive-music-btn:hover {
+  border-color: var(--accent-sage);
+  transform: translateY(-2px);
+}
+
+.festive-music-btn.is-playing {
+  background: var(--accent-sage-light);
+  border-color: var(--accent-sage);
+  color: var(--accent-sage);
+}
+
+.community-featured-video {
+  margin-bottom: 20px;
+  background: var(--bg-surface);
+  border: 1.5px solid var(--border-soft);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  box-shadow: var(--shadow-sm);
+}
+
+.community-featured-video[hidden] {
+  display: none;
+}
+
+.community-featured-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-dark);
+}
+
+.community-video-frame,
+.community-card-video-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--bg-subtle);
+}
+
+.community-card-video-wrap {
+  aspect-ratio: 4 / 3;
+  border-radius: 0;
+}
+
+.community-video-player {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+  object-fit: cover;
+}
+
+@media (max-width: 768px) {
+  body.theme-navidad {
+    background-attachment: scroll;
+  }
+
+  .festive-music-btn {
+    left: 12px;
+    bottom: 12px;
+    padding: 8px 12px;
+    font-size: 12px;
   }
 }

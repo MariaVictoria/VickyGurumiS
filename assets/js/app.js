@@ -40,7 +40,7 @@
   let catalogoByCode = {};
   let packs = [];
   let fotosClientes = [];
-  let configTienda = { demoraDiasHabiles: 7, mensajeDemora: '' };
+  let configTienda = { demoraDiasHabiles: 7, mensajeDemora: '', videoComunidadUrl: '' };
   let currentSort = 'az';
   let currentPackSort = 'recientes';
   let randomTargetUnits = 10;
@@ -1738,23 +1738,69 @@
     }
   }
 
+  function esUrlVideo(url) {
+    const raw = String(url || '').trim();
+    if (!raw) return false;
+    return /youtube\.com\/(watch|shorts|embed)|youtu\.be\/|drive\.google\.com\/file\/d\/|\.(mp4|webm|mov)(\?|$)/i.test(raw);
+  }
+
+  function construirEmbedVideoHtml(rawUrl, titulo) {
+    const url = String(rawUrl || '').trim();
+    if (!url) return '';
+    const safeTitle = escapeHtml(titulo || 'Video Vicky GurumiS');
+
+    const ytMatch = url.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/i);
+    if (ytMatch && ytMatch[1]) {
+      const embedUrl = `https://www.youtube.com/embed/${ytMatch[1]}?rel=0`;
+      return `<iframe class="community-video-player" src="${escapeHtml(embedUrl)}" title="${safeTitle}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe>`;
+    }
+
+    const driveMatch = url.match(/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]+)/i);
+    if (driveMatch && driveMatch[1]) {
+      const embedUrl = `https://drive.google.com/file/d/${driveMatch[1]}/preview`;
+      return `<iframe class="community-video-player" src="${escapeHtml(embedUrl)}" title="${safeTitle}" allow="autoplay; encrypted-media" allowfullscreen loading="lazy"></iframe>`;
+    }
+
+    return `<video class="community-video-player" controls playsinline preload="metadata"><source src="${escapeHtml(url)}"></video>`;
+  }
+
+  function renderVideoDestacadoComunidad() {
+    const wrap = document.getElementById('comunidadVideoWrap');
+    if (!wrap) return;
+    const videoUrl = String(configTienda.videoComunidadUrl || '').trim();
+    if (!videoUrl) {
+      wrap.innerHTML = '';
+      wrap.hidden = true;
+      return;
+    }
+    wrap.innerHTML =
+      '<div class="community-featured-head"><span>🎬 Mascotas felices disfrutando sus juguetes Vicky GurumiS</span></div>' +
+      `<div class="community-video-frame">${construirEmbedVideoHtml(videoUrl, 'Video destacado Vicky GurumiS')}</div>`;
+    wrap.hidden = false;
+  }
+
   function renderComunidad() {
+    renderVideoDestacadoComunidad();
     const galeria = document.getElementById('comunidadGaleria');
     if (!galeria) return;
 
     if (!Array.isArray(fotosClientes) || !fotosClientes.length) {
-      galeria.innerHTML = '<p class="community-empty">Todavía no hay fotos publicadas. ¡Sé el primero en compartir la foto de tu mascota!</p>';
+      galeria.innerHTML = '<p class="community-empty">Todavía no hay fotos ni videos publicados. ¡Sé el primero en compartir a tu mascota!</p>';
       return;
     }
 
     galeria.innerHTML = fotosClientes
       .map((f) => {
-        const url = optimizarUrlFoto(String(f.urlFoto || '').trim());
+        const rawUrl = String(f.urlFoto || '').trim();
+        const esVid = f.tipo === 'video' || esUrlVideo(rawUrl);
         const titulo = f.mascota ? `${f.nombre} y ${f.mascota}` : f.nombre;
         const caption = [titulo, f.comentario].filter(Boolean).join(' — ');
+        const mediaHtml = esVid
+          ? `<div class="community-card-video-wrap">${construirEmbedVideoHtml(rawUrl, caption || 'Video Vicky GurumiS')}</div>`
+          : `<img src="${escapeHtml(optimizarUrlFoto(rawUrl))}" alt="${escapeHtml(caption || 'Mascota Vicky GurumiS')}" class="js-lightbox-img">`;
         return `
           <article class="community-card">
-            <img src="${escapeHtml(url)}" alt="${escapeHtml(caption || 'Mascota Vicky GurumiS')}" class="js-lightbox-img">
+            ${mediaHtml}
             <div class="community-card-body">
               <div class="community-card-author">${escapeHtml(titulo || 'Cliente feliz')}</div>
               ${f.comentario ? `<p class="community-card-note">${escapeHtml(f.comentario)}</p>` : ''}
@@ -1763,6 +1809,24 @@
         `;
       })
       .join('');
+  }
+
+  function leerVideoComoBase64(file) {
+    return new Promise((resolve, reject) => {
+      const maxBytes = 6 * 1024 * 1024;
+      if (!file || file.size > maxBytes) {
+        reject(new Error('El video supera el máximo de 6 MB. Probá con un clip corto.'));
+        return;
+      }
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('No se pudo leer el video.'));
+      reader.onload = () => {
+        const dataUrl = String(reader.result || '');
+        const base64 = dataUrl.split(',')[1] || '';
+        resolve({ base64: base64, mimeType: file.type || 'video/mp4' });
+      };
+      reader.readAsDataURL(file);
+    });
   }
 
   function comprimirImagenCliente(file) {
@@ -1866,27 +1930,30 @@
         const file = fileInput && fileInput.files ? fileInput.files[0] : null;
 
         if (!nombre || !file) {
-          setFcStatus('Completá tu nombre y elegí una foto de tu mascota.', true);
+          setFcStatus('Completá tu nombre y elegí una foto o video de tu mascota.', true);
           return;
         }
 
+        const esVideoArchivo = String(file.type || '').indexOf('video/') === 0;
         if (submitFc) submitFc.disabled = true;
-        setFcStatus('Subiendo foto...', false);
+        setFcStatus(esVideoArchivo ? 'Subiendo video...' : 'Subiendo foto...', false);
         try {
-          const comp = await comprimirImagenCliente(file);
+          const mediaPayload = esVideoArchivo
+            ? await leerVideoComoBase64(file)
+            : await comprimirImagenCliente(file);
           const resp = await enviarBackend({
             action: 'subir_foto_cliente',
             nombre: nombre,
             mascota: mascota,
             comentario: comentario,
-            base64: comp.base64,
-            mimeType: comp.mimeType,
+            base64: mediaPayload.base64,
+            mimeType: mediaPayload.mimeType,
             website: hp,
           });
           fotoForm.reset();
-          setFcStatus(resp.mensaje || '¡Gracias! Recibimos tu foto; se publicará apenas Vicky la apruebe.', false);
+          setFcStatus(resp.mensaje || '¡Gracias! Lo recibimos y aparecerá en la galería apenas Vicky lo apruebe.', false);
         } catch (errFc) {
-          setFcStatus((errFc && errFc.message) || 'No pudimos subir la foto en este momento.', true);
+          setFcStatus((errFc && errFc.message) || 'No pudimos subir el archivo en este momento.', true);
         } finally {
           if (submitFc) submitFc.disabled = false;
         }
@@ -2263,6 +2330,9 @@
     configTienda = {
       demoraDiasHabiles: dias,
       mensajeDemora: String(cfg.mensajeDemora || ''),
+      videoComunidadUrl: cfg.videoComunidadUrl !== undefined
+        ? String(cfg.videoComunidadUrl || '').trim()
+        : String(configTienda.videoComunidadUrl || '').trim(),
     };
     const lblTop = document.getElementById('demoraDiasLabel');
     const lblSidebar = document.getElementById('sidebarDelayDays');
@@ -2271,6 +2341,7 @@
     if (lblTop) lblTop.textContent = txtDias;
     if (lblSidebar) lblSidebar.textContent = txtDias;
     if (lblModal) lblModal.textContent = txtDias;
+    renderVideoDestacadoComunidad();
   }
 
   function aplicarCatalogo(nuevoCatalogo, nuevosPacks, nuevasFotosClientes, nuevaConfig) {
