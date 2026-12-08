@@ -52,6 +52,10 @@
   let packToastTimer = null;
   let sidebarOpen = false;
   let sidebarDismissedByUser = false;
+  let lastCelebratedTierPct = 0;
+  let confettiAnimId = null;
+  let celebrationBannerTimer = null;
+  let lastAliasPago = '';
 
   function escapeHtml(str) {
     return String(str == null ? '' : str)
@@ -672,6 +676,82 @@
 
     renderCartSidebar(info);
     actualizarBotonesRuleta();
+
+    if (info.tier && info.tier.pct > lastCelebratedTierPct) {
+      lastCelebratedTierPct = info.tier.pct;
+      lanzarConfetiDescuento(info.tier.pct, info.ahorro);
+    } else if (info.tier && info.tier.pct < lastCelebratedTierPct) {
+      lastCelebratedTierPct = info.tier.pct;
+    }
+  }
+
+  function lanzarConfetiDescuento(pct, ahorro) {
+    const banner = document.getElementById('discountCelebration');
+    if (banner) {
+      banner.textContent = `🎉 ¡Desbloqueaste ${pct}% OFF! Ya estás ahorrando ${formatARS(ahorro)} en tu pedido ✨`;
+      banner.hidden = false;
+      if (celebrationBannerTimer) clearTimeout(celebrationBannerTimer);
+      celebrationBannerTimer = setTimeout(() => {
+        banner.hidden = true;
+      }, 3400);
+    }
+
+    const canvas = document.getElementById('confettiCanvas');
+    if (!canvas || typeof canvas.getContext !== 'function') return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    if (confettiAnimId) cancelAnimationFrame(confettiAnimId);
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    canvas.hidden = false;
+
+    const palette = ['#E27387', '#4E876E', '#F4C77B', '#C9B2D9', '#D05F74', '#EADBCE'];
+    const particles = Array.from({ length: 75 }, () => ({
+      x: Math.random() * canvas.width,
+      y: -20 - Math.random() * 140,
+      w: 7 + Math.random() * 6,
+      h: 5 + Math.random() * 5,
+      vx: (Math.random() - 0.5) * 4,
+      vy: 2.8 + Math.random() * 3.6,
+      rot: Math.random() * Math.PI * 2,
+      vRot: (Math.random() - 0.5) * 0.22,
+      color: palette[Math.floor(Math.random() * palette.length)],
+    }));
+
+    const startTime = performance.now();
+    const duration = 2400;
+
+    function tick(now) {
+      const elapsed = now - startTime;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const alpha = elapsed > duration - 500 ? Math.max(0, (duration - elapsed) / 500) : 1;
+      ctx.globalAlpha = alpha;
+
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.rot += p.vRot;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        ctx.restore();
+      }
+      ctx.globalAlpha = 1;
+
+      if (elapsed < duration) {
+        confettiAnimId = requestAnimationFrame(tick);
+      } else {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        canvas.hidden = true;
+        confettiAnimId = null;
+      }
+    }
+
+    confettiAnimId = requestAnimationFrame(tick);
   }
 
   function getItemThumbUrl(item) {
@@ -979,13 +1059,42 @@
       lineas.push(`• *Ahorro aplicado:* ${formatARS(info.ahorro)}`);
     }
     lineas.push(`• *Total estimado:* ${formatARS(info.totalGeneral)}`);
-    lineas.push(`• *Demora estimada:* ${demora} días hábiles (mínimo 7 días hábiles una vez abonado e impactado el pago).`);
-    lineas.push('• _Quedo a la espera del link de pago para abonar y comenzar la elaboración._');
+    lineas.push(`• *Demora estimada:* ${demora} días hábiles (mínimo 7 días hábiles contados desde la imputación del pago; si está antes, ¡te avisamos!).`);
+    lineas.push('• _Realizo el pago y adjunto el comprobante por acá para comenzar la elaboración._');
     lineas.push('• _Nota: Fotos, colores y formas ilustrativos según stock._');
     return lineas.join('\n');
   }
 
-  function mostrarExitoMascotas(resumenTexto, titulo, bajada, emailNota) {
+  function renderDatosPagoEnExito(datosPago) {
+    const box = document.getElementById('paymentInfoBox');
+    const list = document.getElementById('paymentDetailsList');
+    const copyAliasBtn = document.getElementById('copyAliasBtn');
+    if (!box || !list) return;
+
+    const datos = datosPago && typeof datosPago === 'object' ? datosPago : {};
+    const rows = [];
+    if (datos.alias) rows.push(`<li><strong>Alias:</strong> ${escapeHtml(datos.alias)}</li>`);
+    if (datos.cbu) rows.push(`<li><strong>CBU / CVU:</strong> ${escapeHtml(datos.cbu)}</li>`);
+    if (datos.titular) rows.push(`<li><strong>Titular:</strong> ${escapeHtml(datos.titular)}</li>`);
+    if (datos.entidad) rows.push(`<li><strong>Entidad:</strong> ${escapeHtml(datos.entidad)}</li>`);
+
+    lastAliasPago = String(datos.alias || datos.cbu || '').trim();
+    if (copyAliasBtn) {
+      copyAliasBtn.hidden = !lastAliasPago;
+      copyAliasBtn.textContent = datos.alias ? '📋 Copiar Alias' : '📋 Copiar CBU';
+    }
+
+    if (!rows.length) {
+      box.hidden = true;
+      list.innerHTML = '';
+      return;
+    }
+
+    list.innerHTML = rows.join('');
+    box.hidden = false;
+  }
+
+  function mostrarExitoMascotas(resumenTexto, titulo, bajada, emailNota, datosPago) {
     ultimoResumenMascotas = resumenTexto;
     const formEl = document.getElementById('orderForm');
     const successEl = document.getElementById('successScreen');
@@ -1001,6 +1110,7 @@
       emailNoteEl.textContent = emailNota || '';
       emailNoteEl.hidden = !emailNota;
     }
+    renderDatosPagoEnExito(datosPago);
     if (receiptEl) receiptEl.textContent = resumenTexto;
     if (waBtn) waBtn.setAttribute('href', buildWhatsAppUrl(resumenTexto));
     if (formEl) formEl.hidden = true;
@@ -1239,7 +1349,7 @@
       };
       const markLeft = () => {
         if (!openedByHover) return;
-        scheduleHoverClose(180);
+        scheduleHoverClose(60);
       };
 
       if (stage) {
@@ -1268,7 +1378,7 @@
           }
         }
         if (e.target === lightbox && !hoverCloseTimer) {
-          scheduleHoverClose(450);
+          scheduleHoverClose(180);
         }
       });
     }
@@ -1482,6 +1592,20 @@
     if (confirmBtn) confirmBtn.hidden = Boolean(spinning);
   }
 
+  function firmaItemsPack(itemsMap) {
+    const limpio = {};
+    Object.keys(itemsMap || {}).sort().forEach((k) => {
+      const q = Math.max(0, Math.floor(Number(itemsMap[k]) || 0));
+      if (q > 0) limpio[k] = q;
+    });
+    return JSON.stringify(limpio);
+  }
+
+  function buscarPackPorItems(itemsMap) {
+    const sig = firmaItemsPack(itemsMap);
+    return packs.find((pk) => firmaItemsPack(pk.items) === sig) || null;
+  }
+
   function girarRuletaPack() {
     if (rouletteTimer) clearInterval(rouletteTimer);
     const demo = generarPackAleatorio(randomTargetUnits);
@@ -1489,6 +1613,9 @@
       showPackToast('No hay suficiente stock disponible para armar un pack sorpresa.');
       return;
     }
+
+    const wheelSvg = document.getElementById('rouletteWheelSvg');
+    if (wheelSvg) wheelSvg.classList.add('is-spinning');
 
     let ticks = 0;
     const totalTicks = 9;
@@ -1499,6 +1626,7 @@
       if (ticks >= totalTicks) {
         clearInterval(rouletteTimer);
         rouletteTimer = null;
+        if (wheelSvg) wheelSvg.classList.remove('is-spinning');
         pendingRandomPack = paso || demo;
         mostrarComboEnRuleta(pendingRandomPack, false);
         refreshIcons();
@@ -1511,7 +1639,13 @@
   async function confirmarPackSorpresa() {
     if (!pendingRandomPack) return;
     const combo = pendingRandomPack;
-    sumarItemsAlCarrito(combo.items, combo.titulo);
+    const existente = buscarPackPorItems(combo.items);
+    const tituloUsar = existente ? existente.titulo : combo.titulo;
+    const resSuma = sumarItemsAlCarrito(combo.items, tituloUsar);
+    if (existente && resSuma.agregadas > 0) {
+      showPackToast(`✨ ¡Este mix ya existía (${existente.titulo})! Lo sumamos a tu carrito sin duplicarlo.`);
+    }
+    if (existente) return;
 
     const confirmBtn = document.getElementById('confirmRandomPackBtn');
     if (confirmBtn) confirmBtn.disabled = true;
@@ -1766,6 +1900,25 @@
     wirePackGridClick(document.getElementById('packsDinamicos'));
     wirePackGridClick(document.getElementById('packsRandomDinamicos'));
 
+    const quickJumpNav = document.getElementById('quickJumpNav');
+    if (quickJumpNav) {
+      quickJumpNav.addEventListener('click', (e) => {
+        const jumpBtn = e.target.closest('.quick-jump-btn');
+        if (!jumpBtn) return;
+        const targetId = jumpBtn.getAttribute('data-jump');
+        let el = targetId ? document.getElementById(targetId) : null;
+        if (targetId === 'packsRandomSection' && (!el || el.hidden)) {
+          el = document.getElementById('packRandomBox');
+          showPackToast('🎲 ¡Girá la ruleta para crear el primer pack ganador!');
+        } else if (targetId === 'packsFijosWrap' && (!el || el.hidden)) {
+          el = document.getElementById('packRandomBox');
+        }
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      });
+    }
+
     const packFiltersBar = document.getElementById('packsRandomFilters');
     if (packFiltersBar) {
       packFiltersBar.addEventListener('click', (e) => {
@@ -1799,6 +1952,22 @@
     }
 
     wireCopy('copyOrderBtn', () => ultimoResumenMascotas);
+
+    const copyAliasBtn = document.getElementById('copyAliasBtn');
+    if (copyAliasBtn) {
+      copyAliasBtn.addEventListener('click', async () => {
+        if (!lastAliasPago) return;
+        try {
+          await navigator.clipboard.writeText(lastAliasPago);
+          copyAliasBtn.textContent = '✅ ¡Copiado!';
+          setTimeout(() => {
+            copyAliasBtn.textContent = '📋 Copiar Alias';
+          }, 2000);
+        } catch (_) {
+          copyAliasBtn.textContent = 'No se pudo copiar';
+        }
+      });
+    }
 
     const newOrderBtn = document.getElementById('newOrderBtn');
     if (newOrderBtn) {
@@ -1925,20 +2094,31 @@
             aplicarCatalogo(resp.catalogo, resp.packs, null, resp.demoraDiasHabiles ? { demoraDiasHabiles: resp.demoraDiasHabiles } : null);
           }
 
+          // Vaciar el carrito automáticamente apenas se registra el pedido para evitar envíos repetidos
+          packSeleccionado = '';
+          lastCelebratedTierPct = 0;
+          Object.keys(cantidades).forEach((k) => {
+            cantidades[k] = 0;
+          });
+          orderForm.reset();
+          closeCartSidebar(false);
+          actualizarUI();
+
           const detalleDb = [
             resp.fila ? `Registro #${resp.fila}` : '',
             resp.driveOk ? `Drive DB (${resp.driveFolder})` : '',
           ].filter(Boolean).join(' · ');
 
           const emailNota = resp.emailClienteEnviado
-            ? `📧 Te enviamos copia a ${clienteEmail} (y a nuestra tienda). Tocá el botón verde para reenviarlo gratis por WhatsApp y recibir tu link de pago.`
-            : `Tocá el botón verde para reenviarlo gratis por WhatsApp y recibir tu link de pago.`;
+            ? `📧 Te enviamos copia con los datos de pago a ${clienteEmail} (y a nuestra tienda). Tocá el botón verde para enviar el pedido y adjuntar el comprobante por WhatsApp.`
+            : `Tocá el botón verde para enviar tu pedido y adjuntar el comprobante por WhatsApp.`;
 
           mostrarExitoMascotas(
             resumen,
             '✅ ¡Pedido registrado con éxito!',
-            `Tu pedido quedó guardado${detalleDb ? ` (${detalleDb})` : ''}. Demora estimada: ${Math.max(7, Number(configTienda.demoraDiasHabiles) || 7)} días hábiles tras acreditarse el pago.`,
-            emailNota
+            `Tu pedido quedó guardado${detalleDb ? ` (${detalleDb})` : ''}. Demora estimada: ${Math.max(7, Number(configTienda.demoraDiasHabiles) || 7)} días hábiles contados desde la imputación del pago (si está antes, ¡te avisamos!).`,
+            emailNota,
+            resp.datosPago || null
           );
         } catch (err) {
           setLoading(false);
@@ -1957,8 +2137,9 @@
           mostrarExitoMascotas(
             resumen,
             '💬 ¡Tu pedido está listo para WhatsApp!',
-            'No pudimos guardarlo automáticamente en la planilla en este momento; reenvialo directo por WhatsApp para recibir el link de pago.',
-            ''
+            'No pudimos guardarlo automáticamente en la planilla en este momento; envialo directo por WhatsApp para recibir los datos de pago.',
+            '',
+            null
           );
         }
       });
@@ -1973,9 +2154,11 @@
       mensajeDemora: String(cfg.mensajeDemora || ''),
     };
     const lblTop = document.getElementById('demoraDiasLabel');
+    const lblSidebar = document.getElementById('sidebarDelayDays');
     const lblModal = document.getElementById('checkoutDelayDays');
     const txtDias = `${dias} días hábiles`;
     if (lblTop) lblTop.textContent = txtDias;
+    if (lblSidebar) lblSidebar.textContent = txtDias;
     if (lblModal) lblModal.textContent = txtDias;
   }
 

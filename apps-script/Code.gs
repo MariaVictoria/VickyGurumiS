@@ -240,16 +240,36 @@ function guardarEnDriveDB_(registro) {
 function obtenerOCrearHojaConfigTienda_(ss) {
   let hoja = ss.getSheetByName(CONFIG_TIENDA_SHEET_NAME);
   const colsEsperadas = ['clave', 'valor', 'descripcion'];
+  const defaults = [
+    ['demora_dias_habiles', MIN_DEMORA_DIAS_HABILES, 'Demora actual de elaboración en días hábiles (mínimo 7). Cambiá este número para actualizar toda la web y los emails.'],
+    ['email_tienda', DEFAULT_TIENDA_EMAIL, 'Email donde llegan las copias de todos los pedidos web.'],
+    ['mensaje_demora', 'Cuentan desde la imputación del pago. Si tu pedido está listo antes, ¡te avisamos!', 'Aclaración complementaria de demora y pago.'],
+    ['alias_pago', '', 'Alias para depósito/transferencia (solo se muestra al cliente DESPUÉS de confirmar su pedido).'],
+    ['cbu_pago', '', 'CBU o CVU opcional para depósito/transferencia (oculto hasta confirmar el pedido).'],
+    ['titular_pago', '', 'Nombre del titular de la cuenta (opcional).'],
+    ['entidad_pago', '', 'Banco o billetera virtual (opcional, ej: Naranja X).'],
+  ];
   if (!hoja) {
     hoja = ss.insertSheet(CONFIG_TIENDA_SHEET_NAME);
-    const iniciales = [
-      colsEsperadas,
-      ['demora_dias_habiles', MIN_DEMORA_DIAS_HABILES, 'Demora actual de elaboración en días hábiles (mínimo 7). Cambiá este número para actualizar toda la web y los emails.'],
-      ['email_tienda', DEFAULT_TIENDA_EMAIL, 'Email donde llegan las copias de todos los pedidos web.'],
-      ['mensaje_demora', 'Se comienza a preparar una vez abonado e impactado el pago.', 'Aclaración complementaria de demora y pago.'],
-    ];
+    const iniciales = [colsEsperadas].concat(defaults);
     hoja.getRange(1, 1, iniciales.length, colsEsperadas.length).setValues(iniciales);
     hoja.setFrozenRows(1);
+    return hoja;
+  }
+
+  const lastRow = hoja.getLastRow();
+  const existentes = {};
+  if (lastRow >= 2) {
+    const keysCol = hoja.getRange(2, 1, lastRow - 1, 1).getValues();
+    for (let i = 0; i < keysCol.length; i++) {
+      const k = String(keysCol[i][0] || '').trim().toLowerCase();
+      if (k) existentes[k] = true;
+    }
+  }
+  for (let i = 0; i < defaults.length; i++) {
+    if (!existentes[defaults[i][0]]) {
+      hoja.appendRow(defaults[i]);
+    }
   }
   return hoja;
 }
@@ -269,13 +289,27 @@ function leerConfigTienda_(ss) {
   const demoraDiasHabiles = Math.max(MIN_DEMORA_DIAS_HABILES, demoraRaw);
   const emailTienda = String(cfgMap.email_tienda || DEFAULT_TIENDA_EMAIL).trim();
   const mensajeDemora = String(
-    cfgMap.mensaje_demora || 'Se comienza a preparar una vez abonado e impactado el pago.'
+    cfgMap.mensaje_demora || 'Cuentan desde la imputación del pago. Si tu pedido está listo antes, ¡te avisamos!'
   ).trim();
   return {
     demoraDiasHabiles: demoraDiasHabiles,
     emailTienda: /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(emailTienda) ? emailTienda : DEFAULT_TIENDA_EMAIL,
     mensajeDemora: mensajeDemora,
+    aliasPago: String(cfgMap.alias_pago || '').trim(),
+    cbuPago: String(cfgMap.cbu_pago || '').trim(),
+    titularPago: String(cfgMap.titular_pago || '').trim(),
+    entidadPago: String(cfgMap.entidad_pago || '').trim(),
   };
+}
+
+function construirDatosPagoPublicos_(configTienda) {
+  if (!configTienda) return null;
+  const datos = {};
+  if (configTienda.aliasPago) datos.alias = configTienda.aliasPago;
+  if (configTienda.cbuPago) datos.cbu = configTienda.cbuPago;
+  if (configTienda.titularPago) datos.titular = configTienda.titularPago;
+  if (configTienda.entidadPago) datos.entidad = configTienda.entidadPago;
+  return Object.keys(datos).length > 0 ? datos : null;
 }
 
 function enviarEmailsPedido_(registro, detalleItems, configTienda) {
@@ -287,11 +321,26 @@ function enviarEmailsPedido_(registro, detalleItems, configTienda) {
     const demora = configTienda ? configTienda.demoraDiasHabiles : MIN_DEMORA_DIAS_HABILES;
     const msgDemora = configTienda && configTienda.mensajeDemora
       ? configTienda.mensajeDemora
-      : 'Se comienza a preparar una vez abonado e impactado el pago.';
+      : 'Cuentan desde la imputación del pago. Si tu pedido está listo antes, ¡te avisamos!';
+    const datosPago = construirDatosPagoPublicos_(configTienda);
     const lineasProd = (detalleItems || []).map(function (it) {
       return '• ' + it.cantidad + 'x ' + it.nombre + ': $' + Math.round(it.subtotal).toLocaleString('es-AR');
     });
     const totalFmt = '$' + Math.round(Number(registro.totalEstimado) || 0).toLocaleString('es-AR');
+
+    const lineasPagoTxt = [];
+    if (datosPago) {
+      lineasPagoTxt.push('DATOS PARA ABONAR (DEPÓSITO / TRANSFERENCIA):');
+      if (datosPago.alias) lineasPagoTxt.push('• Alias: ' + datosPago.alias);
+      if (datosPago.cbu) lineasPagoTxt.push('• CBU / CVU: ' + datosPago.cbu);
+      if (datosPago.titular) lineasPagoTxt.push('• Titular: ' + datosPago.titular);
+      if (datosPago.entidad) lineasPagoTxt.push('• Entidad: ' + datosPago.entidad);
+      lineasPagoTxt.push('• Importe a transferir: ' + totalFmt);
+      lineasPagoTxt.push('• Paso siguiente: Reenviá tu pedido y adjuntá el comprobante por WhatsApp para imputar el pago y comenzar la elaboración.');
+    } else {
+      lineasPagoTxt.push('CÓMO SEGUIR CON EL PAGO:');
+      lineasPagoTxt.push('• Reenvianos este pedido por WhatsApp (es gratis desde la web) para recibir el link / alias de pago y luego adjuntá el comprobante.');
+    }
 
     const textoCliente = [
       '¡Hola ' + registro.cliente + '!',
@@ -304,14 +353,15 @@ function enviarEmailsPedido_(registro, detalleItems, configTienda) {
       registro.adicionalesTexto && registro.adicionalesTexto !== 'Ninguno' ? ('• Notas: ' + registro.adicionalesTexto) : '',
       '• Total estimado: ' + totalFmt,
       '',
-      'CÓMO SEGUIR CON EL PAGO Y DEMORA:',
-      '1) Reenvianos este pedido por WhatsApp (es gratis desde la web) y te pasamos el link de pago.',
-      '2) ' + msgDemora,
-      '3) Demora estimada de elaboración: ' + demora + ' días hábiles (mínimo 7 días hábiles desde acreditado el pago).',
+    ].concat(lineasPagoTxt).concat([
+      '',
+      'DEMORA ESTIMADA:',
+      '• Elaboración artesanal a pedido: ' + demora + ' días hábiles (mínimo 7 días hábiles) una vez abonado e impactado el pago.',
+      '• ' + msgDemora,
       '',
       '¡Gracias por elegir tejidos artesanales hechos con amor! 💕',
       'Vicky GurumiS',
-    ].filter(function (l) { return l !== ''; }).join('\n');
+    ]).filter(function (l) { return l !== ''; }).join('\n');
 
     const esc = function (s) {
       return String(s == null ? '' : s)
@@ -322,15 +372,33 @@ function enviarEmailsPedido_(registro, detalleItems, configTienda) {
     const itemsHtml = (detalleItems || []).map(function (it) {
       return '<li><strong>' + it.cantidad + 'x ' + esc(it.nombre) + '</strong> — $' + Math.round(it.subtotal).toLocaleString('es-AR') + '</li>';
     }).join('');
+    let pagoHtml = '';
+    if (datosPago) {
+      pagoHtml =
+        '<div style="background:#FCEEF1;border:1px solid #E27387;border-radius:10px;padding:12px 14px;margin:14px 0;">' +
+          '<p style="margin:0 0 6px;"><strong>💳 Datos para abonar tu pedido (' + esc(totalFmt) + '):</strong></p>' +
+          (datosPago.alias ? '<p style="margin:0 0 4px;"><strong>Alias:</strong> ' + esc(datosPago.alias) + '</p>' : '') +
+          (datosPago.cbu ? '<p style="margin:0 0 4px;"><strong>CBU / CVU:</strong> ' + esc(datosPago.cbu) + '</p>' : '') +
+          (datosPago.titular ? '<p style="margin:0 0 4px;"><strong>Titular:</strong> ' + esc(datosPago.titular) + '</p>' : '') +
+          (datosPago.entidad ? '<p style="margin:0 0 4px;"><strong>Entidad:</strong> ' + esc(datosPago.entidad) + '</p>' : '') +
+          '<p style="margin:6px 0 0;">📎 Una vez abonado, <strong>adjuntá el comprobante al enviar el pedido por WhatsApp</strong> para comenzar a prepararlo.</p>' +
+        '</div>';
+    } else {
+      pagoHtml =
+        '<div style="background:#FCEEF1;border:1px solid #E27387;border-radius:10px;padding:12px 14px;margin:14px 0;">' +
+          '<p style="margin:0;"><strong>💳 Pago:</strong> Reenvianos el pedido por WhatsApp para recibir el link/datos de pago y adjuntarnos el comprobante.</p>' +
+        '</div>';
+    }
     const htmlCliente =
       '<div style="font-family:Arial,sans-serif;color:#27211E;max-width:560px;line-height:1.5;">' +
         '<h2 style="color:#D05F74;margin-bottom:4px;">¡Gracias por tu pedido, ' + esc(registro.cliente) + '!</h2>' +
         '<p style="margin-top:0;color:#6B625B;">Pedido <strong>#' + esc(registro.pedidoId) + '</strong> registrado en Vicky GurumiS.</p>' +
         '<ul>' + (itemsHtml || ('<li>' + esc(registro.tipoCombo) + '</li>')) + '</ul>' +
         '<p><strong>Total estimado:</strong> ' + esc(totalFmt) + '</p>' +
+        pagoHtml +
         '<div style="background:#EBF4F0;border:1px solid #C5DDD1;border-radius:10px;padding:12px 14px;margin:14px 0;">' +
-          '<p style="margin:0 0 6px;"><strong>💳 Link de pago y preparación:</strong> Reenvianos el pedido por WhatsApp para recibir tu link de pago. ' + esc(msgDemora) + '</p>' +
-          '<p style="margin:0;"><strong>⏳ Demora estimada:</strong> ' + demora + ' días hábiles (mínimo 7 días hábiles).</p>' +
+          '<p style="margin:0 0 4px;"><strong>⏳ Elaboración artesanal a pedido:</strong> demora estimada actual de <strong>' + demora + ' días hábiles</strong> (mínimo 7 días hábiles) una vez abonado e impactado el pago.</p>' +
+          '<p style="margin:0;">' + esc(msgDemora) + '</p>' +
         '</div>' +
       '</div>';
 
@@ -458,6 +526,8 @@ function guardarPedido(datos) {
     let cache = null;
     let rateKey = '';
     let rateCount = 0;
+    let totalItemsPedido = cantP + cantM + cantG + cantGG;
+    let tierPedido = { pct: 0, key: 'base' };
 
     if (origen !== 'vicky_gurumis') {
       if (cliente.length < 3 || !(/[a-zA-ZáéíóúÁÉÍÓÚñÑ]{2,}/.test(cliente))) {
@@ -485,6 +555,7 @@ function guardarPedido(datos) {
           };
         }
       }
+      totalItemsPedido = totalItems;
       if (totalItems < 1) {
         return { result: 'error', error: 'Seleccioná al menos 1 producto para enviar el pedido.' };
       }
@@ -535,6 +606,7 @@ function guardarPedido(datos) {
 
       // Recalcular totales reales del lado del servidor con los precios actuales de Precios Web (escala 3..20+ u.)
       const tier = obtenerTramoDescuento_(totalConDescuento);
+      tierPedido = tier;
       const tierKey = tier.key;
       let totalRecalculado = 0;
       let montoAdicionalReal = 0;
@@ -614,13 +686,17 @@ function guardarPedido(datos) {
         montoAdicional,
       ]]);
 
-      // Copiar fórmulas de totales (L, M, N) cuando la fila excede la plantilla inicial (20)
-      if (filaDestino > 20) {
-        hojaDestino.getRange('L8:N8').copyTo(hojaDestino.getRange(filaDestino, 12, 1, 3));
-      }
-
-      // Estado inicial en columna O
-      hojaDestino.getRange(filaDestino, 15).setValue('Pendiente');
+      // Columnas L, M, N y O: Total Unidades, Estado Descuento, Total Real ($) y Estado inicial
+      // Se escribe totalEstimado directo para evitar que la vieja fórmula mayorista cobre de menos pedidos chicos
+      const etiquetaValidacion = tierPedido.pct > 0
+        ? ('✅ ' + tierPedido.pct + '% OFF (' + totalItemsPedido + ' u.)')
+        : ('Venta Minorista (' + totalItemsPedido + ' u.)');
+      hojaDestino.getRange(filaDestino, 12, 1, 4).setValues([[
+        totalItemsPedido,
+        etiquetaValidacion,
+        totalEstimado,
+        'Pendiente',
+      ]]);
 
       // Descontar stock en Precios Web solo en celdas con número manual (nunca pisar fórmulas como ='Stock e Inventario'!G8)
       if (detallePrecios && detallePrecios.colStock > 0) {
@@ -718,6 +794,8 @@ function guardarPedido(datos) {
       emailClienteEnviado: emailStatus.clienteEnviado,
       emailTiendaEnviado: emailStatus.tiendaEnviado,
       demoraDiasHabiles: configTienda.demoraDiasHabiles,
+      mensajeDemora: configTienda.mensajeDemora,
+      datosPago: construirDatosPagoPublicos_(configTienda),
       catalogo: detalleActualizado ? detalleActualizado.catalogo : null,
       packs: origen !== 'vicky_gurumis' ? leerPacksActivos_(ss) : null,
       precios: detalleActualizado ? detalleActualizado.objeto : null,

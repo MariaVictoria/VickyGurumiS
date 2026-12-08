@@ -48,7 +48,7 @@
     href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap"
     rel="stylesheet">
   <script src="https://unpkg.com/lucide@latest"></script>
-  <link rel="stylesheet" href="assets/css/mascotas.css?v=15">
+  <link rel="stylesheet" href="assets/css/mascotas.css?v=16">
 </head>
 
 <body>
@@ -98,26 +98,39 @@
         ideal y sumá descuento automático por cantidad.</p>
       <div id="demoraNoticeBar" class="production-notice">
         <i data-lucide="clock" class="icon-rose-sm"></i>
-        <span>Elaboración artesanal a pedido: demora estimada actual de <strong id="demoraDiasLabel">7 días
-            hábiles</strong> (mínimo 7 días hábiles) una vez abonado e impactado el pago.</span>
+        <span>Elaboración artesanal a pedido: demora estimada actual de <strong id="demoraDiasLabel">7 días hábiles</strong> (mínimo 7 días hábiles) contados desde la imputación del pago. Si tu pedido está listo antes, ¡te avisamos!</span>
       </div>
     </section>
 
-    <div id="catalogoState" class="catalog-state" aria-live="polite">
-      <div class="loading-spinner" aria-hidden="true"></div>
-      <p class="catalog-state-msg">Cargando catálogo, precios y stock actualizados desde nuestra planilla...</p>
-    </div>
+    <div class="store-layout">
+      <aside id="leftFilterSidebar" class="left-sidebar" aria-label="Ordenar y navegar catálogo">
+        <div id="catalogFilters" class="left-sidebar-group" role="group" aria-label="Ordenar productos" hidden>
+          <span class="left-sidebar-title">Ordenar productos</span>
+          <button type="button" class="filter-pill is-active" data-sort="az">Alfabético A–Z</button>
+          <button type="button" class="filter-pill" data-sort="precio_asc">Menor precio</button>
+          <button type="button" class="filter-pill" data-sort="precio_desc">Mayor precio</button>
+          <button type="button" class="filter-pill" data-sort="novedades">Novedades</button>
+          <button type="button" class="filter-pill" data-sort="mas_vendidos">Más vendidos</button>
+        </div>
 
-    <div id="catalogFilters" class="catalog-filters" role="group" aria-label="Ordenar productos" hidden>
-      <span class="filters-label">Ordenar por:</span>
-      <button type="button" class="filter-pill is-active" data-sort="az">Alfabético A–Z</button>
-      <button type="button" class="filter-pill" data-sort="precio_asc">Menor precio</button>
-      <button type="button" class="filter-pill" data-sort="precio_desc">Mayor precio</button>
-      <button type="button" class="filter-pill" data-sort="novedades">Novedades</button>
-      <button type="button" class="filter-pill" data-sort="mas_vendidos">Más vendidos</button>
-    </div>
+        <div id="quickJumpNav" class="left-sidebar-group" role="navigation" aria-label="Accesos rápidos">
+          <span class="left-sidebar-title">Ir directo a</span>
+          <button type="button" class="quick-jump-btn" data-jump="packsFijosWrap">📦 Packs Sugeridos</button>
+          <button type="button" class="quick-jump-btn quick-jump-roulette" data-jump="packRandomBox">🎲 Ruleta Sorpresa</button>
+          <button type="button" class="quick-jump-btn" data-jump="packsRandomSection">🏆 Packs Ganadores</button>
+          <button type="button" class="quick-jump-btn" data-jump="comunidadSection">🐾 Comunidad</button>
+        </div>
+      </aside>
 
-    <div id="catalogoDinamico"></div>
+      <div class="store-main-col">
+        <div id="catalogoState" class="catalog-state" aria-live="polite">
+          <div class="loading-spinner" aria-hidden="true"></div>
+          <p class="catalog-state-msg">Cargando catálogo, precios y stock actualizados desde nuestra planilla...</p>
+        </div>
+
+        <div id="catalogoDinamico"></div>
+      </div>
+    </div>
 
     <section id="packsSection" class="packs-block" aria-labelledby="packsTitulo" hidden>
       <div id="packsFijosWrap">
@@ -132,10 +145,28 @@
 
       <article id="packRandomBox" class="pack-random-card">
         <div class="pack-random-head">
-          <div>
-            <span class="pack-random-kicker">✨ NOVEDAD · RULETA DE PACKS</span>
-            <h4>🎲 ¡Armame un pack sorpresa!</h4>
-            <p>Giramos la ruleta combinando los tamaños con stock real para vos y guardamos tu mix en la tienda.</p>
+          <div class="pack-random-intro">
+            <div class="roulette-wheel-wrap" aria-hidden="true">
+              <span class="roulette-pointer">▼</span>
+              <svg id="rouletteWheelSvg" class="roulette-wheel-svg" viewBox="0 0 120 120">
+                <path d="M60,60 L60,6 A54,54 0 0,1 98.18,21.82 Z" fill="#E27387" />
+                <path d="M60,60 L98.18,21.82 A54,54 0 0,1 114,60 Z" fill="#FAF7F2" />
+                <path d="M60,60 L114,60 A54,54 0 0,1 98.18,98.18 Z" fill="#4E876E" />
+                <path d="M60,60 L98.18,98.18 A54,54 0 0,1 60,114 Z" fill="#F4C77B" />
+                <path d="M60,60 L60,114 A54,54 0 0,1 21.82,98.18 Z" fill="#D05F74" />
+                <path d="M60,60 L21.82,98.18 A54,54 0 0,1 6,60 Z" fill="#E8EFE9" />
+                <path d="M60,60 L6,60 A54,54 0 0,1 21.82,21.82 Z" fill="#C9B2D9" />
+                <path d="M60,60 L21.82,21.82 A54,54 0 0,1 60,6 Z" fill="#F9D9DF" />
+                <circle cx="60" cy="60" r="54" fill="none" stroke="#27211E" stroke-width="3" />
+                <circle cx="60" cy="60" r="14" fill="#FDFBF7" stroke="#27211E" stroke-width="2.5" />
+                <text x="60" y="65" text-anchor="middle" font-size="13">🐾</text>
+              </svg>
+            </div>
+            <div>
+              <span class="pack-random-kicker">✨ NOVEDAD · RULETA DE PACKS</span>
+              <h4>🎲 ¡Armame un pack sorpresa!</h4>
+              <p>Giramos la ruleta combinando los tamaños con stock real para vos y guardamos tu mix en la tienda.</p>
+            </div>
           </div>
           <div class="roulette-controls">
             <div class="roulette-sizes" role="group" aria-label="Cantidad de unidades del pack sorpresa">
@@ -317,6 +348,9 @@
         <span>Total estimado</span>
         <strong id="sidebarTotal">$0</strong>
       </div>
+      <div id="sidebarDelayNotice" class="sidebar-delay-notice">
+        ⏳ Elaboración artesanal a pedido: demora estimada actual de <strong id="sidebarDelayDays">7 días hábiles</strong> (mínimo 7 días hábiles) desde la imputación del pago. Si está antes, ¡te avisamos!
+      </div>
       <button id="sidebarCheckoutBtn" type="button" class="btn-checkout btn-checkout-full" disabled>
         <span>Finalizar Pedido</span>
         <i data-lucide="arrow-right" class="icon-sm"></i>
@@ -358,10 +392,7 @@
     </div>-->
 
         <div id="checkoutDelayNotice" class="checkout-payment-notice">
-          <strong>💳 Cómo confirmamos tu pedido:</strong> te enviamos copia a tu email y al nuestro, y al tocar el botón
-          se abre WhatsApp para que nos reenvíes el resumen (sin costo). Por ahí te pasamos el <strong>link de
-            pago</strong>: una vez abonado e impactado el pago comenzamos a prepararlo con demora estimada de <strong
-            id="checkoutDelayDays">7 días hábiles</strong> (mínimo 7 días hábiles).
+          <strong>💳 Cómo confirmamos tu pedido:</strong> al confirmar te enviamos copia a tu email y al nuestro (y ahí mismo ves los datos de transferencia / alias). Luego reenviás el pedido adjuntando el comprobante por WhatsApp. <strong>Elaboración artesanal a pedido:</strong> demora estimada actual de <strong id="checkoutDelayDays">7 días hábiles</strong> (mínimo 7 días hábiles) contados desde la imputación del pago; si está antes, ¡te avisamos!
         </div>
 
         <input type="text" id="websiteHp" name="website" autocomplete="off" tabindex="-1" aria-hidden="true"
@@ -371,20 +402,27 @@
 
         <button id="submitBtn" type="submit" class="btn-checkout btn-checkout-full">
           <i data-lucide="send" class="icon-sm"></i>
-          <span>Confirmar y Preparar WhatsApp</span>
+          <span>Confirmar y Ver Datos de Pago</span>
         </button>
       </form>
 
       <div id="successScreen" class="success-panel" hidden>
         <h4 id="successTitle">✅ ¡Pedido registrado con éxito!</h4>
-        <p id="successLead" class="success-lead">Revisá el resumen y reenvialo por WhatsApp para que te pasemos el link
-          de pago.</p>
+        <p id="successLead" class="success-lead">Revisá el resumen, realizá la transferencia y adjuntá el comprobante por WhatsApp.</p>
         <p id="successEmailNote" class="success-email-note" hidden></p>
+        <div id="paymentInfoBox" class="payment-info-box" hidden>
+          <div class="payment-info-head">
+            <strong>💳 Datos para depósito / transferencia</strong>
+            <button id="copyAliasBtn" type="button" class="btn-outline payment-copy-btn" hidden>📋 Copiar Alias</button>
+          </div>
+          <ul id="paymentDetailsList" class="payment-details-list"></ul>
+          <p class="payment-receipt-hint">📎 Adjuntá tu comprobante al enviar el pedido por WhatsApp. ¡Si tu pedido está listo antes de los días estimados, te avisamos!</p>
+        </div>
         <pre id="orderReceipt" class="order-receipt"></pre>
         <div class="success-actions">
           <a id="whatsappOrderBtn" href="#" target="_blank" rel="noopener" class="btn-checkout btn-checkout-full">
             <i data-lucide="message-circle" class="icon-sm"></i>
-            <span>Reenviar Pedido por WhatsApp (Gratis)</span>
+            <span>Enviar pedido y adjuntar comprobante por WhatsApp</span>
           </a>
           <div class="success-secondary-row">
             <button id="copyOrderBtn" type="button" class="btn-outline">📋 Copiar resumen</button>
@@ -415,7 +453,10 @@
     </div>
   </div>
 
-  <script src="assets/js/app.js?v=15"></script>
+  <canvas id="confettiCanvas" class="confetti-canvas" aria-hidden="true" hidden></canvas>
+  <div id="discountCelebration" class="discount-celebration" role="status" aria-live="polite" hidden></div>
+
+  <script src="assets/js/app.js?v=16"></script>
 </body>
 
 </html>

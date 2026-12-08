@@ -1428,7 +1428,83 @@ body {
   transform: scale(1.25);
 }
 
-/* T10: Barra de Filtros y Ordenamiento */
+/* Layout con Sidebar izquierdo (ordenar + accesos rápidos) + Catálogo */
+.store-layout {
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+  margin-top: 22px;
+}
+
+.store-main-col {
+  min-width: 0;
+}
+
+.store-main-col .section-title {
+  margin-top: 0;
+}
+
+.left-sidebar {
+  position: sticky;
+  top: 92px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.left-sidebar-group {
+  background: var(--bg-surface);
+  border: 1.5px solid var(--border-soft);
+  border-radius: var(--radius-md);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  box-shadow: var(--shadow-sm);
+}
+
+.left-sidebar-group[hidden] {
+  display: none;
+}
+
+.left-sidebar-title {
+  font-size: 11.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-muted);
+  margin-bottom: 2px;
+}
+
+.left-sidebar-group .filter-pill,
+.quick-jump-btn {
+  width: 100%;
+  text-align: left;
+  background: var(--bg-subtle);
+  color: var(--text-dark);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-sm);
+  padding: 8px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.quick-jump-btn:hover {
+  border-color: var(--brand-rose);
+  background: var(--brand-rose-light);
+}
+
+.quick-jump-roulette {
+  background: var(--brand-rose-light);
+  border-color: var(--brand-rose);
+  color: var(--brand-rose-hover);
+  font-weight: 800;
+}
+
+/* T10 / Filtros horizontales reutilizados (Packs ganadores) */
 .catalog-filters {
   display: flex;
   flex-wrap: wrap;
@@ -1470,11 +1546,62 @@ body {
   background: var(--brand-rose-light);
 }
 
-.filter-pill.is-active {
+.filter-pill.is-active,
+.left-sidebar-group .filter-pill.is-active {
   background: var(--brand-rose);
   color: var(--bg-surface);
   border-color: var(--brand-rose);
   box-shadow: var(--shadow-sm);
+}
+
+/* Ruletita SVG animada */
+.pack-random-intro {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.roulette-wheel-wrap {
+  position: relative;
+  width: 84px;
+  height: 84px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+}
+
+.roulette-pointer {
+  position: absolute;
+  top: -7px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 14px;
+  line-height: 1;
+  color: var(--text-dark);
+  z-index: 2;
+}
+
+.roulette-wheel-svg {
+  width: 78px;
+  height: 78px;
+  border-radius: 50%;
+  box-shadow: var(--shadow-md);
+  animation: rouletteIdleRock 3.8s ease-in-out infinite;
+}
+
+.roulette-wheel-svg.is-spinning {
+  animation: rouletteWheelSpin 0.42s linear infinite;
+}
+
+@keyframes rouletteIdleRock {
+  0%, 100% { transform: rotate(-5deg); }
+  50% { transform: rotate(5deg); }
+}
+
+@keyframes rouletteWheelSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
 }
 
 /* T11: Pack Random / Ruleta Sorpresa (protagonista y llamativo) */
@@ -2058,6 +2185,142 @@ body {
 .sidebar-total-row strong {
   font-size: 20px;
   font-weight: 800;
+}
+
+.sidebar-delay-notice {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--text-dark);
+}
+
+.sidebar-delay-notice strong {
+  color: var(--brand-rose-hover);
+}
+
+/* Datos de pago tras confirmar pedido */
+.payment-info-box {
+  background: var(--brand-rose-light);
+  border: 1.5px solid var(--brand-rose);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  margin-bottom: 12px;
+}
+
+.payment-info-box[hidden] {
+  display: none;
+}
+
+.payment-info-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 13.5px;
+  color: var(--text-dark);
+}
+
+.payment-copy-btn {
+  padding: 5px 10px;
+  font-size: 12px;
+}
+
+.payment-details-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--text-dark);
+  margin-bottom: 8px;
+}
+
+.payment-receipt-hint {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent-sage);
+}
+
+/* Confeti / Papel picado y cartel de celebración de descuentos */
+.confetti-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 95;
+}
+
+.confetti-canvas[hidden] {
+  display: none;
+}
+
+.discount-celebration {
+  position: fixed;
+  top: 94px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: linear-gradient(135deg, #FCEEF1 0%, #FDFBF7 50%, #EBF4F0 100%);
+  border: 2px solid var(--brand-rose);
+  color: var(--text-dark);
+  border-radius: 9999px;
+  padding: 12px 24px;
+  font-size: 14.5px;
+  font-weight: 800;
+  text-align: center;
+  box-shadow: var(--shadow-lg);
+  z-index: 96;
+  max-width: calc(100% - 32px);
+  pointer-events: none;
+  animation: celebrationPop 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.discount-celebration[hidden] {
+  display: none;
+}
+
+@keyframes celebrationPop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -14px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+@media (max-width: 1024px) {
+  .store-layout {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .left-sidebar {
+    position: static;
+  }
+
+  .left-sidebar-group {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .left-sidebar-title {
+    width: 100%;
+    margin-bottom: 0;
+  }
+
+  .left-sidebar-group .filter-pill,
+  .quick-jump-btn {
+    width: auto;
+    border-radius: 9999px;
+  }
 }
 
 @media (min-width: 1100px) {
