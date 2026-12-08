@@ -48,6 +48,8 @@
   let packSeleccionado = '';
   let ultimoResumenMascotas = '';
   let packToastTimer = null;
+  let sidebarOpen = false;
+  let sidebarDismissedByUser = false;
 
   function escapeHtml(str) {
     return String(str == null ? '' : str)
@@ -579,7 +581,6 @@
 
     if (cartBar) {
       cartBar.hidden = totalItems === 0;
-      document.body.classList.toggle('cart-visible', totalItems > 0);
     }
     if (cartCount) cartCount.textContent = String(totalItems);
     if (cartTotal) cartTotal.textContent = formatARS(totalGeneral);
@@ -597,6 +598,167 @@
 
     const submitBtn = document.getElementById('submitBtn');
     if (submitBtn) submitBtn.disabled = totalItems === 0;
+
+    renderCartSidebar(info);
+  }
+
+  function getItemThumbUrl(item) {
+    const fotos = Array.isArray(item.fotoUrls) && item.fotoUrls.length
+      ? item.fotoUrls
+      : [String(item.fotoUrl || '').trim()];
+    const valid = fotos
+      .map((f) => String(f || '').trim())
+      .find((f) => f && (/^(https?:|img\/|assets\/)/i).test(f));
+    return valid ? optimizarUrlFoto(valid) : getFallbackImg(item.codigo);
+  }
+
+  function openCartSidebar() {
+    const sidebar = document.getElementById('cartSidebar');
+    const backdrop = document.getElementById('cartSidebarBackdrop');
+    if (!sidebar) return;
+    sidebarOpen = true;
+    sidebar.classList.add('is-open');
+    sidebar.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('sidebar-open');
+    if (backdrop) backdrop.hidden = false;
+  }
+
+  function closeCartSidebar(byUser) {
+    const sidebar = document.getElementById('cartSidebar');
+    const backdrop = document.getElementById('cartSidebarBackdrop');
+    if (!sidebar) return;
+    sidebarOpen = false;
+    if (byUser) sidebarDismissedByUser = true;
+    sidebar.classList.remove('is-open');
+    sidebar.setAttribute('aria-hidden', 'true');
+    document.body.classList.remove('sidebar-open');
+    if (backdrop) backdrop.hidden = true;
+  }
+
+  function toggleCartSidebar() {
+    if (sidebarOpen) {
+      closeCartSidebar(true);
+    } else {
+      sidebarDismissedByUser = false;
+      openCartSidebar();
+    }
+  }
+
+  function renderCartSidebar(info) {
+    const headerBtn = document.getElementById('headerCartBtn');
+    const headerCount = document.getElementById('headerCartCount');
+    const headerTotal = document.getElementById('headerCartTotal');
+    if (headerCount) headerCount.textContent = String(info.totalItems);
+    if (headerTotal) headerTotal.textContent = formatARS(info.totalGeneral);
+    if (headerBtn) headerBtn.classList.toggle('has-items', info.totalItems > 0);
+
+    const countBadge = document.getElementById('sidebarCountBadge');
+    const clearBtn = document.getElementById('clearCartBtn');
+    const discountHint = document.getElementById('sidebarDiscountHint');
+    const itemsBox = document.getElementById('sidebarItemsList');
+    const savingsRow = document.getElementById('sidebarSavingsRow');
+    const savingsVal = document.getElementById('sidebarSavingsVal');
+    const totalEl = document.getElementById('sidebarTotal');
+    const checkoutBtn = document.getElementById('sidebarCheckoutBtn');
+
+    if (countBadge) countBadge.textContent = `${info.totalItems} u.`;
+    if (clearBtn) clearBtn.hidden = info.totalItems === 0;
+    if (totalEl) totalEl.textContent = formatARS(info.totalGeneral);
+    if (checkoutBtn) checkoutBtn.disabled = info.totalItems === 0;
+    if (savingsRow) savingsRow.hidden = info.ahorro <= 0;
+    if (savingsVal && info.ahorro > 0) savingsVal.textContent = `−${formatARS(info.ahorro)}`;
+
+    if (discountHint) {
+      if (info.tier.pct === 30) {
+        discountHint.textContent = `🎉 ¡30% OFF aplicado! Estás ahorrando ${formatARS(info.ahorro)}.`;
+      } else if (info.tier.pct > 0 && info.tier.nextMin) {
+        discountHint.textContent = `✨ ${info.tier.pct}% OFF activo · Sumá ${info.tier.nextMin - info.totalConDescuento} u. para ${info.tier.nextPct}% OFF.`;
+      } else if (info.totalConDescuento > 0 && info.tier.nextMin) {
+        discountHint.textContent = `Sumá ${info.tier.nextMin - info.totalConDescuento} u. más para activar ${info.tier.nextPct}% OFF.`;
+      } else {
+        discountHint.textContent = 'Sumá productos para activar descuentos por cantidad (hasta 30% OFF).';
+      }
+    }
+
+    if (!itemsBox) return;
+    const topeAlcanzado = info.totalItems >= LIMITES.MAX_TOTAL_ORDER;
+    const activos = catalogo.filter((item) => (Number(cantidades[item.codigo]) || 0) > 0);
+
+    if (!activos.length) {
+      itemsBox.innerHTML = '<div class="sidebar-empty">Todavía no agregaste productos. Elegí del catálogo o girá la ruleta sorpresa para armar tu pedido.</div>';
+      return;
+    }
+
+    itemsBox.innerHTML = activos
+      .map((item) => {
+        const codeEsc = escapeHtml(item.codigo);
+        const qty = Number(cantidades[item.codigo]) || 0;
+        const maxK = maxPermitidoPara(item.codigo);
+        const unit = precioTramoItem(item, info.tier);
+        const sub = qty * unit;
+        const thumb = escapeHtml(getItemThumbUrl(item));
+        const fallback = escapeHtml(getFallbackImg(item.codigo));
+
+        return `
+          <div class="sidebar-item">
+            <img src="${thumb}" data-fallback="${fallback}" alt="${escapeHtml(item.producto)}" class="sidebar-item-thumb">
+            <div class="sidebar-item-body">
+              <div class="sidebar-item-top">
+                <span class="sidebar-item-title">${escapeHtml(item.producto)}</span>
+                <button type="button" class="sidebar-item-remove js-sidebar-remove"
+                  data-code="${codeEsc}" aria-label="Quitar ${escapeHtml(item.producto)}">×</button>
+              </div>
+              <div class="sidebar-item-bottom">
+                <div class="sidebar-item-qty">
+                  <button type="button" class="sidebar-qty-btn js-sidebar-qty"
+                    data-code="${codeEsc}" data-delta="-1" aria-label="Restar ${escapeHtml(item.producto)}">−</button>
+                  <span class="sidebar-item-count">${qty}</span>
+                  <button type="button" class="sidebar-qty-btn js-sidebar-qty"
+                    data-code="${codeEsc}" data-delta="1" ${qty >= maxK || topeAlcanzado ? 'disabled' : ''}
+                    aria-label="Sumar ${escapeHtml(item.producto)}">+</button>
+                </div>
+                <div class="sidebar-item-price">
+                  <div class="sidebar-item-unit">${formatARS(unit)} c/u</div>
+                  <div class="sidebar-item-sub">${formatARS(sub)}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+
+    itemsBox.querySelectorAll('img[data-fallback]').forEach((imgEl) => {
+      imgEl.addEventListener('error', function onSidebarImgErr() {
+        const fb = imgEl.getAttribute('data-fallback');
+        if (fb && imgEl.src !== fb) imgEl.src = fb;
+      }, { once: true });
+    });
+  }
+
+  function ajustarCantidadProducto(code, delta) {
+    if (!code || !catalogoByCode[code]) return;
+    limpiarErrorFormulario();
+    const actual = Number(cantidades[code]) || 0;
+    const infoActual = calcularTotales();
+    if (delta > 0) {
+      if (infoActual.totalItems >= LIMITES.MAX_TOTAL_ORDER) {
+        showPackToast(`Máximo ${LIMITES.MAX_TOTAL_ORDER} u. por pedido web.`);
+        return;
+      }
+      const maxK = maxPermitidoPara(code);
+      if (actual >= maxK) {
+        showPackToast(maxK === 0 ? 'Sin stock disponible.' : `Máximo disponible: ${maxK} u.`);
+        return;
+      }
+    }
+    packSeleccionado = '';
+    cantidades[code] = Math.max(0, Math.min(maxPermitidoPara(code), actual + delta));
+    actualizarUI();
+
+    if (delta > 0 && infoActual.totalItems === 0 && window.innerWidth >= 1100 && !sidebarDismissedByUser) {
+      openCartSidebar();
+    }
   }
 
   function renderModalSummary() {
@@ -675,6 +837,7 @@
     });
 
     actualizarUI();
+    openCartSidebar();
     showPackToast(
       limitado
         ? `✅ ${pack.titulo} ajustado al stock actual. Tocá Finalizar Pedido.`
@@ -1079,7 +1242,13 @@
       }
       if (e.key === 'Escape') {
         const modal = document.getElementById('checkoutModal');
-        if (modal && modal.classList.contains('is-open')) closeCheckoutModal();
+        if (modal && modal.classList.contains('is-open')) {
+          closeCheckoutModal();
+          return;
+        }
+        if (sidebarOpen && window.innerWidth < 1100) {
+          closeCartSidebar(true);
+        }
       }
     });
   }
@@ -1216,6 +1385,7 @@
       cantidades[cod] = Math.min(combo.items[cod], maxPermitidoPara(cod));
     });
     actualizarUI();
+    openCartSidebar();
     showPackToast(`🎉 ¡${combo.titulo} agregado a tu carrito!`);
 
     const confirmBtn = document.getElementById('confirmRandomPackBtn');
@@ -1402,25 +1572,60 @@
         if (!btn) return;
         const code = btn.getAttribute('data-code');
         const delta = Number(btn.getAttribute('data-delta') || 0);
-        if (!code || !catalogoByCode[code]) return;
+        ajustarCantidadProducto(code, delta);
+      });
+    }
 
-        limpiarErrorFormulario();
-        const actual = Number(cantidades[code]) || 0;
-        if (delta > 0) {
-          const infoActual = calcularTotales();
-          if (infoActual.totalItems >= LIMITES.MAX_TOTAL_ORDER) {
-            showPackToast(`Máximo ${LIMITES.MAX_TOTAL_ORDER} u. por pedido web.`);
-            return;
-          }
-          const maxK = maxPermitidoPara(code);
-          if (actual >= maxK) {
-            showPackToast(maxK === 0 ? 'Sin stock disponible.' : `Máximo disponible: ${maxK} u.`);
-            return;
-          }
-        }
+    const headerCartBtn = document.getElementById('headerCartBtn');
+    if (headerCartBtn) headerCartBtn.addEventListener('click', toggleCartSidebar);
+
+    const openSidebarFromBarBtn = document.getElementById('openSidebarFromBarBtn');
+    if (openSidebarFromBarBtn) openSidebarFromBarBtn.addEventListener('click', openCartSidebar);
+
+    const closeCartSidebarBtn = document.getElementById('closeCartSidebarBtn');
+    if (closeCartSidebarBtn) closeCartSidebarBtn.addEventListener('click', () => closeCartSidebar(true));
+
+    const cartSidebarBackdrop = document.getElementById('cartSidebarBackdrop');
+    if (cartSidebarBackdrop) cartSidebarBackdrop.addEventListener('click', () => closeCartSidebar(true));
+
+    const clearCartBtn = document.getElementById('clearCartBtn');
+    if (clearCartBtn) {
+      clearCartBtn.addEventListener('click', () => {
         packSeleccionado = '';
-        cantidades[code] = Math.max(0, Math.min(maxPermitidoPara(code), actual + delta));
+        Object.keys(cantidades).forEach((k) => {
+          cantidades[k] = 0;
+        });
         actualizarUI();
+      });
+    }
+
+    const sidebarCheckoutBtn = document.getElementById('sidebarCheckoutBtn');
+    if (sidebarCheckoutBtn) {
+      sidebarCheckoutBtn.addEventListener('click', () => {
+        if (window.innerWidth < 1100) closeCartSidebar(false);
+        openCheckoutModal();
+      });
+    }
+
+    const sidebarItemsList = document.getElementById('sidebarItemsList');
+    if (sidebarItemsList) {
+      sidebarItemsList.addEventListener('click', (e) => {
+        const qtyBtn = e.target.closest('.js-sidebar-qty');
+        if (qtyBtn) {
+          ajustarCantidadProducto(
+            qtyBtn.getAttribute('data-code'),
+            Number(qtyBtn.getAttribute('data-delta') || 0)
+          );
+          return;
+        }
+        const remBtn = e.target.closest('.js-sidebar-remove');
+        if (remBtn) {
+          const cod = remBtn.getAttribute('data-code');
+          if (!cod || !catalogoByCode[cod]) return;
+          packSeleccionado = '';
+          cantidades[cod] = 0;
+          actualizarUI();
+        }
       });
     }
 

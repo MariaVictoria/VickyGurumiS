@@ -43,7 +43,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
   <script src="https://unpkg.com/lucide@latest"></script>
-  <link rel="stylesheet" href="assets/css/mascotas.css?v=11">
+  <link rel="stylesheet" href="assets/css/mascotas.css?v=12">
 </head>
 
 <body>
@@ -73,6 +73,13 @@
           <i data-lucide="sparkles" class="icon-sm"></i> Amigurumis &amp; Hilados
         </a>
       </nav>
+
+      <button id="headerCartBtn" type="button" class="header-cart-btn" aria-label="Abrir carrito de compras">
+        <i data-lucide="shopping-bag" class="icon-sm"></i>
+        <span class="header-cart-label">Carrito</span>
+        <span id="headerCartCount" class="header-cart-badge">0</span>
+        <span id="headerCartTotal" class="header-cart-total">$0</span>
+      </button>
     </div>
   </header>
 
@@ -113,6 +120,7 @@
       <article id="packRandomBox" class="pack-random-card">
         <div class="pack-random-head">
           <div>
+            <span class="pack-random-kicker">✨ NOVEDAD · RULETA DE PACKS</span>
             <h4>🎲 ¡Armame un pack sorpresa!</h4>
             <p>Giramos la ruleta combinando los tamaños con stock real para vos y guardamos tu mix en la tienda.</p>
           </div>
@@ -145,6 +153,26 @@
         </div>
       </article>
     </section>
+
+    <div id="cartBar" class="cart-bar" hidden>
+      <div class="cart-summary">
+        <div class="cart-icon-wrapper">
+          <i data-lucide="shopping-bag" class="icon-md"></i>
+          <div class="cart-counter" id="cartCount">0</div>
+        </div>
+        <div>
+          <div id="cartTierHint" class="cart-tier-hint">Total Estimado</div>
+          <div id="cartTotal" class="cart-total-val">$0</div>
+        </div>
+      </div>
+      <div class="cart-bar-actions">
+        <button id="openSidebarFromBarBtn" type="button" class="btn-cart-detail">Ver detalle</button>
+        <button id="openCheckoutBtn" type="button" class="btn-checkout">
+          <span>Finalizar Pedido</span>
+          <i data-lucide="arrow-right" class="icon-sm"></i>
+        </button>
+      </div>
+    </div>
 
     <section id="comunidadSection" class="community-block" aria-labelledby="comunidadTitulo">
       <div class="section-title">
@@ -220,22 +248,37 @@
 
   <div id="packToast" class="pack-toast" role="status" hidden></div>
 
-  <div id="cartBar" class="cart-bar" hidden>
-    <div class="cart-summary">
-      <div class="cart-icon-wrapper">
-        <i data-lucide="shopping-bag" class="icon-md"></i>
-        <div class="cart-counter" id="cartCount">0</div>
+  <div id="cartSidebarBackdrop" class="cart-sidebar-backdrop" hidden></div>
+  <aside id="cartSidebar" class="cart-sidebar" aria-label="Tu carrito de compras" aria-hidden="true">
+    <div class="cart-sidebar-header">
+      <div class="cart-sidebar-title-group">
+        <h3>Tu Carrito</h3>
+        <span id="sidebarCountBadge" class="sidebar-count-badge">0 u.</span>
       </div>
-      <div>
-        <div id="cartTierHint" class="cart-tier-hint">Total Estimado</div>
-        <div id="cartTotal" class="cart-total-val">$0</div>
+      <div class="cart-sidebar-header-actions">
+        <button id="clearCartBtn" type="button" class="sidebar-clear-btn" hidden>Vaciar</button>
+        <button id="closeCartSidebarBtn" type="button" class="modal-close-btn" aria-label="Cerrar carrito">×</button>
       </div>
     </div>
-    <button id="openCheckoutBtn" type="button" class="btn-checkout">
-      <span>Finalizar Pedido</span>
-      <i data-lucide="arrow-right" class="icon-sm"></i>
-    </button>
-  </div>
+    <div id="sidebarDiscountHint" class="cart-sidebar-discount">
+      Sumá productos para activar descuentos por cantidad (hasta 30% OFF).
+    </div>
+    <div id="sidebarItemsList" class="cart-sidebar-items"></div>
+    <div class="cart-sidebar-footer">
+      <div id="sidebarSavingsRow" class="sidebar-savings-row" hidden>
+        <span>Ahorro por cantidad</span>
+        <strong id="sidebarSavingsVal">$0</strong>
+      </div>
+      <div class="sidebar-total-row">
+        <span>Total estimado</span>
+        <strong id="sidebarTotal">$0</strong>
+      </div>
+      <button id="sidebarCheckoutBtn" type="button" class="btn-checkout btn-checkout-full" disabled>
+        <span>Finalizar Pedido</span>
+        <i data-lucide="arrow-right" class="icon-sm"></i>
+      </button>
+    </div>
+  </aside>
 
   <div id="checkoutModal" class="modal-overlay" aria-hidden="true">
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="checkoutTitle">
@@ -310,7 +353,7 @@
     </div>
   </div>
 
-  <script src="assets/js/app.js?v=12"></script>
+  <script src="assets/js/app.js?v=13"></script>
 </body>
 
 </html>
