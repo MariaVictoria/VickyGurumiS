@@ -351,48 +351,48 @@
           <input id="clienteEmail" name="email" type="email" required placeholder="Ej: sofia@gmail.com">
         </div>
 
-        <--<div class="input-group">
+        <!--<div class="input-group">
           <label for="otrosProductos">Preferencias de Colores o Notas (Opcional)</label>
           <textarea id="otrosProductos" name="otrosProductos" rows="2"
             placeholder="Ej: Tonos neutros o pasteles, zona de envío, horario preferido..."></textarea>
     </div>-->
 
-    <div id="checkoutDelayNotice" class="checkout-payment-notice">
-      <strong>💳 Cómo confirmamos tu pedido:</strong> te enviamos copia a tu email y al nuestro, y al tocar el botón
-      se abre WhatsApp para que nos reenvíes el resumen (sin costo). Por ahí te pasamos el <strong>link de
-        pago</strong>: una vez abonado e impactado el pago comenzamos a prepararlo con demora estimada de <strong
-        id="checkoutDelayDays">7 días hábiles</strong> (mínimo 7 días hábiles).
-    </div>
+        <div id="checkoutDelayNotice" class="checkout-payment-notice">
+          <strong>💳 Cómo confirmamos tu pedido:</strong> te enviamos copia a tu email y al nuestro, y al tocar el botón
+          se abre WhatsApp para que nos reenvíes el resumen (sin costo). Por ahí te pasamos el <strong>link de
+            pago</strong>: una vez abonado e impactado el pago comenzamos a prepararlo con demora estimada de <strong
+            id="checkoutDelayDays">7 días hábiles</strong> (mínimo 7 días hábiles).
+        </div>
 
-    <input type="text" id="websiteHp" name="website" autocomplete="off" tabindex="-1" aria-hidden="true"
-      class="hp-field">
+        <input type="text" id="websiteHp" name="website" autocomplete="off" tabindex="-1" aria-hidden="true"
+          class="hp-field">
 
-    <p id="formSecurityMsg" class="security-error" role="alert" hidden></p>
+        <p id="formSecurityMsg" class="security-error" role="alert" hidden></p>
 
-    <button id="submitBtn" type="submit" class="btn-checkout btn-checkout-full">
-      <i data-lucide="send" class="icon-sm"></i>
-      <span>Confirmar y Preparar WhatsApp</span>
-    </button>
-    </form>
+        <button id="submitBtn" type="submit" class="btn-checkout btn-checkout-full">
+          <i data-lucide="send" class="icon-sm"></i>
+          <span>Confirmar y Preparar WhatsApp</span>
+        </button>
+      </form>
 
-    <div id="successScreen" class="success-panel" hidden>
-      <h4 id="successTitle">✅ ¡Pedido registrado con éxito!</h4>
-      <p id="successLead" class="success-lead">Revisá el resumen y reenvialo por WhatsApp para que te pasemos el link
-        de pago.</p>
-      <p id="successEmailNote" class="success-email-note" hidden></p>
-      <pre id="orderReceipt" class="order-receipt"></pre>
-      <div class="success-actions">
-        <a id="whatsappOrderBtn" href="#" target="_blank" rel="noopener" class="btn-checkout btn-checkout-full">
-          <i data-lucide="message-circle" class="icon-sm"></i>
-          <span>Reenviar Pedido por WhatsApp (Gratis)</span>
-        </a>
-        <div class="success-secondary-row">
-          <button id="copyOrderBtn" type="button" class="btn-outline">📋 Copiar resumen</button>
-          <button id="newOrderBtn" type="button" class="btn-outline">🔄 Armar otro pedido</button>
+      <div id="successScreen" class="success-panel" hidden>
+        <h4 id="successTitle">✅ ¡Pedido registrado con éxito!</h4>
+        <p id="successLead" class="success-lead">Revisá el resumen y reenvialo por WhatsApp para que te pasemos el link
+          de pago.</p>
+        <p id="successEmailNote" class="success-email-note" hidden></p>
+        <pre id="orderReceipt" class="order-receipt"></pre>
+        <div class="success-actions">
+          <a id="whatsappOrderBtn" href="#" target="_blank" rel="noopener" class="btn-checkout btn-checkout-full">
+            <i data-lucide="message-circle" class="icon-sm"></i>
+            <span>Reenviar Pedido por WhatsApp (Gratis)</span>
+          </a>
+          <div class="success-secondary-row">
+            <button id="copyOrderBtn" type="button" class="btn-outline">📋 Copiar resumen</button>
+            <button id="newOrderBtn" type="button" class="btn-outline">🔄 Armar otro pedido</button>
+          </div>
         </div>
       </div>
     </div>
-  </div>
   </div>
 
   <div id="loadingOverlay" class="loading-overlay" hidden>
