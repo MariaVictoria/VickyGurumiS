@@ -191,6 +191,10 @@ function guardarPedido(datos) {
     throw new Error('Payload de pedido inválido.');
   }
 
+  if (String(datos.websiteHp || '').trim() !== '') {
+    return { result: 'error', error: 'Solicitud rechazada.' };
+  }
+
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
 
@@ -206,13 +210,99 @@ function guardarPedido(datos) {
     const cliente = String(datos.cliente || 'Sin Nombre').trim();
     const contacto = String(datos.contacto || 'Sin Contacto').trim();
     const tipoCombo = String(datos.tipoCombo || (origen === 'vicky_gurumis' ? 'Vicky GurumiS' : 'Mezcla Libre')).trim();
-    const cantP = Number(datos.cantP) || 0;
-    const cantM = Number(datos.cantM) || 0;
-    const cantG = Number(datos.cantG) || 0;
-    const cantGG = Number(datos.cantGG) || 0;
+    const cantP = Math.max(0, Math.floor(Number(datos.cantP) || 0));
+    const cantM = Math.max(0, Math.floor(Number(datos.cantM) || 0));
+    const cantG = Math.max(0, Math.floor(Number(datos.cantG) || 0));
+    const cantGG = Math.max(0, Math.floor(Number(datos.cantGG) || 0));
+    const cantPelotaChica = Math.max(0, Math.floor(Number(datos.cantPelotaChica) || 0));
+    const cantPelotaGrande = Math.max(0, Math.floor(Number(datos.cantPelotaGrande) || 0));
     const adicionalesTexto = String(datos.adicionalesTexto || 'Ninguno').trim();
     const montoAdicional = Number(datos.montoAdicional) || 0;
     const totalEstimado = Number(datos.totalEstimado) || 0;
+
+    const MAX_PER_ITEM = 50;
+    const MAX_TOTAL_ORDER = 100;
+    const cantidadesPorCodigo = {
+      P: cantP,
+      M: cantM,
+      G: cantG,
+      GG: cantGG,
+      pelotaChica: cantPelotaChica,
+      pelotaGrande: cantPelotaGrande,
+    };
+
+    let detallePrecios = null;
+    let cache = null;
+    let rateKey = '';
+    let rateCount = 0;
+
+    if (origen !== 'vicky_gurumis') {
+      if (cliente.length < 3 || !(/[a-zA-ZáéíóúÁÉÍÓÚñÑ]{2,}/.test(cliente))) {
+        return { result: 'error', error: 'Ingresá un nombre o tienda válido (mínimo 3 caracteres).' };
+      }
+
+      const digitosContacto = contacto.replace(/\D/g, '');
+      const esEmail = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(contacto);
+      const esTelefono = digitosContacto.length >= 8 && digitosContacto.length <= 15;
+      if (!esEmail && !esTelefono) {
+        return { result: 'error', error: 'Ingresá un WhatsApp (8 a 15 dígitos) o un email válido.' };
+      }
+
+      const totalItems = cantP + cantM + cantG + cantGG + cantPelotaChica + cantPelotaGrande;
+      if (totalItems < 1) {
+        return { result: 'error', error: 'Seleccioná al menos 1 producto para enviar el pedido.' };
+      }
+
+      const codigos = ['P', 'M', 'G', 'GG', 'pelotaChica', 'pelotaGrande'];
+      for (let i = 0; i < codigos.length; i++) {
+        if (cantidadesPorCodigo[codigos[i]] > MAX_PER_ITEM) {
+          return {
+            result: 'error',
+            error: 'El máximo por producto en pedidos web es de ' + MAX_PER_ITEM + ' unidades. Para más cantidad escribinos por WhatsApp.',
+          };
+        }
+      }
+      if (totalItems > MAX_TOTAL_ORDER) {
+        return {
+          result: 'error',
+          error: 'El máximo por pedido web es de ' + MAX_TOTAL_ORDER + ' unidades. Para compras mayores escribinos directo por WhatsApp.',
+        };
+      }
+
+      cache = CacheService.getScriptCache();
+      const normContacto = contacto.toLowerCase().replace(/[^a-z0-9]/g, '');
+      rateKey = 'vg_rl_' + normContacto;
+      rateCount = Number(cache.get(rateKey) || '0');
+      if (rateCount >= 2) {
+        return {
+          result: 'error',
+          error: 'Ya recibimos pedidos recientes con ese contacto. Esperá unos minutos o escribinos por WhatsApp.',
+        };
+      }
+
+      detallePrecios = leerPreciosDetalle_(ss);
+      for (let i = 0; i < codigos.length; i++) {
+        const cod = codigos[i];
+        const cant = cantidadesPorCodigo[cod];
+        if (cant <= 0) continue;
+        const item = detallePrecios.mapa[cod];
+        if (!item) continue;
+        if (!item.activo) {
+          return {
+            result: 'error',
+            error: item.nombre + ' no está disponible en este momento.',
+            precios: detallePrecios.objeto,
+          };
+        }
+        if (item.stock !== null && cant > item.stock) {
+          return {
+            result: 'error',
+            error: 'Stock insuficiente para ' + item.nombre + ' (disponible: ' + item.stock + ' u.).',
+            precios: detallePrecios.objeto,
+          };
+        }
+      }
+    }
 
     let hojaDestino = null;
     let filaDestino = null;
@@ -273,6 +363,24 @@ function guardarPedido(datos) {
 
       // Estado inicial en columna O
       hojaDestino.getRange(filaDestino, 15).setValue('Pendiente');
+
+      // Descontar stock en Precios Web para productos con control numérico
+      if (detallePrecios && detallePrecios.colStock > 0) {
+        const codigosDesc = ['P', 'M', 'G', 'GG', 'pelotaChica', 'pelotaGrande'];
+        for (let i = 0; i < codigosDesc.length; i++) {
+          const cod = codigosDesc[i];
+          const ped = cantidadesPorCodigo[cod];
+          const item = detallePrecios.mapa[cod];
+          if (ped > 0 && item && item.stock !== null) {
+            const nuevoStock = Math.max(0, item.stock - ped);
+            detallePrecios.hoja.getRange(item.row, detallePrecios.colStock).setValue(nuevoStock);
+          }
+        }
+      }
+
+      if (cache && rateKey) {
+        cache.put(rateKey, String(rateCount + 1), 600);
+      }
     }
 
     const registro = {
@@ -339,6 +447,7 @@ function guardarPedido(datos) {
       driveOk: Boolean(driveInfo && !driveInfo.error),
       driveFolder: driveInfo && driveInfo.folderName ? driveInfo.folderName : DRIVE_DB_FOLDER_NAME,
       driveError: driveInfo && driveInfo.error ? driveInfo.error : null,
+      precios: origen !== 'vicky_gurumis' ? leerPreciosObjeto_(ss) : null,
     };
   } finally {
     lock.releaseLock();
@@ -350,50 +459,117 @@ function obtenerOCrearHojaPrecios_(ss) {
   if (!hoja) {
     hoja = ss.insertSheet(PRECIOS_SHEET_NAME);
     const filasIniciales = [
-      ['codigo', 'producto', 'precio_base', 'precio_15_off', 'precio_30_off', 'foto_url'],
-      ['P', 'Juguete Pequeño', 2700, 2300, 1900, ''],
-      ['M', 'Juguete Mediano', 3700, 3150, 2600, ''],
-      ['G', 'Juguete Grande', 6700, 5700, 4700, ''],
-      ['GG', 'Juguete Gigante', 8400, 7150, 5900, ''],
-      ['pelotaChica', 'Pelota Chica / Mediana', 2200, '', '', ''],
-      ['pelotaGrande', 'Pelota Grande XL', 3600, '', '', ''],
+      ['codigo', 'producto', 'precio_base', 'precio_15_off', 'precio_30_off', 'stock', 'foto_url', 'activo'],
+      ['P', 'Juguete Pequeño', 2700, 2300, 1900, 20, '', 'SI'],
+      ['M', 'Juguete Mediano', 3700, 3150, 2600, 20, '', 'SI'],
+      ['G', 'Juguete Grande', 6700, 5700, 4700, 20, '', 'SI'],
+      ['GG', 'Juguete Gigante', 8400, 7150, 5900, 20, '', 'SI'],
+      ['pelotaChica', 'Pelota Chica / Mediana', 2200, '', '', 20, '', 'SI'],
+      ['pelotaGrande', 'Pelota Grande XL', 3600, '', '', 20, '', 'SI'],
     ];
-    hoja.getRange(1, 1, filasIniciales.length, 6).setValues(filasIniciales);
+    hoja.getRange(1, 1, filasIniciales.length, 8).setValues(filasIniciales);
     hoja.setFrozenRows(1);
+    return hoja;
+  }
+
+  const lastCol = Math.max(1, hoja.getLastColumn());
+  const headers = hoja.getRange(1, 1, 1, lastCol).getValues()[0].map((h) => String(h || '').trim().toLowerCase());
+  const faltantes = [];
+  if (headers.indexOf('stock') === -1) faltantes.push('stock');
+  if (headers.indexOf('activo') === -1) faltantes.push('activo');
+
+  if (faltantes.length > 0) {
+    const startCol = lastCol + 1;
+    hoja.getRange(1, startCol, 1, faltantes.length).setValues([faltantes]);
+    const lastRow = hoja.getLastRow();
+    const idxActivoRel = faltantes.indexOf('activo');
+    if (idxActivoRel !== -1 && lastRow >= 2) {
+      const activos = [];
+      for (let r = 2; r <= lastRow; r++) {
+        activos.push(['SI']);
+      }
+      hoja.getRange(2, startCol + idxActivoRel, activos.length, 1).setValues(activos);
+    }
   }
   return hoja;
 }
 
-function leerPreciosObjeto_(ss) {
-  const hoja = obtenerOCrearHojaPrecios_(ss);
-  const lastRow = hoja.getLastRow();
-  const resultado = {};
-  if (lastRow < 2) return resultado;
+function mapearColumnasPrecios_(hoja) {
+  const lastCol = Math.max(1, hoja.getLastColumn());
+  const headers = hoja.getRange(1, 1, 1, lastCol).getValues()[0];
+  const mapa = {};
+  for (let c = 0; c < headers.length; c++) {
+    const key = String(headers[c] || '').trim().toLowerCase();
+    if (key) mapa[key] = c + 1;
+  }
+  return mapa;
+}
 
-  const valores = hoja.getRange(2, 1, lastRow - 1, 6).getValues();
+function leerPreciosDetalle_(ss) {
+  const hoja = obtenerOCrearHojaPrecios_(ss);
+  const cols = mapearColumnasPrecios_(hoja);
+  const lastRow = hoja.getLastRow();
+  const lastCol = Math.max(1, hoja.getLastColumn());
+  const objeto = {};
+  const mapa = {};
+  const colStock = cols.stock || 0;
+
+  if (lastRow < 2) {
+    return { hoja: hoja, colStock: colStock, objeto: objeto, mapa: mapa };
+  }
+
+  const valores = hoja.getRange(2, 1, lastRow - 1, lastCol).getValues();
   for (let i = 0; i < valores.length; i++) {
-    const codigo = String(valores[i][0] || '').trim();
+    const row = valores[i];
+    const codigo = cols.codigo ? String(row[cols.codigo - 1] || '').trim() : '';
     if (!codigo) continue;
 
-    const base = Number(valores[i][2]) || 0;
-    const raw15 = Number(valores[i][3]) || 0;
-    const raw30 = Number(valores[i][4]) || 0;
-    const fotoUrl = String(valores[i][5] || '').trim();
+    const nombre = cols.producto ? (String(row[cols.producto - 1] || '').trim() || codigo) : codigo;
+    const base = cols.precio_base ? (Number(row[cols.precio_base - 1]) || 0) : 0;
+    const raw15 = cols.precio_15_off ? (Number(row[cols.precio_15_off - 1]) || 0) : 0;
+    const raw30 = cols.precio_30_off ? (Number(row[cols.precio_30_off - 1]) || 0) : 0;
+    const rawFoto = cols.foto_url ? String(row[cols.foto_url - 1] || '').trim() : '';
+    const rawStockCell = cols.stock ? row[cols.stock - 1] : '';
+    const hasStock = rawStockCell !== '' && rawStockCell !== null && !isNaN(Number(rawStockCell));
+    const stock = hasStock ? Math.max(0, Math.floor(Number(rawStockCell))) : null;
+    const rawActivo = cols.activo ? String(row[cols.activo - 1] || 'SI').trim().toUpperCase() : 'SI';
+    const activo = rawActivo !== 'NO' && rawActivo !== 'FALSE' && rawActivo !== '0' && rawActivo !== 'INACTIVO';
 
+    let entry = null;
     if (codigo === 'pelotaChica' || codigo === 'pelotaGrande') {
-      if (base > 0 || fotoUrl) {
-        resultado[codigo] = { base: base, fotoUrl: fotoUrl };
-      }
+      entry = {
+        base: base,
+        stock: stock,
+        fotoUrl: rawFoto,
+        activo: activo,
+      };
     } else if (base > 0) {
-      resultado[codigo] = {
+      entry = {
         base: base,
         off15: raw15 > 0 ? raw15 : Math.round((base * 0.85) / 50) * 50,
         off30: raw30 > 0 ? raw30 : Math.round((base * 0.70) / 50) * 50,
-        fotoUrl: fotoUrl,
+        stock: stock,
+        fotoUrl: rawFoto,
+        activo: activo,
+      };
+    }
+
+    if (entry) {
+      objeto[codigo] = entry;
+      mapa[codigo] = {
+        row: i + 2,
+        nombre: nombre,
+        stock: stock,
+        activo: activo,
       };
     }
   }
-  return resultado;
+
+  return { hoja: hoja, colStock: colStock, objeto: objeto, mapa: mapa };
+}
+
+function leerPreciosObjeto_(ss) {
+  return leerPreciosDetalle_(ss).objeto;
 }
 
 function probarConexionYCrearDB() {

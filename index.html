@@ -42,15 +42,6 @@
 
     <main class="mascotas-main">
 
-        <div class="notice-banner" role="note">
-            <span class="notice-icon" aria-hidden="true">📸</span>
-            <div>
-                <strong>Importante sobre tus productos:</strong> Las fotos, colores, formas y tamaños mostrados son
-                <strong>ilustrativos</strong> y varían según la disponibilidad artesanal del taller.
-                <strong>Lo elegible es el tamaño</strong> de cada juguete.
-            </div>
-        </div>
-
         <!-- CATÁLOGO POR TAMAÑO -->
         <section id="catalogo" class="section-mascotas" aria-labelledby="catalogoTitulo">
             <h2 id="catalogoTitulo">Elegí por tamaño</h2>
@@ -61,16 +52,21 @@
             <div class="catalog-grid">
                 <article id="card-P" class="product-card">
                     <div>
-                        <div class="product-thumb-wrap">
-                            <img id="img-P" src="img/mascotas/pequeno.jpg"
-                                onerror="this.onerror=null;this.src='assets/img/pequeno.svg';"
-                                alt="Juguete tamaño Pequeño (imagen ilustrativa)"
-                                class="product-thumb js-lightbox-img">
+                        <figure class="product-figure">
+                            <div class="product-thumb-wrap">
+                                <img id="img-P" src="img/mascotas/pequeno.jpg"
+                                    onerror="this.onerror=null;this.src='assets/img/pequeno.svg';"
+                                    alt="Juguete tamaño Pequeño (imagen ilustrativa)"
+                                    class="product-thumb js-lightbox-img">
+                            </div>
+                            <figcaption class="img-footnote">* Foto, color y forma ilustrativos según stock. Se elige el tamaño.</figcaption>
+                        </figure>
+                        <div class="badge-row">
+                            <span class="product-badge">Tamaño P</span>
+                            <span id="stock-P" class="stock-pill" hidden></span>
                         </div>
-                        <span class="product-badge">Tamaño P</span>
                         <h3>Pequeño</h3>
-                        <p class="product-desc">Ideal para cachorros y mascotas chicas (colores surtidos según stock).
-                        </p>
+                        <p class="product-desc">Ideal para gatos, cachorros y mascotas chicas.</p>
                     </div>
                     <div>
                         <div class="price-row">
@@ -90,15 +86,21 @@
 
                 <article id="card-M" class="product-card">
                     <div>
-                        <div class="product-thumb-wrap">
-                            <img id="img-M" src="img/mascotas/mediano.jpg"
-                                onerror="this.onerror=null;this.src='assets/img/mediano.svg';"
-                                alt="Juguete tamaño Mediano (imagen ilustrativa)"
-                                class="product-thumb js-lightbox-img">
+                        <figure class="product-figure">
+                            <div class="product-thumb-wrap">
+                                <img id="img-M" src="img/mascotas/mediano.jpg"
+                                    onerror="this.onerror=null;this.src='assets/img/mediano.svg';"
+                                    alt="Juguete tamaño Mediano (imagen ilustrativa)"
+                                    class="product-thumb js-lightbox-img">
+                            </div>
+                            <figcaption class="img-footnote">* Foto, color y forma ilustrativos según stock. Se elige el tamaño.</figcaption>
+                        </figure>
+                        <div class="badge-row">
+                            <span class="product-badge">Tamaño M</span>
+                            <span id="stock-M" class="stock-pill" hidden></span>
                         </div>
-                        <span class="product-badge">Tamaño M</span>
                         <h3>Mediano</h3>
-                        <p class="product-desc">El clásico todoterreno para perros medianos y juegos diarios.</p>
+                        <p class="product-desc">El clásico todoterreno para mascotas medianas y juegos diarios.</p>
                     </div>
                     <div>
                         <div class="price-row">
@@ -118,15 +120,21 @@
 
                 <article id="card-G" class="product-card">
                     <div>
-                        <div class="product-thumb-wrap">
-                            <img id="img-G" src="img/mascotas/grande.jpg"
-                                onerror="this.onerror=null;this.src='assets/img/grande.svg';"
-                                alt="Juguete tamaño Grande (imagen ilustrativa)"
-                                class="product-thumb js-lightbox-img">
+                        <figure class="product-figure">
+                            <div class="product-thumb-wrap">
+                                <img id="img-G" src="img/mascotas/grande.jpg"
+                                    onerror="this.onerror=null;this.src='assets/img/grande.svg';"
+                                    alt="Juguete tamaño Grande (imagen ilustrativa)"
+                                    class="product-thumb js-lightbox-img">
+                            </div>
+                            <figcaption class="img-footnote">* Foto, color y forma ilustrativos según stock. Se elige el tamaño.</figcaption>
+                        </figure>
+                        <div class="badge-row">
+                            <span class="product-badge">Tamaño G</span>
+                            <span id="stock-G" class="stock-pill" hidden></span>
                         </div>
-                        <span class="product-badge">Tamaño G</span>
                         <h3>Grande</h3>
-                        <p class="product-desc">Trenzado reforzado de trapillo para mordidas intensas y tironeos.</p>
+                        <p class="product-desc">Trenzado reforzado de trapillo para juegos intensos y tironeos.</p>
                     </div>
                     <div>
                         <div class="price-row">
@@ -146,15 +154,21 @@
 
                 <article id="card-GG" class="product-card">
                     <div>
-                        <div class="product-thumb-wrap">
-                            <img id="img-GG" src="img/mascotas/gigante.jpg"
-                                onerror="this.onerror=null;this.src='assets/img/gigante.svg';"
-                                alt="Juguete tamaño Gigante (imagen ilustrativa)"
-                                class="product-thumb js-lightbox-img">
+                        <figure class="product-figure">
+                            <div class="product-thumb-wrap">
+                                <img id="img-GG" src="img/mascotas/gigante.jpg"
+                                    onerror="this.onerror=null;this.src='assets/img/gigante.svg';"
+                                    alt="Juguete tamaño Gigante (imagen ilustrativa)"
+                                    class="product-thumb js-lightbox-img">
+                            </div>
+                            <figcaption class="img-footnote">* Foto, color y forma ilustrativos según stock. Se elige el tamaño.</figcaption>
+                        </figure>
+                        <div class="badge-row">
+                            <span class="product-badge">Tamaño GG</span>
+                            <span id="stock-GG" class="stock-pill" hidden></span>
                         </div>
-                        <span class="product-badge">Tamaño GG</span>
                         <h3>Gigante</h3>
-                        <p class="product-desc">Formato extra resistente pensado para razas grandes y mucha energía.</p>
+                        <p class="product-desc">Formato extra resistente pensado para mascotas grandes y con mucha energía.</p>
                     </div>
                     <div>
                         <div class="price-row">
@@ -196,7 +210,7 @@
                     </div>
                     <div class="pack-footer">
                         <span id="packPrice-surtido" class="pack-price">$75.500</span>
-                        <button type="button" class="btn-pack js-apply-pack" data-pack="Pack Surtido (x20)">
+                        <button id="packBtn-surtido" type="button" class="btn-pack js-apply-pack" data-pack="Pack Surtido (x20)">
                             Cargar Pack Surtido
                         </button>
                     </div>
@@ -215,7 +229,7 @@
                     </div>
                     <div class="pack-footer">
                         <span id="packPrice-variado" class="pack-price">$61.400</span>
-                        <button type="button" class="btn-pack js-apply-pack" data-pack="Pack Variado (x20)">
+                        <button id="packBtn-variado" type="button" class="btn-pack js-apply-pack" data-pack="Pack Variado (x20)">
                             Cargar Pack Variado
                         </button>
                     </div>
@@ -227,18 +241,24 @@
         <section class="section-mascotas" aria-labelledby="pelotasTitulo">
             <h2 id="pelotasTitulo">Pelotas de Trapillo</h2>
             <p class="section-lead">
-                Sumalas solas o junto con tus juguetes. Suaves para la boca, firmes para picar y perseguir.
+                Sumalas solas o junto con tus juguetes. Suaves al tacto, firmes para rodar, picar y jugar sin rayar.
             </p>
 
             <div class="extras-grid">
                 <article id="card-pelotaChica" class="extra-card">
-                    <img id="img-pelotaChica" src="img/mascotas/pelota-chica.jpg"
-                        onerror="this.onerror=null;this.src='assets/img/pelota-chica.svg';"
-                        alt="Pelota de trapillo Chica / Mediana (ilustrativa)"
-                        class="extra-thumb js-lightbox-img">
+                    <figure class="extra-figure">
+                        <img id="img-pelotaChica" src="img/mascotas/pelota-chica.jpg"
+                            onerror="this.onerror=null;this.src='assets/img/pelota-chica.svg';"
+                            alt="Pelota de trapillo Chica / Mediana (ilustrativa)"
+                            class="extra-thumb js-lightbox-img">
+                        <figcaption class="img-footnote">* Foto y color ilustrativos según stock.</figcaption>
+                    </figure>
                     <div class="extra-body">
+                        <div class="badge-row">
+                            <span id="stock-pelotaChica" class="stock-pill" hidden></span>
+                        </div>
                         <h3>Pelota Chica / Mediana</h3>
-                        <p>Liviana, rebota suave y no raya pisos ni muebles.</p>
+                        <p>Liviana, ideal para gatos y mascotas chicas; rebota suave y no raya pisos.</p>
                         <div class="extra-actions">
                             <span id="price-pelotaChica" class="price-now">$2.200</span>
                             <div class="qty-stepper">
@@ -253,13 +273,19 @@
                 </article>
 
                 <article id="card-pelotaGrande" class="extra-card">
-                    <img id="img-pelotaGrande" src="img/mascotas/pelota-grande.jpg"
-                        onerror="this.onerror=null;this.src='assets/img/pelota-grande.svg';"
-                        alt="Pelota de trapillo Grande XL (ilustrativa)"
-                        class="extra-thumb js-lightbox-img">
+                    <figure class="extra-figure">
+                        <img id="img-pelotaGrande" src="img/mascotas/pelota-grande.jpg"
+                            onerror="this.onerror=null;this.src='assets/img/pelota-grande.svg';"
+                            alt="Pelota de trapillo Grande XL (ilustrativa)"
+                            class="extra-thumb js-lightbox-img">
+                        <figcaption class="img-footnote">* Foto y color ilustrativos según stock.</figcaption>
+                    </figure>
                     <div class="extra-body">
+                        <div class="badge-row">
+                            <span id="stock-pelotaGrande" class="stock-pill" hidden></span>
+                        </div>
                         <h3>Pelota Grande XL</h3>
-                        <p>Tamaño XL tejido compacto para perros medianos y grandes.</p>
+                        <p>Tamaño XL tejido compacto para mascotas medianas y grandes.</p>
                         <div class="extra-actions">
                             <span id="price-pelotaGrande" class="price-now">$3.600</span>
                             <div class="qty-stepper">
@@ -326,11 +352,25 @@
                         <textarea id="otrosProductos" name="otrosProductos" rows="3"
                             placeholder="Ej: Si hay colores neutros o pasteles, zona de envío, horario preferido..."></textarea>
                     </div>
+
+                    <input type="text" id="websiteHp" name="website" autocomplete="off" tabindex="-1"
+                        aria-hidden="true" class="hp-field">
+
+                    <div class="form-field form-field-full security-box">
+                        <label for="humanCheck" id="humanCheckLabel">Verificación rápida: ¿cuánto es 3 + 4? *</label>
+                        <input id="humanCheck" name="humanCheck" type="number" inputmode="numeric" required
+                            placeholder="Escribí el resultado">
+                        <label class="confirm-check">
+                            <input id="confirmRealOrder" type="checkbox" required>
+                            <span>Confirmo que mis datos son reales y que el pedido se coordina y abona por WhatsApp.</span>
+                        </label>
+                        <p id="formSecurityMsg" class="security-error" role="alert" hidden></p>
+                    </div>
                 </div>
 
                 <div class="submit-row">
                     <p class="submit-note">
-                        Recordá que colores y formas son ilustrativos según disponibilidad artesanal.
+                        Máximo 100 u. por pedido web (para cantidades mayores escribinos directo por WhatsApp).
                     </p>
                     <button id="submitBtn" type="submit" class="btn-submit" disabled>
                         Confirmar Pedido

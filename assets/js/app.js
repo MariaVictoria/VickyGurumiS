@@ -23,12 +23,53 @@
     pelotaGrande: 3600,
   };
 
+  const LIMITES = {
+    MAX_PER_ITEM: 50,
+    MAX_TOTAL_ORDER: 100,
+    COOLDOWN_SECONDS: 60,
+  };
+
   let packSeleccionado = '';
   const qty = { P: 0, M: 0, G: 0, GG: 0 };
   const extras = { pelotaChica: 0, pelotaGrande: 0 };
+  const STOCK = { P: null, M: null, G: null, GG: null, pelotaChica: null, pelotaGrande: null };
+  const ACTIVO = { P: true, M: true, G: true, GG: true, pelotaChica: true, pelotaGrande: true };
+  let desafioHumano = { a: 3, b: 4, expected: 7 };
 
   let ultimoResumenMascotas = '';
   let ultimoResumenVicky = '';
+
+  function mostrarErrorFormulario(msg) {
+    const errEl = document.getElementById('formSecurityMsg');
+    if (!errEl) return;
+    errEl.textContent = msg;
+    errEl.hidden = false;
+  }
+
+  function limpiarErrorFormulario() {
+    const errEl = document.getElementById('formSecurityMsg');
+    if (!errEl) return;
+    errEl.textContent = '';
+    errEl.hidden = true;
+  }
+
+  function generarDesafioHumano() {
+    const a = Math.floor(Math.random() * 8) + 2;
+    const b = Math.floor(Math.random() * 8) + 1;
+    desafioHumano = { a, b, expected: a + b };
+    const lbl = document.getElementById('humanCheckLabel');
+    const inp = document.getElementById('humanCheck');
+    if (lbl) lbl.textContent = `Verificación rápida: ¿cuánto es ${a} + ${b}? *`;
+    if (inp) inp.value = '';
+  }
+
+  function maxPermitidoPara(key) {
+    if (!ACTIVO[key]) return 0;
+    if (STOCK[key] !== null) {
+      return Math.min(LIMITES.MAX_PER_ITEM, Math.max(0, Number(STOCK[key]) || 0));
+    }
+    return LIMITES.MAX_PER_ITEM;
+  }
 
   function formatARS(valor) {
     return '$' + valor.toLocaleString('es-AR');
@@ -168,9 +209,40 @@
     };
   }
 
+  function actualizarStockUI(key) {
+    const stockEl = document.getElementById('stock-' + key);
+    const cardEl = document.getElementById('card-' + key);
+    const s = STOCK[key];
+    const activo = ACTIVO[key];
+
+    if (stockEl) {
+      stockEl.classList.remove('is-low', 'is-out');
+      if (!activo || s === 0) {
+        stockEl.textContent = 'Sin stock';
+        stockEl.classList.add('is-out');
+        stockEl.hidden = false;
+      } else if (s !== null) {
+        if (s <= 5) {
+          stockEl.textContent = `¡Últimas ${s} u.!`;
+          stockEl.classList.add('is-low');
+        } else {
+          stockEl.textContent = `Stock: ${s} u.`;
+        }
+        stockEl.hidden = false;
+      } else {
+        stockEl.textContent = '';
+        stockEl.hidden = true;
+      }
+    }
+    if (cardEl) {
+      cardEl.classList.toggle('is-out-of-stock', !activo || s === 0);
+    }
+  }
+
   function actualizarUI() {
     const info = calcularTotales();
     const { totalJuguetes, totalPelotas, totalItems, tier, ahorro, totalGeneral } = info;
+    const topeAlcanzado = totalItems >= LIMITES.MAX_TOTAL_ORDER;
 
     ['P', 'M', 'G', 'GG'].forEach((k) => {
       const valEl = document.getElementById('val-' + k);
@@ -189,6 +261,13 @@
       if (hintEl) {
         hintEl.textContent = tier.pct > 0 ? `${tier.pct}% OFF` : 'x1 u.';
       }
+      actualizarStockUI(k);
+
+      const maxK = maxPermitidoPara(k);
+      const minusBtn = document.querySelector(`.js-qty-size[data-size="${k}"][data-delta="-1"]`);
+      const plusBtn = document.querySelector(`.js-qty-size[data-size="${k}"][data-delta="1"]`);
+      if (minusBtn) minusBtn.disabled = qty[k] <= 0;
+      if (plusBtn) plusBtn.disabled = qty[k] >= maxK || topeAlcanzado;
     });
 
     ['pelotaChica', 'pelotaGrande'].forEach((k) => {
@@ -198,6 +277,13 @@
       if (valEl) valEl.textContent = String(extras[k]);
       if (cardEl) cardEl.classList.toggle('product-has-qty', extras[k] > 0);
       if (priceEl) priceEl.textContent = formatARS(PRECIOS[k]);
+      actualizarStockUI(k);
+
+      const maxK = maxPermitidoPara(k);
+      const minusBtn = document.querySelector(`.js-qty-extra[data-extra="${k}"][data-delta="-1"]`);
+      const plusBtn = document.querySelector(`.js-qty-extra[data-extra="${k}"][data-delta="1"]`);
+      if (minusBtn) minusBtn.disabled = extras[k] <= 0;
+      if (plusBtn) plusBtn.disabled = extras[k] >= maxK || topeAlcanzado;
     });
 
     const packSurtidoEl = document.getElementById('packPrice-surtido');
@@ -209,6 +295,15 @@
     if (packVariadoEl) {
       const totalVariado = 8 * PRECIOS.P.off30 + 6 * PRECIOS.M.off30 + 4 * PRECIOS.G.off30 + 2 * PRECIOS.GG.off30;
       packVariadoEl.textContent = formatARS(totalVariado);
+    }
+
+    const packSurtidoBtn = document.getElementById('packBtn-surtido');
+    if (packSurtidoBtn) {
+      packSurtidoBtn.disabled = ['P', 'M', 'G', 'GG'].some((k) => maxPermitidoPara(k) === 0);
+    }
+    const packVariadoBtn = document.getElementById('packBtn-variado');
+    if (packVariadoBtn) {
+      packVariadoBtn.disabled = ['P', 'M', 'G', 'GG'].some((k) => maxPermitidoPara(k) === 0);
     }
 
     const cardBase = document.getElementById('tierCardBase');
@@ -261,13 +356,29 @@
   }
 
   function applyPack(packName) {
+    limpiarErrorFormulario();
     packSeleccionado = packName;
-    if (packName === 'Pack Surtido (x20)') {
-      Object.assign(qty, { P: 5, M: 5, G: 5, GG: 5 });
-    } else if (packName === 'Pack Variado (x20)') {
-      Object.assign(qty, { P: 8, M: 6, G: 4, GG: 2 });
+    const req = packName === 'Pack Surtido (x20)'
+      ? { P: 5, M: 5, G: 5, GG: 5 }
+      : { P: 8, M: 6, G: 4, GG: 2 };
+
+    let limitado = false;
+    ['P', 'M', 'G', 'GG'].forEach((k) => {
+      const maxK = maxPermitidoPara(k);
+      if (req[k] > maxK) limitado = true;
+      qty[k] = Math.min(req[k], maxK);
+    });
+
+    const totalPelotasActual = extras.pelotaChica + extras.pelotaGrande;
+    if (totalPelotasActual + qty.P + qty.M + qty.G + qty.GG > LIMITES.MAX_TOTAL_ORDER) {
+      extras.pelotaChica = 0;
+      extras.pelotaGrande = 0;
     }
+
     actualizarUI();
+    if (limitado) {
+      mostrarErrorFormulario('Ajustamos el pack según el stock disponible en este momento.');
+    }
     const orderForm = document.getElementById('orderForm');
     if (orderForm) orderForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
@@ -385,8 +496,14 @@
       } catch (_) {
         data = null;
       }
-      if (!response.ok || (data && data.result === 'error')) {
-        throw new Error((data && data.error) || 'No se pudo registrar en Google Sheets.');
+      if (data && data.result === 'error') {
+        const err = new Error(data.error || 'No se pudo registrar en Google Sheets.');
+        err.isBusinessError = true;
+        err.precios = data.precios || null;
+        throw err;
+      }
+      if (!response.ok) {
+        throw new Error('No se pudo registrar en Google Sheets.');
       }
       return Object.assign({ via: 'webhook' }, data || {});
     }
@@ -425,8 +542,21 @@
         const key = btn.getAttribute('data-size');
         const delta = Number(btn.getAttribute('data-delta') || 0);
         if (!key) return;
+        limpiarErrorFormulario();
+        if (delta > 0) {
+          const infoActual = calcularTotales();
+          if (infoActual.totalItems >= LIMITES.MAX_TOTAL_ORDER) {
+            mostrarErrorFormulario(`El máximo por pedido web es de ${LIMITES.MAX_TOTAL_ORDER} unidades. Para pedidos más grandes escribinos por WhatsApp.`);
+            return;
+          }
+          const maxK = maxPermitidoPara(key);
+          if (qty[key] >= maxK) {
+            mostrarErrorFormulario(maxK === 0 ? 'Sin stock disponible para ese producto.' : `Máximo disponible para este tamaño: ${maxK} u.`);
+            return;
+          }
+        }
         packSeleccionado = '';
-        qty[key] = Math.max(0, qty[key] + delta);
+        qty[key] = Math.max(0, Math.min(maxPermitidoPara(key), qty[key] + delta));
         actualizarUI();
       });
     });
@@ -436,7 +566,20 @@
         const key = btn.getAttribute('data-extra');
         const delta = Number(btn.getAttribute('data-delta') || 0);
         if (!key) return;
-        extras[key] = Math.max(0, extras[key] + delta);
+        limpiarErrorFormulario();
+        if (delta > 0) {
+          const infoActual = calcularTotales();
+          if (infoActual.totalItems >= LIMITES.MAX_TOTAL_ORDER) {
+            mostrarErrorFormulario(`El máximo por pedido web es de ${LIMITES.MAX_TOTAL_ORDER} unidades. Para pedidos más grandes escribinos por WhatsApp.`);
+            return;
+          }
+          const maxK = maxPermitidoPara(key);
+          if (extras[key] >= maxK) {
+            mostrarErrorFormulario(maxK === 0 ? 'Sin stock disponible para esa pelota.' : `Máximo disponible: ${maxK} u.`);
+            return;
+          }
+        }
+        extras[key] = Math.max(0, Math.min(maxPermitidoPara(key), extras[key] + delta));
         actualizarUI();
       });
     });
@@ -472,6 +615,8 @@
           form.hidden = false;
         }
         if (successEl) successEl.hidden = true;
+        limpiarErrorFormulario();
+        generarDesafioHumano();
         actualizarUI();
       });
     }
@@ -493,8 +638,69 @@
     if (orderForm) {
       orderForm.addEventListener('submit', async (e) => {
         e.preventDefault();
+        limpiarErrorFormulario();
+
+        const websiteHp = (document.getElementById('websiteHp')?.value || '').trim();
+        if (websiteHp !== '') {
+          return;
+        }
+
         const info = calcularTotales();
-        if (info.totalItems === 0) return;
+        if (info.totalItems === 0) {
+          mostrarErrorFormulario('Seleccioná al menos 1 juguete o pelota para continuar.');
+          return;
+        }
+        if (info.totalItems > LIMITES.MAX_TOTAL_ORDER) {
+          mostrarErrorFormulario(`El máximo por pedido web es de ${LIMITES.MAX_TOTAL_ORDER} unidades. Para pedidos mayores escribinos por WhatsApp.`);
+          return;
+        }
+
+        const excesoStock = ['P', 'M', 'G', 'GG'].some((k) => qty[k] > maxPermitidoPara(k)) ||
+          ['pelotaChica', 'pelotaGrande'].some((k) => extras[k] > maxPermitidoPara(k));
+        if (excesoStock) {
+          mostrarErrorFormulario('Alguna cantidad supera el stock disponible actual. Revisá tu carrito.');
+          return;
+        }
+
+        const cliente = (document.getElementById('cliente')?.value || '').trim();
+        if (cliente.length < 3 || !(/[a-zA-ZáéíóúÁÉÍÓÚñÑ]{2,}/.test(cliente))) {
+          mostrarErrorFormulario('Ingresá un nombre o tienda válido (al menos 3 letras).');
+          return;
+        }
+
+        const contacto = (document.getElementById('contacto')?.value || '').trim();
+        const digitosContacto = contacto.replace(/\D/g, '');
+        const esEmail = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(contacto);
+        const esTelefono = digitosContacto.length >= 8 && digitosContacto.length <= 15;
+        if (!esEmail && !esTelefono) {
+          mostrarErrorFormulario('Ingresá un WhatsApp (entre 8 y 15 dígitos) o un email válido.');
+          return;
+        }
+
+        const respuestaHumana = Number(document.getElementById('humanCheck')?.value);
+        if (respuestaHumana !== desafioHumano.expected) {
+          mostrarErrorFormulario(`La verificación rápida es incorrecta: cuánto es ${desafioHumano.a} + ${desafioHumano.b}.`);
+          const hc = document.getElementById('humanCheck');
+          if (hc) hc.focus();
+          return;
+        }
+
+        const confirmChk = document.getElementById('confirmRealOrder');
+        if (confirmChk && !confirmChk.checked) {
+          mostrarErrorFormulario('Marcá la casilla de confirmación antes de enviar tu pedido.');
+          return;
+        }
+
+        try {
+          const lastTs = Number(localStorage.getItem('vicky_last_order_ts') || '0');
+          const diffSeg = Math.floor((Date.now() - lastTs) / 1000);
+          if (lastTs > 0 && diffSeg < LIMITES.COOLDOWN_SECONDS) {
+            mostrarErrorFormulario(`Esperá ${LIMITES.COOLDOWN_SECONDS - diffSeg} segundos antes de enviar otro pedido.`);
+            return;
+          }
+        } catch (_) {
+          // Sin localStorage
+        }
 
         const listaExtras = [];
         if (extras.pelotaChica > 0) listaExtras.push(`${extras.pelotaChica} Pelota Chica/Med.`);
@@ -504,22 +710,36 @@
 
         const payload = {
           origen: 'mascotas_trapillo',
-          cliente: (document.getElementById('cliente')?.value || '').trim(),
-          contacto: (document.getElementById('contacto')?.value || '').trim(),
+          cliente: cliente,
+          contacto: contacto,
           tipoCombo: describirModalidad(info),
           cantP: qty.P,
           cantM: qty.M,
           cantG: qty.G,
           cantGG: qty.GG,
+          cantPelotaChica: extras.pelotaChica,
+          cantPelotaGrande: extras.pelotaGrande,
           adicionalesTexto: listaExtras.join(' | ') || 'Ninguno',
           montoAdicional: info.montoPelotas,
           totalEstimado: info.totalGeneral,
+          websiteHp: websiteHp,
         };
 
         setLoading(true);
         try {
           const resp = await enviarBackend(payload);
           setLoading(false);
+
+          try {
+            localStorage.setItem('vicky_last_order_ts', String(Date.now()));
+          } catch (_) {
+            // Sin localStorage
+          }
+
+          if (resp.precios) {
+            aplicarCatalogo(resp.precios);
+          }
+
           const resumen = construirResumenMascotas(payload, info, resp.pedidoId);
 
           const detalleDb = [
@@ -534,6 +754,11 @@
           );
         } catch (err) {
           setLoading(false);
+          if (err && err.isBusinessError) {
+            if (err.precios) aplicarCatalogo(err.precios);
+            mostrarErrorFormulario(err.message || 'No se pudo procesar el pedido. Revisá los datos e intentá de nuevo.');
+            return;
+          }
           const resumen = construirResumenMascotas(payload, info, '');
           alert('No se pudo registrar automáticamente (' + (err?.message || 'Error de conexión') + '). Igual podés enviarlo por WhatsApp.');
           mostrarExitoMascotas(
@@ -588,6 +813,50 @@
     }
   }
 
+  function aplicarCatalogo(p) {
+    if (!p || typeof p !== 'object') return;
+
+    ['P', 'M', 'G', 'GG'].forEach((k) => {
+      const item = p[k];
+      if (!item) return;
+      if (Number(item.base) > 0) {
+        PRECIOS[k].base = Number(item.base);
+        PRECIOS[k].off15 = Number(item.off15) > 0 ? Number(item.off15) : Math.round((PRECIOS[k].base * 0.85) / 50) * 50;
+        PRECIOS[k].off30 = Number(item.off30) > 0 ? Number(item.off30) : Math.round((PRECIOS[k].base * 0.70) / 50) * 50;
+      }
+      ACTIVO[k] = item.activo !== false;
+      STOCK[k] = (item.stock !== undefined && item.stock !== null && !isNaN(Number(item.stock)))
+        ? Math.max(0, Math.floor(Number(item.stock)))
+        : null;
+      qty[k] = Math.min(qty[k], maxPermitidoPara(k));
+
+      if (item.fotoUrl && (/^(https?:|img\/)/i).test(item.fotoUrl)) {
+        const imgEl = document.getElementById('img-' + k);
+        if (imgEl) imgEl.src = item.fotoUrl;
+      }
+    });
+
+    ['pelotaChica', 'pelotaGrande'].forEach((k) => {
+      const item = p[k];
+      if (!item) return;
+      if (Number(item.base) > 0) {
+        PRECIOS[k] = Number(item.base);
+      }
+      ACTIVO[k] = item.activo !== false;
+      STOCK[k] = (item.stock !== undefined && item.stock !== null && !isNaN(Number(item.stock)))
+        ? Math.max(0, Math.floor(Number(item.stock)))
+        : null;
+      extras[k] = Math.min(extras[k], maxPermitidoPara(k));
+
+      if (item.fotoUrl && (/^(https?:|img\/)/i).test(item.fotoUrl)) {
+        const imgEl = document.getElementById('img-' + k);
+        if (imgEl) imgEl.src = item.fotoUrl;
+      }
+    });
+
+    actualizarUI();
+  }
+
   async function cargarPreciosDesdeSheet() {
     if (!CONFIG.APPS_SCRIPT_WEBHOOK_URL) return;
     try {
@@ -598,31 +867,7 @@
       if (!res.ok) return;
       const data = await res.json();
       if (!data || data.status !== 'ok' || !data.precios) return;
-
-      const p = data.precios;
-      ['P', 'M', 'G', 'GG'].forEach((k) => {
-        if (p[k] && Number(p[k].base) > 0) {
-          PRECIOS[k].base = Number(p[k].base);
-          PRECIOS[k].off15 = Number(p[k].off15) > 0 ? Number(p[k].off15) : Math.round((PRECIOS[k].base * 0.85) / 50) * 50;
-          PRECIOS[k].off30 = Number(p[k].off30) > 0 ? Number(p[k].off30) : Math.round((PRECIOS[k].base * 0.70) / 50) * 50;
-        }
-        if (p[k] && p[k].fotoUrl && (/^(https?:|img\/)/i).test(p[k].fotoUrl)) {
-          const imgEl = document.getElementById('img-' + k);
-          if (imgEl) imgEl.src = p[k].fotoUrl;
-        }
-      });
-
-      ['pelotaChica', 'pelotaGrande'].forEach((k) => {
-        if (p[k] && Number(p[k].base) > 0) {
-          PRECIOS[k] = Number(p[k].base);
-        }
-        if (p[k] && p[k].fotoUrl && (/^(https?:|img\/)/i).test(p[k].fotoUrl)) {
-          const imgEl = document.getElementById('img-' + k);
-          if (imgEl) imgEl.src = p[k].fotoUrl;
-        }
-      });
-
-      actualizarUI();
+      aplicarCatalogo(data.precios);
     } catch (_) {
       // Mantiene los precios locales si Apps Script todavía no se actualizó o no hay red
     }
@@ -632,6 +877,7 @@
     initTabs();
     initLightbox();
     wireEvents();
+    generarDesafioHumano();
     actualizarUI();
     cargarPreciosDesdeSheet();
   });
