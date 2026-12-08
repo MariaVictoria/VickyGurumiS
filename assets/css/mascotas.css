@@ -42,7 +42,7 @@
 .section-mascotas h2 {
     margin: 0 0 8px;
     font-size: 28px;
-    color: var(--victoria-bg-navy);
+    color: var(--logo-cocoa);
 }
 
 .section-lead {
@@ -72,7 +72,7 @@
 .tier-card h3 {
     margin: 8px 0 6px;
     font-size: 20px;
-    color: var(--victoria-bg-navy);
+    color: var(--logo-cocoa);
 }
 
 .tier-card p {
@@ -140,7 +140,7 @@
     max-width: 520px;
     font-size: 15px;
     font-weight: 600;
-    color: var(--victoria-bg-navy);
+    color: var(--logo-cocoa);
     line-height: 1.5;
 }
 
@@ -213,7 +213,7 @@
 .product-card h3 {
     margin: 2px 0 6px;
     font-size: 18px;
-    color: var(--victoria-bg-navy);
+    color: var(--logo-cocoa);
 }
 
 .product-desc {
@@ -235,7 +235,7 @@
 .price-now {
     font-size: 20px;
     font-weight: 700;
-    color: var(--victoria-bg-navy);
+    color: var(--logo-cocoa);
 }
 
 .price-old {
@@ -286,7 +286,7 @@
 
 .qty-btn-minus {
     background: var(--victoria-cremita);
-    color: var(--victoria-bg-navy);
+    color: var(--logo-cocoa);
     border: 1px solid var(--victoria-salvia-light);
 }
 
@@ -298,7 +298,7 @@
     min-width: 34px;
     font-weight: 700;
     font-size: 16px;
-    color: var(--victoria-bg-navy);
+    color: var(--logo-cocoa);
 }
 
 /* ================= PACKS SUGERIDOS & EXTRAS ================= */
@@ -352,7 +352,7 @@
 .extra-body h3,
 .pack-card h3 {
     margin: 0 0 6px;
-    color: var(--victoria-bg-navy);
+    color: var(--logo-cocoa);
     font-size: 18px;
 }
 
@@ -427,7 +427,7 @@
 }
 
 .btn-pack:hover {
-    background: var(--victoria-card-slate);
+    background: var(--logo-cocoa-dark);
 }
 
 /* ================= CHECKOUT / RESUMEN ================= */
@@ -461,7 +461,7 @@
 .savings-hint {
     font-size: 14px;
     font-weight: 700;
-    color: var(--victoria-bg-navy);
+    color: var(--logo-cocoa);
 }
 
 .discount-badge {
@@ -512,7 +512,7 @@
     gap: 18px;
     flex-wrap: wrap;
     font-size: 14px;
-    color: var(--victoria-bg-navy);
+    color: var(--logo-cocoa);
 }
 
 .summary-saved {
@@ -535,7 +535,7 @@
 .summary-total-value {
     font-size: 26px;
     font-weight: 700;
-    color: var(--victoria-bg-navy);
+    color: var(--logo-cocoa);
 }
 
 .form-grid {
@@ -557,7 +557,7 @@
 .form-field label {
     font-size: 13.5px;
     font-weight: 700;
-    color: var(--victoria-bg-navy);
+    color: var(--logo-cocoa);
 }
 
 .form-field input,
@@ -570,7 +570,7 @@
     border: 1.5px solid var(--victoria-salvia-light);
     border-radius: 12px;
     background: var(--victoria-surface-light);
-    color: var(--victoria-bg-navy);
+    color: var(--logo-cocoa);
     transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
@@ -647,7 +647,7 @@
     font-family: 'Quicksand', sans-serif;
     font-size: 14px;
     line-height: 1.55;
-    color: var(--victoria-bg-navy);
+    color: var(--logo-cocoa);
     margin: 0 0 18px;
 }
 
@@ -680,7 +680,7 @@
 
 .btn-outline {
     background: var(--victoria-cremita);
-    color: var(--victoria-bg-navy);
+    color: var(--logo-cocoa);
     border: 1.5px solid var(--victoria-salvia-light);
 }
 
@@ -811,7 +811,7 @@
 
 .stock-pill.is-low {
     background: var(--victoria-cream-warm);
-    color: var(--victoria-bg-navy);
+    color: var(--logo-cocoa);
     border-color: var(--victoria-salvia-light);
 }
 
@@ -856,7 +856,7 @@
     gap: 8px;
     font-size: 13px;
     font-weight: 600;
-    color: var(--victoria-bg-navy);
+    color: var(--logo-cocoa);
     cursor: pointer;
     line-height: 1.4;
 }

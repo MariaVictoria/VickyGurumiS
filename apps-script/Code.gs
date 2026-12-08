@@ -580,6 +580,32 @@ function esVerdadero_(valor, valorPorDefecto) {
   return true;
 }
 
+function parsearNumero_(valor) {
+  if (typeof valor === 'number') {
+    return isFinite(valor) ? valor : 0;
+  }
+  if (valor === null || valor === undefined || typeof valor === 'boolean') return 0;
+  let s = String(valor).trim().replace(/\$/g, '').replace(/\s+/g, '');
+  if (!s) return 0;
+  if (!/^-?[\d.,]+$/.test(s)) return 0;
+  if (s.indexOf(',') !== -1 && s.indexOf('.') !== -1) {
+    s = s.replace(/\./g, '').replace(/,/g, '.');
+  } else if (s.indexOf(',') !== -1) {
+    s = s.replace(/,/g, '.');
+  } else if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) {
+    s = s.replace(/\./g, '');
+  }
+  const n = Number(s);
+  return isFinite(n) ? n : 0;
+}
+
+function esStockNumerico_(valor) {
+  if (valor === '' || valor === null || valor === undefined || typeof valor === 'boolean') return false;
+  if (typeof valor === 'number') return isFinite(valor);
+  const s = String(valor).trim().replace(/\$/g, '').replace(/\s+/g, '');
+  return /^-?[\d.,]+$/.test(s);
+}
+
 function leerPreciosDetalle_(ss) {
   const hoja = obtenerOCrearHojaPrecios_(ss);
   const cols = mapearColumnasPrecios_(hoja);
@@ -611,13 +637,13 @@ function leerPreciosDetalle_(ss) {
     if (!codigo) continue;
 
     const nombre = cols.producto ? (String(row[cols.producto - 1] || '').trim() || codigo) : codigo;
-    const base = cols.precio_base ? (Number(row[cols.precio_base - 1]) || 0) : 0;
-    const raw15 = cols.precio_15_off ? (Number(row[cols.precio_15_off - 1]) || 0) : 0;
-    const raw30 = cols.precio_30_off ? (Number(row[cols.precio_30_off - 1]) || 0) : 0;
+    const base = cols.precio_base ? parsearNumero_(row[cols.precio_base - 1]) : 0;
+    const raw15 = cols.precio_15_off ? parsearNumero_(row[cols.precio_15_off - 1]) : 0;
+    const raw30 = cols.precio_30_off ? parsearNumero_(row[cols.precio_30_off - 1]) : 0;
     const rawFoto = cols.foto_url ? String(row[cols.foto_url - 1] || '').trim() : '';
     const rawStockCell = cols.stock ? row[cols.stock - 1] : '';
-    const hasStock = rawStockCell !== '' && rawStockCell !== null && !isNaN(Number(rawStockCell));
-    const stock = hasStock ? Math.max(0, Math.floor(Number(rawStockCell))) : null;
+    const hasStock = esStockNumerico_(rawStockCell);
+    const stock = hasStock ? Math.max(0, Math.floor(parsearNumero_(rawStockCell))) : null;
     const activo = cols.activo ? esVerdadero_(row[cols.activo - 1], true) : true;
 
     const defaultDesc = codigo === 'P' || codigo === 'M' || codigo === 'G' || codigo === 'GG' || raw15 > 0 || raw30 > 0;
@@ -713,7 +739,7 @@ function leerPacksActivos_(ss) {
     }
     if (Object.keys(items).length === 0) continue;
 
-    const precioFijoRaw = cols.precio_fijo ? Number(row[cols.precio_fijo - 1]) || 0 : 0;
+    const precioFijoRaw = cols.precio_fijo ? parsearNumero_(row[cols.precio_fijo - 1]) : 0;
     packs.push({
       codigo: codigo || ('pack_' + (i + 1)),
       titulo: titulo,
@@ -784,10 +810,10 @@ function sincronizarFormulasPreciosYPacks_(ss) {
 
   const refP = function (filaCat, filaStk, cod, cat, etq, prod, desc, fallbackBase, fallback30, fallbackStk) {
     const pBase = hojaCatalogo ? `='Catálogo Visual'!E${filaCat}` : fallbackBase;
-    const p15 = hojaCatalogo ? `=ROUND('Catálogo Visual'!E${filaCat}*0.85/50,0)*50` : Math.round((fallbackBase * 0.85) / 50) * 50;
+    const p15 = hojaCatalogo ? '' : Math.round((fallbackBase * 0.85) / 50) * 50;
     const p30 = hojaCatalogo ? `='Catálogo Visual'!F${filaCat}` : fallback30;
     const stk = hojaStock ? `='Stock e Inventario'!G${filaStk}` : fallbackStk;
-    const act = hojaCatalogo ? `=IF('Catálogo Visual'!G${filaCat},"SI","NO")` : 'SI';
+    const act = hojaCatalogo ? `='Catálogo Visual'!G${filaCat}` : 'SI';
     return [cod, cat, etq, prod, desc, pBase, p15, p30, 'SI', stk, fotosPrevias[cod] || '', act];
   };
 
@@ -807,8 +833,8 @@ function sincronizarFormulasPreciosYPacks_(ss) {
 
   const hojaPacks = obtenerOCrearHojaPacks_(ss);
   const colsPacks = ['codigo', 'titulo', 'etiqueta', 'descripcion', 'items', 'precio_fijo', 'activo'];
-  const pParejo = hojaCombos ? `='Combos x20'!F11` : '';
-  const pComercial = hojaCombos ? `='Combos x20'!F12` : '';
+  const pParejo = hojaCombos ? `='Combos x20'!F11` : 75500;
+  const pComercial = hojaCombos ? `='Combos x20'!F12` : 61400;
   const filasPacks = [
     colsPacks,
     ['pack_surtido', 'Mix Parejo (x20)', '30% OFF aplicado', '5 de cada tamaño (equilibrado: 5 Pequeños + 5 Medianos + 5 Grandes + 5 Gigantes).', 'P:5, M:5, G:5, GG:5', pParejo, 'SI'],
@@ -848,6 +874,10 @@ function probarConexionYCrearDB() {
   const carpeta = obtenerOCrearCarpetaDrive_();
   inicializarArchivosDrive_(carpeta);
 
+  const detalle = leerPreciosDetalle_(ss);
+  const packs = leerPacksActivos_(ss);
+  const resumenPrecios = detalle.catalogo.map((p) => p.codigo + ': $' + p.base + ' (stk ' + p.stock + ')');
+
   const resumen = {
     ok: true,
     spreadsheet: ss.getName(),
@@ -855,6 +885,10 @@ function probarConexionYCrearDB() {
     gid: hoja.getSheetId(),
     hojaPrecios: PRECIOS_SHEET_NAME,
     hojaPacks: PACKS_SHEET_NAME,
+    productosActivos: detalle.catalogo.length,
+    packsActivos: packs.length,
+    resumenPrecios: resumenPrecios,
+    adminTokenConfigurado: Boolean(PropertiesService.getScriptProperties().getProperty('ADMIN_TOKEN')),
     driveFolder: carpeta.getName(),
     driveUrl: carpeta.getUrl(),
   };
@@ -1034,11 +1068,15 @@ function adminPullDatos_(datos) {
   if (!auth.ok) return { result: 'error', error: auth.error };
 
   const ss = abrirSpreadsheet_();
+  const tz = ss.getSpreadsheetTimeZone();
+  const hojaMayorista = obtenerHojaMayorista_(ss);
+  const nombreHojaMayorista = hojaMayorista.getName();
   const detalle = leerPreciosDetalle_(ss);
   const packs = leerPacksActivos_(ss);
 
   const logSheet = ss.getSheetByName(DB_LOG_SHEET_NAME);
   const pedidos = [];
+  const filasMayoristaEnLog = {};
   if (logSheet && logSheet.getLastRow() >= 2) {
     const vals = logSheet.getRange(2, 1, logSheet.getLastRow() - 1, 11).getValues();
     for (let i = 0; i < vals.length; i++) {
@@ -1050,6 +1088,11 @@ function adminPullDatos_(datos) {
       } catch (_) {
         parsed = {};
       }
+      const hojaDest = String(row[7] || '');
+      const filaDest = Number(row[8]) || 0;
+      if (hojaDest === nombreHojaMayorista && filaDest > 0) {
+        filasMayoristaEnLog[filaDest] = true;
+      }
       pedidos.push({
         pedidoId: String(row[0] || '').trim(),
         fechaIso: String(row[1] || ''),
@@ -1057,11 +1100,56 @@ function adminPullDatos_(datos) {
         cliente: String(row[3] || ''),
         contacto: String(row[4] || ''),
         detalle: String(row[5] || ''),
-        totalEstimado: Number(row[6]) || 0,
-        hojaDestino: String(row[7] || ''),
-        filaDestino: Number(row[8]) || 0,
+        totalEstimado: parsearNumero_(row[6]),
+        hojaDestino: hojaDest,
+        filaDestino: filaDest,
         estado: String(row[9] || 'Pendiente'),
         payload: parsed,
+      });
+    }
+  }
+
+  // Leer también filas existentes cargadas manualmente en Pedidos Clientes (B8:O200+)
+  const maxRowM = Math.max(200, hojaMayorista.getLastRow());
+  if (maxRowM >= 8) {
+    const valsM = hojaMayorista.getRange(8, 2, maxRowM - 7, 14).getValues();
+    for (let i = 0; i < valsM.length; i++) {
+      const row = valsM[i];
+      const filaNum = 8 + i;
+      if (filasMayoristaEnLog[filaNum]) continue;
+      const clienteM = String(row[1] || '').trim();
+      if (!clienteM) continue;
+
+      const fechaRaw = row[0];
+      const fechaFmt = fechaRaw instanceof Date
+        ? Utilities.formatDate(fechaRaw, tz, 'yyyy-MM-dd')
+        : String(fechaRaw || '').trim();
+      const partesCant = [];
+      if (parsearNumero_(row[4]) > 0) partesCant.push('P:' + parsearNumero_(row[4]));
+      if (parsearNumero_(row[5]) > 0) partesCant.push('M:' + parsearNumero_(row[5]));
+      if (parsearNumero_(row[6]) > 0) partesCant.push('G:' + parsearNumero_(row[6]));
+      if (parsearNumero_(row[7]) > 0) partesCant.push('GG:' + parsearNumero_(row[7]));
+      const extrasM = String(row[8] || '').trim();
+      const detalleM = [
+        String(row[3] || '').trim(),
+        partesCant.join(' '),
+        extrasM && extrasM !== 'Ninguno' ? extrasM : '',
+      ].filter(Boolean).join(' | ');
+      const totalN = parsearNumero_(row[12]);
+      const totalEst = totalN > 0 ? totalN : (parsearNumero_(row[11]) + parsearNumero_(row[9]));
+
+      pedidos.push({
+        pedidoId: 'EXCEL-F' + filaNum,
+        fechaIso: fechaFmt,
+        origen: 'excel_pedidos_clientes',
+        cliente: clienteM,
+        contacto: String(row[2] || '').trim(),
+        detalle: detalleM,
+        totalEstimado: totalEst,
+        hojaDestino: nombreHojaMayorista,
+        filaDestino: filaNum,
+        estado: String(row[13] || 'Pendiente').trim() || 'Pendiente',
+        payload: {},
       });
     }
   }
@@ -1074,6 +1162,18 @@ function adminPullDatos_(datos) {
     packs: packs,
     pedidos: pedidos,
   };
+}
+
+function adminSincronizarExcel_(datos) {
+  const auth = validarAdminToken_(datos.adminToken);
+  if (!auth.ok) return { result: 'error', error: auth.error };
+  const ss = abrirSpreadsheet_();
+  sincronizarFormulasPreciosYPacks_(ss);
+  const res = adminPullDatos_(datos);
+  if (res && res.result === 'success') {
+    res.sincronizado = true;
+  }
+  return res;
 }
 
 function obtenerOCrearCarpetaFotos_() {
@@ -1265,6 +1365,16 @@ function adminActualizarEstadoPedido_(datos) {
   }
 
   const ss = abrirSpreadsheet_();
+  const matchExcel = pedidoId.match(/^EXCEL-F(\d+)$/);
+  if (matchExcel) {
+    const filaNum = Number(matchExcel[1]);
+    if (filaNum >= 8) {
+      const hojaMayorista = obtenerHojaMayorista_(ss);
+      hojaMayorista.getRange(filaNum, 15).setValue(nuevoEstado);
+      return { result: 'success', actualizado: true, pedidoId: pedidoId, estado: nuevoEstado };
+    }
+  }
+
   const logSheet = ss.getSheetByName(DB_LOG_SHEET_NAME);
   let actualizado = false;
   if (logSheet && logSheet.getLastRow() >= 2) {
@@ -1302,6 +1412,9 @@ function doPost(e) {
     }
     if (action === 'admin_pull') {
       return jsonResponse_(adminPullDatos_(datos));
+    }
+    if (action === 'admin_sync_excel') {
+      return jsonResponse_(adminSincronizarExcel_(datos));
     }
     if (action === 'admin_order_status') {
       return jsonResponse_(adminActualizarEstadoPedido_(datos));
