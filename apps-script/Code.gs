@@ -33,6 +33,8 @@ const FOTOS_CLIENTES_SHEET_NAME = 'Fotos_Clientes';
 const CONFIG_TIENDA_SHEET_NAME = 'Config_Tienda';
 const MIN_DEMORA_DIAS_HABILES = 7;
 const DEFAULT_TIENDA_EMAIL = 'victoriaurcola@gmail.com';
+const DEFAULT_TIENDA_WHATSAPP = '5493512182548';
+const DEFAULT_TIENDA_WHATSAPP_DISPLAY = '+54 9 351 218-2548';
 
 const DRIVE_DB_FOLDER_NAME = 'VickyGurumiS_BaseDatos';
 const DRIVE_FOTOS_FOLDER_NAME = 'fotos_catalogo';
@@ -327,6 +329,10 @@ function enviarEmailsPedido_(registro, detalleItems, configTienda) {
       return '• ' + it.cantidad + 'x ' + it.nombre + ': $' + Math.round(it.subtotal).toLocaleString('es-AR');
     });
     const totalFmt = '$' + Math.round(Number(registro.totalEstimado) || 0).toLocaleString('es-AR');
+    const waTextoComprobante =
+      'Hola Vicky! Realicé el pago de mi pedido #' + registro.pedidoId +
+      ' (' + registro.cliente + ' · Total ' + totalFmt + '). Adjunto el comprobante por acá 🐾';
+    const waTiendaUrl = 'https://wa.me/' + DEFAULT_TIENDA_WHATSAPP + '?text=' + encodeURIComponent(waTextoComprobante);
 
     const lineasPagoTxt = [];
     if (datosPago) {
@@ -336,10 +342,10 @@ function enviarEmailsPedido_(registro, detalleItems, configTienda) {
       if (datosPago.titular) lineasPagoTxt.push('• Titular: ' + datosPago.titular);
       if (datosPago.entidad) lineasPagoTxt.push('• Entidad: ' + datosPago.entidad);
       lineasPagoTxt.push('• Importe a transferir: ' + totalFmt);
-      lineasPagoTxt.push('• Paso siguiente: Reenviá tu pedido y adjuntá el comprobante por WhatsApp para imputar el pago y comenzar la elaboración.');
+      lineasPagoTxt.push('• Paso siguiente: Enviá tu comprobante al WhatsApp ' + DEFAULT_TIENDA_WHATSAPP_DISPLAY + ' tocando acá: ' + waTiendaUrl);
     } else {
       lineasPagoTxt.push('CÓMO SEGUIR CON EL PAGO:');
-      lineasPagoTxt.push('• Reenvianos este pedido por WhatsApp (es gratis desde la web) para recibir el link / alias de pago y luego adjuntá el comprobante.');
+      lineasPagoTxt.push('• Reenvianos este pedido al WhatsApp ' + DEFAULT_TIENDA_WHATSAPP_DISPLAY + ' tocando acá: ' + waTiendaUrl);
     }
 
     const textoCliente = [
@@ -381,12 +387,14 @@ function enviarEmailsPedido_(registro, detalleItems, configTienda) {
           (datosPago.cbu ? '<p style="margin:0 0 4px;"><strong>CBU / CVU:</strong> ' + esc(datosPago.cbu) + '</p>' : '') +
           (datosPago.titular ? '<p style="margin:0 0 4px;"><strong>Titular:</strong> ' + esc(datosPago.titular) + '</p>' : '') +
           (datosPago.entidad ? '<p style="margin:0 0 4px;"><strong>Entidad:</strong> ' + esc(datosPago.entidad) + '</p>' : '') +
-          '<p style="margin:6px 0 0;">📎 Una vez abonado, <strong>adjuntá el comprobante al enviar el pedido por WhatsApp</strong> para comenzar a prepararlo.</p>' +
+          '<p style="margin:8px 0 6px;">📎 Una vez abonado, enviá tu comprobante por WhatsApp al <strong>' + esc(DEFAULT_TIENDA_WHATSAPP_DISPLAY) + '</strong>:</p>' +
+          '<p style="margin:4px 0 0;"><a href="' + esc(waTiendaUrl) + '" style="display:inline-block;background:#25D366;color:#FFFFFF;font-weight:700;text-decoration:none;padding:11px 18px;border-radius:10px;">💬 Enviar comprobante por WhatsApp</a></p>' +
         '</div>';
     } else {
       pagoHtml =
         '<div style="background:#FCEEF1;border:1px solid #E27387;border-radius:10px;padding:12px 14px;margin:14px 0;">' +
-          '<p style="margin:0;"><strong>💳 Pago:</strong> Reenvianos el pedido por WhatsApp para recibir el link/datos de pago y adjuntarnos el comprobante.</p>' +
+          '<p style="margin:0 0 6px;"><strong>💳 Pago:</strong> Reenvianos el pedido por WhatsApp al <strong>' + esc(DEFAULT_TIENDA_WHATSAPP_DISPLAY) + '</strong> para recibir el link/datos de pago y adjuntarnos el comprobante.</p>' +
+          '<p style="margin:4px 0 0;"><a href="' + esc(waTiendaUrl) + '" style="display:inline-block;background:#25D366;color:#FFFFFF;font-weight:700;text-decoration:none;padding:11px 18px;border-radius:10px;">💬 Enviar comprobante por WhatsApp</a></p>' +
         '</div>';
     }
     const htmlCliente =

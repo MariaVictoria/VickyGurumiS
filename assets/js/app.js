@@ -161,6 +161,9 @@
     }
   }
 
+  const LAST_CONFIRMED_ORDER_KEY = 'vg_ultimo_pedido_confirmado';
+  const LAST_CONFIRMED_ORDER_TTL_MS = 24 * 60 * 60 * 1000;
+
   function guardarRespaldoLocal(registro) {
     try {
       const key = 'vicky_gurumis_pedidos_local';
@@ -170,6 +173,59 @@
     } catch (_) {
       // Sin almacenamiento local disponible
     }
+  }
+
+  function guardarUltimoPedidoConfirmado(data) {
+    try {
+      const payload = Object.assign({ savedAt: Date.now() }, data || {});
+      localStorage.setItem(LAST_CONFIRMED_ORDER_KEY, JSON.stringify(payload));
+    } catch (_) {
+      // Sin almacenamiento local disponible
+    }
+  }
+
+  function leerUltimoPedidoConfirmado() {
+    try {
+      const raw = localStorage.getItem(LAST_CONFIRMED_ORDER_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || !parsed.resumenTexto || !parsed.savedAt) {
+        localStorage.removeItem(LAST_CONFIRMED_ORDER_KEY);
+        return null;
+      }
+      if ((Date.now() - Number(parsed.savedAt)) > LAST_CONFIRMED_ORDER_TTL_MS) {
+        localStorage.removeItem(LAST_CONFIRMED_ORDER_KEY);
+        return null;
+      }
+      return parsed;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function actualizarBannerUltimoPedido() {
+    const banner = document.getElementById('pendingOrderBanner');
+    const codeEl = document.getElementById('pendingOrderCode');
+    if (!banner) return;
+    const ultimo = leerUltimoPedidoConfirmado();
+    if (!ultimo) {
+      banner.hidden = true;
+      if (codeEl) codeEl.textContent = '';
+      return;
+    }
+    if (codeEl) {
+      codeEl.textContent = ultimo.pedidoId ? `#${ultimo.pedidoId}` : 'reciente';
+    }
+    banner.hidden = false;
+  }
+
+  function limpiarUltimoPedidoConfirmado() {
+    try {
+      localStorage.removeItem(LAST_CONFIRMED_ORDER_KEY);
+    } catch (_) {
+      // Sin almacenamiento local disponible
+    }
+    actualizarBannerUltimoPedido();
   }
 
   const TRAMOS_DESCUENTO = [
@@ -1115,6 +1171,8 @@
     if (waBtn) waBtn.setAttribute('href', buildWhatsAppUrl(resumenTexto));
     if (formEl) formEl.hidden = true;
     if (successEl) successEl.hidden = false;
+    const modalCard = document.querySelector('#checkoutModal .modal-card');
+    if (modalCard) modalCard.scrollTop = 0;
     refreshIcons();
   }
 
@@ -1947,7 +2005,40 @@
     const modalOverlay = document.getElementById('checkoutModal');
     if (modalOverlay) {
       modalOverlay.addEventListener('click', (e) => {
-        if (e.target === modalOverlay) closeCheckoutModal();
+        if (e.target !== modalOverlay) return;
+        const successEl = document.getElementById('successScreen');
+        if (successEl && !successEl.hidden) return;
+        closeCheckoutModal();
+      });
+    }
+
+    const reopenPendingBtn = document.getElementById('reopenPendingOrderBtn');
+    if (reopenPendingBtn) {
+      reopenPendingBtn.addEventListener('click', () => {
+        const ultimo = leerUltimoPedidoConfirmado();
+        if (!ultimo) {
+          actualizarBannerUltimoPedido();
+          return;
+        }
+        const modal = document.getElementById('checkoutModal');
+        if (!modal) return;
+        limpiarErrorFormulario();
+        modal.classList.add('is-open');
+        modal.setAttribute('aria-hidden', 'false');
+        mostrarExitoMascotas(
+          ultimo.resumenTexto,
+          ultimo.titulo || '✅ ¡Pedido registrado con éxito!',
+          ultimo.bajada || '',
+          ultimo.emailNota || '',
+          ultimo.datosPago || null
+        );
+      });
+    }
+
+    const dismissPendingBtn = document.getElementById('dismissPendingOrderBtn');
+    if (dismissPendingBtn) {
+      dismissPendingBtn.addEventListener('click', () => {
+        limpiarUltimoPedidoConfirmado();
       });
     }
 
@@ -1984,6 +2075,7 @@
         }
         if (successEl) successEl.hidden = true;
         limpiarErrorFormulario();
+        limpiarUltimoPedidoConfirmado();
         closeCheckoutModal();
         actualizarUI();
       });
@@ -2104,19 +2196,27 @@
           closeCartSidebar(false);
           actualizarUI();
 
-          const detalleDb = [
-            resp.fila ? `Registro #${resp.fila}` : '',
-            resp.driveOk ? `Drive DB (${resp.driveFolder})` : '',
-          ].filter(Boolean).join(' · ');
-
           const emailNota = resp.emailClienteEnviado
             ? `📧 Te enviamos copia con los datos de pago a ${clienteEmail} (y a nuestra tienda). Tocá el botón verde para enviar el pedido y adjuntar el comprobante por WhatsApp.`
-            : `Tocá el botón verde para enviar tu pedido y adjuntar el comprobante por WhatsApp.`;
+            : `Tocá el botón verde para enviar tu pedido y adjuntar el comprobante por WhatsApp al +54 9 351 218-2548.`;
+
+          const tituloExito = '✅ ¡Pedido registrado con éxito!';
+          const bajadaExito = `Tu pedido${resp.pedidoId ? ` #${resp.pedidoId}` : ''} quedó guardado. Demora estimada: ${Math.max(7, Number(configTienda.demoraDiasHabiles) || 7)} días hábiles contados desde la imputación del pago (si está antes, ¡te avisamos!).`;
+
+          guardarUltimoPedidoConfirmado({
+            pedidoId: resp.pedidoId || '',
+            resumenTexto: resumen,
+            titulo: tituloExito,
+            bajada: bajadaExito,
+            emailNota,
+            datosPago: resp.datosPago || null,
+          });
+          actualizarBannerUltimoPedido();
 
           mostrarExitoMascotas(
             resumen,
-            '✅ ¡Pedido registrado con éxito!',
-            `Tu pedido quedó guardado${detalleDb ? ` (${detalleDb})` : ''}. Demora estimada: ${Math.max(7, Number(configTienda.demoraDiasHabiles) || 7)} días hábiles contados desde la imputación del pago (si está antes, ¡te avisamos!).`,
+            tituloExito,
+            bajadaExito,
             emailNota,
             resp.datosPago || null
           );
@@ -2336,6 +2436,7 @@
     refreshIcons();
     initLightbox();
     wireEvents();
+    actualizarBannerUltimoPedido();
     actualizarUI();
     cargarCatalogoDesdeSheet();
   });

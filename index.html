@@ -48,7 +48,7 @@
     href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap"
     rel="stylesheet">
   <script src="https://unpkg.com/lucide@latest"></script>
-  <link rel="stylesheet" href="assets/css/mascotas.css?v=16">
+  <link rel="stylesheet" href="assets/css/mascotas.css?v=17">
 </head>
 
 <body>
@@ -101,6 +101,17 @@
         <span>Elaboración artesanal a pedido: demora estimada actual de <strong id="demoraDiasLabel">7 días hábiles</strong> (mínimo 7 días hábiles) contados desde la imputación del pago. Si tu pedido está listo antes, ¡te avisamos!</span>
       </div>
     </section>
+
+    <div id="pendingOrderBanner" class="pending-order-banner" role="region" aria-label="Último pedido confirmado" hidden>
+      <div class="pending-order-info">
+        <strong>📌 Tenés tu pedido <span id="pendingOrderCode"></span> confirmado</strong>
+        <span>¿Ya hiciste la transferencia? Tocá para volver a ver el alias o enviar el comprobante al WhatsApp <strong>+54 9 351 218-2548</strong>.</span>
+      </div>
+      <div class="pending-order-actions">
+        <button id="reopenPendingOrderBtn" type="button" class="btn-checkout pending-order-open-btn">Ver datos y enviar comprobante</button>
+        <button id="dismissPendingOrderBtn" type="button" class="modal-close-btn" aria-label="Ocultar aviso de pedido">×</button>
+      </div>
+    </div>
 
     <div class="store-layout">
       <aside id="leftFilterSidebar" class="left-sidebar" aria-label="Ordenar y navegar catálogo">
@@ -416,7 +427,7 @@
             <button id="copyAliasBtn" type="button" class="btn-outline payment-copy-btn" hidden>📋 Copiar Alias</button>
           </div>
           <ul id="paymentDetailsList" class="payment-details-list"></ul>
-          <p class="payment-receipt-hint">📎 Adjuntá tu comprobante al enviar el pedido por WhatsApp. ¡Si tu pedido está listo antes de los días estimados, te avisamos!</p>
+          <p class="payment-receipt-hint">📎 Enviá tu comprobante al WhatsApp <strong>+54 9 351 218-2548</strong> (también te dejamos el botón directo de WhatsApp en tu email por si se cierra esta página). ¡Si tu pedido está listo antes de los días estimados, te avisamos!</p>
         </div>
         <pre id="orderReceipt" class="order-receipt"></pre>
         <div class="success-actions">
@@ -456,7 +467,7 @@
   <canvas id="confettiCanvas" class="confetti-canvas" aria-hidden="true" hidden></canvas>
   <div id="discountCelebration" class="discount-celebration" role="status" aria-live="polite" hidden></div>
 
-  <script src="assets/js/app.js?v=16"></script>
+  <script src="assets/js/app.js?v=17"></script>
 </body>
 
 </html>
