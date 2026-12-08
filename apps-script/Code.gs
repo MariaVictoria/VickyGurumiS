@@ -27,10 +27,13 @@ const CONSULTAS_SHEET_NAME = 'Consultas VickyGurumiS';
 const DB_LOG_SHEET_NAME = 'BaseDatos_Log';
 const PRECIOS_SHEET_NAME = 'Precios Web';
 const PACKS_SHEET_NAME = 'Packs Web';
+const STOCK_MAESTRO_SHEET_NAME = 'Stock_Maestro';
+const MATERIA_PRIMA_SHEET_NAME = 'Materia_Prima';
 
 const DRIVE_DB_FOLDER_NAME = 'VickyGurumiS_BaseDatos';
 const DRIVE_DB_JSON_NAME = 'base_datos_pedidos.json';
 const DRIVE_DB_CSV_NAME = 'base_datos_pedidos.csv';
+const DRIVE_CATALOGO_JSON_NAME = 'catalogo_backup.json';
 
 function jsonResponse_(payload) {
   return ContentService
@@ -858,12 +861,270 @@ function probarConexionYCrearDB() {
   return resumen;
 }
 
+function configurarTokenAdmin(nuevoToken) {
+  const token = String(nuevoToken || '').trim();
+  if (token.length < 8) {
+    throw new Error('Usá un ADMIN_TOKEN de al menos 8 caracteres.');
+  }
+  PropertiesService.getScriptProperties().setProperty('ADMIN_TOKEN', token);
+  Logger.log('ADMIN_TOKEN guardado en PropertiesService.');
+  return { ok: true };
+}
+
+function validarAdminToken_(tokenRecibido) {
+  const esperado = String(PropertiesService.getScriptProperties().getProperty('ADMIN_TOKEN') || '').trim();
+  if (!esperado) {
+    return {
+      ok: false,
+      error: 'ADMIN_TOKEN no configurado en Google Apps Script. Ejecutá configurarTokenAdmin("tu-token") desde Apps Script.',
+    };
+  }
+  const actual = String(tokenRecibido || '').trim();
+  if (!actual || actual !== esperado) {
+    return { ok: false, error: 'Token de administrador inválido o no autorizado.' };
+  }
+  return { ok: true };
+}
+
+function guardarCatalogoDriveBackup_(payload) {
+  const carpeta = obtenerOCrearCarpetaDrive_();
+  const content = JSON.stringify({
+    actualizado: new Date().toISOString(),
+    spreadsheetId: SPREADSHEET_ID,
+    productos: payload.productos || [],
+    packs: payload.packs || [],
+    materiaPrima: payload.materiaPrima || [],
+  }, null, 2);
+  const files = carpeta.getFilesByName(DRIVE_CATALOGO_JSON_NAME);
+  if (files.hasNext()) {
+    files.next().setContent(content);
+  } else {
+    carpeta.createFile(DRIVE_CATALOGO_JSON_NAME, content, MimeType.PLAIN_TEXT);
+  }
+  return { folderName: carpeta.getName(), fileName: DRIVE_CATALOGO_JSON_NAME };
+}
+
+function adminSyncCatalogo_(datos) {
+  const auth = validarAdminToken_(datos.adminToken);
+  if (!auth.ok) return { result: 'error', error: auth.error };
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const ss = abrirSpreadsheet_();
+    const productos = Array.isArray(datos.productos) ? datos.productos : [];
+    const packs = Array.isArray(datos.packs) ? datos.packs : [];
+    const materiaPrima = Array.isArray(datos.materiaPrima) ? datos.materiaPrima : [];
+
+    // 1. Precios Web (12 columnas, valores numéricos puros)
+    const hojaPrecios = obtenerOCrearHojaPrecios_(ss);
+    const colsPrecios = [
+      'codigo', 'categoria', 'etiqueta', 'producto', 'descripcion',
+      'precio_base', 'precio_15_off', 'precio_30_off', 'aplica_descuento',
+      'stock', 'foto_url', 'activo',
+    ];
+    const filasPrecios = [colsPrecios];
+    const filasStock = [[
+      'codigo', 'producto', 'peso_gr', 'stock_fisico',
+      'stock_reservado', 'stock_disponible', 'stock_minimo', 'estado',
+    ]];
+
+    for (let i = 0; i < productos.length; i++) {
+      const p = productos[i] || {};
+      const stockFis = Math.max(0, Math.floor(Number(p.stock_fisico) || 0));
+      const stockRes = Math.max(0, Math.floor(Number(p.stock_reservado) || 0));
+      const stockDisp = Math.max(0, stockFis - stockRes);
+      const stockMin = Math.max(0, Math.floor(Number(p.stock_minimo) || 0));
+      const estadoStk = stockDisp === 0 ? 'Sin stock' : (stockDisp <= stockMin ? 'Stock Crítico' : 'OK');
+
+      filasPrecios.push([
+        String(p.codigo || '').trim(),
+        String(p.categoria || '').trim(),
+        String(p.etiqueta || '').trim(),
+        String(p.nombre || p.producto || '').trim(),
+        String(p.descripcion || '').trim(),
+        Number(p.precio_base) || 0,
+        Number(p.precio_15_off) || 0,
+        Number(p.precio_30_off) || 0,
+        p.aplica_descuento === false ? 'NO' : 'SI',
+        stockDisp,
+        String(p.foto_url || '').trim(),
+        p.activo === false ? 'NO' : 'SI',
+      ]);
+
+      filasStock.push([
+        String(p.codigo || '').trim(),
+        String(p.nombre || p.producto || '').trim(),
+        Number(p.peso_gr) || 0,
+        stockFis,
+        stockRes,
+        stockDisp,
+        stockMin,
+        estadoStk,
+      ]);
+    }
+    hojaPrecios.clearContents();
+    hojaPrecios.getRange(1, 1, filasPrecios.length, colsPrecios.length).setValues(filasPrecios);
+    hojaPrecios.setFrozenRows(1);
+
+    // 2. Stock_Maestro
+    const hojaStockM = obtenerOCrearHoja_(ss, STOCK_MAESTRO_SHEET_NAME, filasStock[0]);
+    hojaStockM.clearContents();
+    hojaStockM.getRange(1, 1, filasStock.length, 8).setValues(filasStock);
+    hojaStockM.setFrozenRows(1);
+
+    // 3. Packs Web
+    const hojaPacks = obtenerOCrearHojaPacks_(ss);
+    const colsPacks = ['codigo', 'titulo', 'etiqueta', 'descripcion', 'items', 'precio_fijo', 'activo'];
+    const filasPacks = [colsPacks];
+    for (let i = 0; i < packs.length; i++) {
+      const pk = packs[i] || {};
+      filasPacks.push([
+        String(pk.codigo || '').trim(),
+        String(pk.titulo || '').trim(),
+        String(pk.etiqueta || '').trim(),
+        String(pk.descripcion || '').trim(),
+        String(pk.items || '').trim(),
+        pk.precio_fijo !== null && pk.precio_fijo !== '' && Number(pk.precio_fijo) > 0 ? Number(pk.precio_fijo) : '',
+        pk.activo === false ? 'NO' : 'SI',
+      ]);
+    }
+    hojaPacks.clearContents();
+    hojaPacks.getRange(1, 1, filasPacks.length, colsPacks.length).setValues(filasPacks);
+    hojaPacks.setFrozenRows(1);
+
+    // 4. Materia_Prima
+    const colsMp = ['nombre', 'stock_gramos', 'stock_minimo_gramos'];
+    const filasMp = [colsMp];
+    for (let i = 0; i < materiaPrima.length; i++) {
+      const mp = materiaPrima[i] || {};
+      filasMp.push([
+        String(mp.nombre || '').trim(),
+        Math.max(0, Math.floor(Number(mp.stock_gramos) || 0)),
+        Math.max(0, Math.floor(Number(mp.stock_minimo_gramos) || 0)),
+      ]);
+    }
+    const hojaMp = obtenerOCrearHoja_(ss, MATERIA_PRIMA_SHEET_NAME, colsMp);
+    hojaMp.clearContents();
+    hojaMp.getRange(1, 1, filasMp.length, 3).setValues(filasMp);
+    hojaMp.setFrozenRows(1);
+
+    // 5. Respaldo JSON en Google Drive
+    const driveRes = guardarCatalogoDriveBackup_({
+      productos: productos,
+      packs: packs,
+      materiaPrima: materiaPrima,
+    });
+
+    return {
+      result: 'success',
+      productosSincronizados: productos.length,
+      packsSincronizados: packs.length,
+      materiaPrimaSincronizada: materiaPrima.length,
+      drive: driveRes,
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function adminPullDatos_(datos) {
+  const auth = validarAdminToken_(datos.adminToken);
+  if (!auth.ok) return { result: 'error', error: auth.error };
+
+  const ss = abrirSpreadsheet_();
+  const detalle = leerPreciosDetalle_(ss);
+  const packs = leerPacksActivos_(ss);
+
+  const logSheet = ss.getSheetByName(DB_LOG_SHEET_NAME);
+  const pedidos = [];
+  if (logSheet && logSheet.getLastRow() >= 2) {
+    const vals = logSheet.getRange(2, 1, logSheet.getLastRow() - 1, 11).getValues();
+    for (let i = 0; i < vals.length; i++) {
+      const row = vals[i];
+      if (!row[0]) continue;
+      let parsed = null;
+      try {
+        parsed = JSON.parse(String(row[10] || '{}'));
+      } catch (_) {
+        parsed = {};
+      }
+      pedidos.push({
+        pedidoId: String(row[0] || '').trim(),
+        fechaIso: String(row[1] || ''),
+        origen: String(row[2] || ''),
+        cliente: String(row[3] || ''),
+        contacto: String(row[4] || ''),
+        detalle: String(row[5] || ''),
+        totalEstimado: Number(row[6]) || 0,
+        hojaDestino: String(row[7] || ''),
+        filaDestino: Number(row[8]) || 0,
+        estado: String(row[9] || 'Pendiente'),
+        payload: parsed,
+      });
+    }
+  }
+
+  return {
+    result: 'success',
+    catalogo: detalle.catalogo,
+    packs: packs,
+    pedidos: pedidos,
+  };
+}
+
+function adminActualizarEstadoPedido_(datos) {
+  const auth = validarAdminToken_(datos.adminToken);
+  if (!auth.ok) return { result: 'error', error: auth.error };
+
+  const pedidoId = String(datos.pedidoId || '').trim();
+  const nuevoEstado = String(datos.estado || '').trim();
+  if (!pedidoId || !nuevoEstado) {
+    return { result: 'error', error: 'Faltan pedidoId o estado.' };
+  }
+
+  const ss = abrirSpreadsheet_();
+  const logSheet = ss.getSheetByName(DB_LOG_SHEET_NAME);
+  let actualizado = false;
+  if (logSheet && logSheet.getLastRow() >= 2) {
+    const vals = logSheet.getRange(2, 1, logSheet.getLastRow() - 1, 10).getValues();
+    for (let i = 0; i < vals.length; i++) {
+      if (String(vals[i][0] || '').trim() === pedidoId) {
+        logSheet.getRange(i + 2, 10).setValue(nuevoEstado);
+        const filaDestino = Number(vals[i][8]) || 0;
+        const hojaNombre = String(vals[i][7] || '');
+        if (filaDestino > 0 && hojaNombre) {
+          const destSheet = ss.getSheetByName(hojaNombre);
+          if (destSheet) {
+            const colEstado = hojaNombre === CONSULTAS_SHEET_NAME ? 7 : 15;
+            destSheet.getRange(filaDestino, colEstado).setValue(nuevoEstado);
+          }
+        }
+        actualizado = true;
+        break;
+      }
+    }
+  }
+
+  return { result: 'success', actualizado: actualizado, pedidoId: pedidoId, estado: nuevoEstado };
+}
+
 function doPost(e) {
   try {
     if (!e || !e.postData || !e.postData.contents) {
       return jsonResponse_({ result: 'error', error: 'Solicitud sin cuerpo JSON.' });
     }
     const datos = JSON.parse(e.postData.contents);
+    const action = String(datos.action || '').trim();
+    if (action === 'admin_sync') {
+      return jsonResponse_(adminSyncCatalogo_(datos));
+    }
+    if (action === 'admin_pull') {
+      return jsonResponse_(adminPullDatos_(datos));
+    }
+    if (action === 'admin_order_status') {
+      return jsonResponse_(adminActualizarEstadoPedido_(datos));
+    }
     const res = guardarPedido(datos);
     return jsonResponse_(res);
   } catch (err) {

@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://mariavictoria.github.io/VickyGurumiS/sitemap.xml

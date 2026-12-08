@@ -1,19 +1,20 @@
 /* ==========================================================================
    Vicky GurumiS — Accesorios para Mascotas
-   Estética boutique luminosa coherente con style.css + acentos paleta Victoria
+   Paleta Oficial Victoria (24 colores canónicos, cero blanco clínico)
    ========================================================================== */
 
 .hero-mascotas {
     padding: 52px 20px 44px;
-    background: linear-gradient(180deg, #e4fff9 0%, #f6fcff 65%, #ecfaff 100%);
+    background: linear-gradient(180deg, var(--victoria-cream-alt) 0%, var(--victoria-cream) 100%);
 }
 
 .hero-pill {
     display: inline-block;
     padding: 6px 16px;
     border-radius: 999px;
-    background: #EBDDF2;
-    color: #6A64A8;
+    background: var(--victoria-lavanda-light);
+    color: var(--victoria-lavanda-deep);
+    border: 1px solid var(--victoria-lavanda-mid);
     font-weight: 700;
     font-size: 13px;
     margin-bottom: 12px;
@@ -24,33 +25,13 @@
     margin: 0 auto 14px;
     font-size: 17px;
     line-height: 1.5;
-    color: #555;
+    color: var(--victoria-text-muted);
 }
 
 .mascotas-main {
     max-width: 1060px;
     margin: 0 auto;
     padding: 10px 20px 60px;
-}
-
-.notice-banner {
-    display: flex;
-    align-items: flex-start;
-    gap: 12px;
-    background: #FFF3E6;
-    border: 1.5px solid #f4d2b0;
-    border-radius: 16px;
-    padding: 16px 20px;
-    margin: 10px auto 34px;
-    color: #713600;
-    font-size: 14px;
-    line-height: 1.5;
-    box-shadow: 0 4px 14px rgba(113, 54, 0, 0.05);
-}
-
-.notice-icon {
-    font-size: 22px;
-    line-height: 1.2;
 }
 
 .section-mascotas {
@@ -61,14 +42,14 @@
 .section-mascotas h2 {
     margin: 0 0 8px;
     font-size: 28px;
-    color: #713600;
+    color: var(--victoria-bg-navy);
 }
 
 .section-lead {
     max-width: 660px;
     margin: 0 auto 24px;
     font-size: 15px;
-    color: #555;
+    color: var(--victoria-text-muted);
     line-height: 1.5;
 }
 
@@ -80,24 +61,24 @@
 }
 
 .tier-card {
-    background: #ffffff;
-    border: 2px solid #d5eee8;
+    background: var(--victoria-cremita);
+    border: 2px solid var(--victoria-salvia-light);
     border-radius: 18px;
     padding: 18px 16px;
-    box-shadow: 0 5px 16px rgba(0, 0, 0, 0.04);
+    box-shadow: 0 5px 16px rgba(10, 35, 66, 0.04);
     transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .tier-card h3 {
     margin: 8px 0 6px;
     font-size: 20px;
-    color: #0A2342;
+    color: var(--victoria-bg-navy);
 }
 
 .tier-card p {
     margin: 0;
     font-size: 13.5px;
-    color: #555;
+    color: var(--victoria-text-muted);
     line-height: 1.45;
 }
 
@@ -107,23 +88,23 @@
     border-radius: 999px;
     font-size: 12px;
     font-weight: 700;
-    background: #e4fff9;
-    color: #1F6F5B;
+    background: var(--victoria-surface-light);
+    color: var(--victoria-card-emerald);
 }
 
 #tierCard15 .tier-tag {
-    background: #EBDDF2;
-    color: #6A64A8;
+    background: var(--victoria-lavanda-light);
+    color: var(--victoria-lavanda-deep);
 }
 
 #tierCard30 .tier-tag {
-    background: #FCE7F3;
-    color: #B76E79;
+    background: var(--victoria-rosa-palido);
+    color: var(--victoria-rosa-viejo);
 }
 
 .tier-card.active {
-    border-color: #12A37A;
-    background: linear-gradient(180deg, #ffffff 0%, #f1fcf8 100%);
+    border-color: var(--victoria-btn-primary);
+    background: linear-gradient(180deg, var(--victoria-cremita) 0%, var(--victoria-surface-light) 100%);
     box-shadow: 0 8px 22px rgba(18, 163, 122, 0.16);
     transform: translateY(-2px);
 }
@@ -136,8 +117,8 @@
 }
 
 .catalog-state {
-    background: #ffffff;
-    border: 1.5px solid #cdebe3;
+    background: var(--victoria-cremita);
+    border: 1.5px solid var(--victoria-salvia-light);
     border-radius: 20px;
     padding: 32px 22px;
     margin: 24px auto;
@@ -147,7 +128,7 @@
     justify-content: center;
     text-align: center;
     gap: 12px;
-    box-shadow: 0 6px 20px rgba(18, 163, 122, 0.08);
+    box-shadow: 0 6px 20px rgba(10, 35, 66, 0.08);
 }
 
 .catalog-state[hidden] {
@@ -159,7 +140,7 @@
     max-width: 520px;
     font-size: 15px;
     font-weight: 600;
-    color: #0A2342;
+    color: var(--victoria-bg-navy);
     line-height: 1.5;
 }
 
@@ -176,11 +157,11 @@
 }
 
 .product-card {
-    background: #ffffff;
-    border: 2px solid transparent;
+    background: var(--victoria-cremita);
+    border: 1.5px solid var(--victoria-border);
     border-radius: 18px;
     padding: 14px;
-    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.05);
+    box-shadow: 0 5px 15px rgba(10, 35, 66, 0.06);
     display: flex;
     flex-direction: column;
     justify-content: space-between;
@@ -190,20 +171,22 @@
 
 .product-card:hover {
     transform: translateY(-3px);
+    border-color: var(--victoria-salvia);
 }
 
 .product-card.product-has-qty {
-    border-color: #12A37A;
-    box-shadow: 0 8px 22px rgba(18, 163, 122, 0.15);
+    border-color: var(--victoria-btn-primary);
+    box-shadow: 0 8px 22px rgba(18, 163, 122, 0.18);
 }
 
 .product-thumb-wrap {
-    background: #f9fcff;
+    background: var(--victoria-surface-light);
     border-radius: 14px;
     padding: 0;
     overflow: hidden;
     height: 200px;
     margin-bottom: 10px;
+    border: 1px solid var(--victoria-border);
 }
 
 .product-thumb {
@@ -221,21 +204,22 @@
     font-weight: 700;
     padding: 3px 10px;
     border-radius: 999px;
-    background: #e4fff9;
-    color: #1F6F5B;
+    background: var(--victoria-surface-light);
+    color: var(--victoria-card-emerald);
+    border: 1px solid var(--victoria-salvia-light);
     margin-bottom: 6px;
 }
 
 .product-card h3 {
     margin: 2px 0 6px;
     font-size: 18px;
-    color: #713600;
+    color: var(--victoria-bg-navy);
 }
 
 .product-desc {
     margin: 0 0 12px;
     font-size: 13px;
-    color: #666;
+    color: var(--victoria-text-muted);
     line-height: 1.4;
 }
 
@@ -251,12 +235,12 @@
 .price-now {
     font-size: 20px;
     font-weight: 700;
-    color: #0A2342;
+    color: var(--victoria-bg-navy);
 }
 
 .price-old {
     font-size: 13px;
-    color: #999;
+    color: var(--victoria-text-muted);
     text-decoration: line-through;
 }
 
@@ -265,8 +249,8 @@
     font-weight: 700;
     padding: 2px 8px;
     border-radius: 999px;
-    background: #EBDDF2;
-    color: #6A64A8;
+    background: var(--victoria-lavanda-light);
+    color: var(--victoria-lavanda-deep);
 }
 
 .qty-stepper {
@@ -275,8 +259,8 @@
     justify-content: space-between;
     width: 100%;
     max-width: 170px;
-    background: #f2f9f7;
-    border: 1.5px solid #cdebe3;
+    background: var(--victoria-surface-light);
+    border: 1.5px solid var(--victoria-salvia-light);
     border-radius: 999px;
     padding: 4px;
     margin: 0 auto;
@@ -287,8 +271,8 @@
     height: 34px;
     border-radius: 50%;
     border: none;
-    background: #12A37A;
-    color: #ffffff;
+    background: var(--victoria-btn-primary);
+    color: var(--victoria-cremita);
     font-size: 18px;
     font-weight: 700;
     cursor: pointer;
@@ -297,24 +281,24 @@
 }
 
 .qty-btn:hover {
-    background: #1F6F5B;
+    background: var(--victoria-btn-teal);
 }
 
 .qty-btn-minus {
-    background: #ffffff;
-    color: #0A2342;
-    border: 1px solid #d7e3e0;
+    background: var(--victoria-cremita);
+    color: var(--victoria-bg-navy);
+    border: 1px solid var(--victoria-salvia-light);
 }
 
 .qty-btn-minus:hover {
-    background: #FCE7F3;
+    background: var(--victoria-rosa-palido);
 }
 
 .qty-val {
     min-width: 34px;
     font-weight: 700;
     font-size: 16px;
-    color: #0A2342;
+    color: var(--victoria-bg-navy);
 }
 
 /* ================= PACKS SUGERIDOS & EXTRAS ================= */
@@ -327,11 +311,11 @@
 
 .pack-card,
 .extra-card {
-    background: #ffffff;
-    border: 1.5px solid #d5eee8;
+    background: var(--victoria-cremita);
+    border: 1.5px solid var(--victoria-lavanda-mid);
     border-radius: 18px;
     padding: 18px 20px;
-    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.04);
+    box-shadow: 0 5px 15px rgba(10, 35, 66, 0.05);
     text-align: left;
     display: flex;
     flex-direction: column;
@@ -346,7 +330,7 @@
 }
 
 .extra-card.product-has-qty {
-    border-color: #12A37A;
+    border-color: var(--victoria-btn-primary);
     box-shadow: 0 8px 22px rgba(18, 163, 122, 0.15);
 }
 
@@ -354,7 +338,7 @@
     width: 120px;
     height: 120px;
     object-fit: cover;
-    background: #f9fcff;
+    background: var(--victoria-surface-light);
     border-radius: 14px;
     padding: 0;
     flex-shrink: 0;
@@ -368,14 +352,14 @@
 .extra-body h3,
 .pack-card h3 {
     margin: 0 0 6px;
-    color: #713600;
+    color: var(--victoria-bg-navy);
     font-size: 18px;
 }
 
 .extra-body p {
     margin: 0 0 10px;
     font-size: 13.5px;
-    color: #555;
+    color: var(--victoria-text-muted);
 }
 
 .extra-actions {
@@ -433,8 +417,8 @@
     border: none;
     border-radius: 999px;
     padding: 10px 20px;
-    background: #6A64A8;
-    color: #ffffff;
+    background: var(--victoria-lavanda-deep);
+    color: var(--victoria-cremita);
     font-family: inherit;
     font-size: 14px;
     font-weight: 700;
@@ -443,23 +427,23 @@
 }
 
 .btn-pack:hover {
-    background: #534d91;
+    background: var(--victoria-card-slate);
 }
 
 /* ================= CHECKOUT / RESUMEN ================= */
 .checkout-card,
 .success-card {
-    background: #ffffff;
-    border: 1.5px solid #cdebe3;
+    background: var(--victoria-cremita);
+    border: 1.5px solid var(--victoria-salvia-light);
     border-radius: 22px;
     padding: 26px 24px;
-    box-shadow: 0 10px 28px rgba(18, 163, 122, 0.08);
+    box-shadow: 0 10px 28px rgba(10, 35, 66, 0.08);
     text-align: left;
 }
 
 .savings-box {
-    background: #f5fcf9;
-    border: 1px solid #d5eee8;
+    background: var(--victoria-surface-light);
+    border: 1px solid var(--victoria-salvia-light);
     border-radius: 14px;
     padding: 14px 16px;
     margin-bottom: 18px;
@@ -477,7 +461,7 @@
 .savings-hint {
     font-size: 14px;
     font-weight: 700;
-    color: #0A2342;
+    color: var(--victoria-bg-navy);
 }
 
 .discount-badge {
@@ -485,20 +469,20 @@
     border-radius: 999px;
     font-size: 12px;
     font-weight: 700;
-    background: #EBDDF2;
-    color: #6A64A8;
+    background: var(--victoria-lavanda-light);
+    color: var(--victoria-lavanda-deep);
 }
 
 .discount-badge.is-max {
-    background: #12A37A;
-    color: #ffffff;
+    background: var(--victoria-btn-primary);
+    color: var(--victoria-cremita);
 }
 
 .progress-track {
     width: 100%;
     height: 10px;
     border-radius: 999px;
-    background: #e1efeb;
+    background: var(--victoria-cream-alt);
     overflow: hidden;
 }
 
@@ -506,7 +490,7 @@
     width: 0%;
     height: 100%;
     border-radius: 999px;
-    background: linear-gradient(90deg, #5dc7d3, #12A37A);
+    background: linear-gradient(90deg, var(--victoria-btn-teal), var(--victoria-btn-primary));
     transition: width 0.25s ease;
 }
 
@@ -516,7 +500,8 @@
     justify-content: space-between;
     gap: 16px;
     flex-wrap: wrap;
-    background: #FFF3E6;
+    background: var(--victoria-cream-warm);
+    border: 1px solid var(--victoria-border);
     border-radius: 14px;
     padding: 14px 18px;
     margin-bottom: 20px;
@@ -527,14 +512,14 @@
     gap: 18px;
     flex-wrap: wrap;
     font-size: 14px;
-    color: #713600;
+    color: var(--victoria-bg-navy);
 }
 
 .summary-saved {
     margin-top: 4px;
     font-size: 13px;
     font-weight: 700;
-    color: #1F6F5B;
+    color: var(--victoria-card-emerald);
 }
 
 .summary-total {
@@ -544,13 +529,13 @@
 .summary-total-label {
     display: block;
     font-size: 12px;
-    color: #713600;
+    color: var(--victoria-text-muted);
 }
 
 .summary-total-value {
     font-size: 26px;
     font-weight: 700;
-    color: #0A2342;
+    color: var(--victoria-bg-navy);
 }
 
 .form-grid {
@@ -572,7 +557,7 @@
 .form-field label {
     font-size: 13.5px;
     font-weight: 700;
-    color: #0A2342;
+    color: var(--victoria-bg-navy);
 }
 
 .form-field input,
@@ -582,18 +567,18 @@
     font-family: inherit;
     font-size: 14.5px;
     padding: 11px 14px;
-    border: 1.5px solid #cdebe3;
+    border: 1.5px solid var(--victoria-salvia-light);
     border-radius: 12px;
-    background: #fbfefe;
-    color: #0A2342;
+    background: var(--victoria-surface-light);
+    color: var(--victoria-bg-navy);
     transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .form-field input:focus,
 .form-field textarea:focus {
     outline: none;
-    border-color: #12A37A;
-    box-shadow: 0 0 0 3px rgba(18, 163, 122, 0.14);
+    border-color: var(--victoria-btn-primary);
+    box-shadow: 0 0 0 3px rgba(18, 163, 122, 0.16);
 }
 
 .submit-row {
@@ -608,25 +593,25 @@
 .submit-note {
     margin: 0;
     font-size: 13px;
-    color: #666;
+    color: var(--victoria-text-muted);
 }
 
 .btn-submit {
     border: none;
     border-radius: 999px;
     padding: 13px 28px;
-    background: #12A37A;
-    color: #ffffff;
+    background: var(--victoria-btn-primary);
+    color: var(--victoria-cremita);
     font-family: inherit;
     font-size: 15px;
     font-weight: 700;
     cursor: pointer;
-    box-shadow: 0 6px 16px rgba(18, 163, 122, 0.25);
+    box-shadow: 0 6px 16px rgba(18, 163, 122, 0.28);
     transition: background 0.2s ease, opacity 0.2s ease;
 }
 
 .btn-submit:hover:not(:disabled) {
-    background: #1F6F5B;
+    background: var(--victoria-card-emerald);
 }
 
 .btn-submit:disabled {
@@ -643,26 +628,26 @@
 .success-card h3 {
     margin: 0 0 8px;
     font-size: 24px;
-    color: #1F6F5B;
+    color: var(--victoria-card-emerald);
 }
 
 .success-lead {
     margin: 0 0 16px;
     font-size: 15px;
-    color: #555;
+    color: var(--victoria-text-muted);
 }
 
 .order-receipt {
     text-align: left;
     white-space: pre-wrap;
-    background: #f5fcf9;
-    border: 1.5px dashed #12A37A;
+    background: var(--victoria-surface-light);
+    border: 1.5px dashed var(--victoria-btn-primary);
     border-radius: 14px;
     padding: 16px;
     font-family: 'Quicksand', sans-serif;
     font-size: 14px;
     line-height: 1.55;
-    color: #0A2342;
+    color: var(--victoria-bg-navy);
     margin: 0 0 18px;
 }
 
@@ -688,19 +673,19 @@
 }
 
 .btn-wa {
-    background: #25D366;
-    color: #ffffff;
+    background: var(--victoria-btn-primary);
+    color: var(--victoria-cremita);
     border: none;
 }
 
 .btn-outline {
-    background: #ffffff;
-    color: #0A2342;
-    border: 1.5px solid #cdebe3;
+    background: var(--victoria-cremita);
+    color: var(--victoria-bg-navy);
+    border: 1.5px solid var(--victoria-salvia-light);
 }
 
 .btn-outline:hover {
-    background: #e4fff9;
+    background: var(--victoria-lavanda-light);
 }
 
 /* ================= OVERLAY & LIGHTBOX ================= */
@@ -713,14 +698,14 @@
     position: fixed;
     inset: 0;
     z-index: 1200;
-    background: rgba(236, 250, 255, 0.85);
+    background: rgba(10, 35, 66, 0.72);
     backdrop-filter: blur(4px);
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     gap: 12px;
-    color: #0A2342;
+    color: var(--victoria-cremita);
     font-weight: 700;
 }
 
@@ -728,8 +713,8 @@
     width: 40px;
     height: 40px;
     border-radius: 50%;
-    border: 4px solid #cdebe3;
-    border-top-color: #12A37A;
+    border: 4px solid var(--victoria-salvia-light);
+    border-top-color: var(--victoria-accent-aqua);
     animation: spin-vicky 0.8s linear infinite;
 }
 
@@ -743,7 +728,7 @@
     position: fixed;
     inset: 0;
     z-index: 1300;
-    background: rgba(10, 35, 66, 0.78);
+    background: rgba(10, 35, 66, 0.84);
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -755,13 +740,14 @@
 .img-lightbox img {
     max-width: 90vw;
     max-height: 75vh;
-    background: #ffffff;
+    background: var(--victoria-cremita);
+    border: 2px solid var(--victoria-accent-mint);
     border-radius: 18px;
-    padding: 16px;
+    padding: 14px;
 }
 
 .img-lightbox p {
-    color: #ffffff;
+    color: var(--victoria-cremita);
     margin-top: 12px;
     font-size: 14px;
     text-align: center;
@@ -786,7 +772,7 @@
 .img-footnote {
     font-size: 10.5px;
     line-height: 1.25;
-    color: #7a8a8e;
+    color: var(--victoria-text-muted);
     margin: 4px 0 8px;
     text-align: center;
 }
@@ -818,18 +804,21 @@
     font-weight: 700;
     padding: 3px 9px;
     border-radius: 999px;
-    background: #e4fff9;
-    color: #1F6F5B;
+    background: var(--victoria-surface-light);
+    color: var(--victoria-card-emerald);
+    border: 1px solid var(--victoria-accent-mint);
 }
 
 .stock-pill.is-low {
-    background: #FFF3E6;
-    color: #9a5200;
+    background: var(--victoria-cream-warm);
+    color: var(--victoria-bg-navy);
+    border-color: var(--victoria-salvia-light);
 }
 
 .stock-pill.is-out {
-    background: #FCE7F3;
-    color: #a8324a;
+    background: var(--victoria-rosa-palido);
+    color: var(--victoria-rosa-viejo);
+    border-color: var(--victoria-rosa-viejo);
 }
 
 .product-card.is-out-of-stock,
@@ -854,8 +843,8 @@
 }
 
 .security-box {
-    background: #f5fcf9;
-    border: 1px solid #d5eee8;
+    background: var(--victoria-surface-light);
+    border: 1px solid var(--victoria-salvia-light);
     border-radius: 14px;
     padding: 14px;
     gap: 10px;
@@ -867,7 +856,7 @@
     gap: 8px;
     font-size: 13px;
     font-weight: 600;
-    color: #0A2342;
+    color: var(--victoria-bg-navy);
     cursor: pointer;
     line-height: 1.4;
 }
@@ -876,11 +865,14 @@
     width: auto;
     margin-top: 3px;
     flex-shrink: 0;
-    accent-color: #12A37A;
+    accent-color: var(--victoria-btn-primary);
 }
 
 .security-error {
-    color: #b42318;
+    color: var(--victoria-rosa-viejo);
+    background: var(--victoria-rosa-palido);
+    border-radius: 8px;
+    padding: 6px 10px;
     font-weight: 700;
     font-size: 13px;
     margin: 4px 0 0;
