@@ -82,7 +82,7 @@ body {
   top: 0;
   z-index: 40;
   backdrop-filter: blur(10px);
-  background: rgba(253, 251, 247, 0.94);
+  background: var(--bg-subtle);
 }
 
 .header-inner {
@@ -142,7 +142,7 @@ body {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  background: var(--bg-subtle);
+  background: var(--bg-surface);
   padding: 4px;
   border-radius: 9999px;
   border: 1px solid var(--border-soft);
@@ -166,8 +166,8 @@ body {
 }
 
 .nav-tab.active {
-  background: var(--bg-surface);
-  color: var(--text-dark);
+  background: var(--brand-rose-light);
+  color: var(--brand-rose-hover);
   box-shadow: var(--shadow-sm);
 }
 
@@ -175,7 +175,7 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  background: var(--bg-subtle);
+  background: var(--bg-surface);
   color: var(--text-dark);
   border: 1.5px solid var(--border-soft);
   border-radius: 9999px;
