@@ -600,6 +600,7 @@
     if (submitBtn) submitBtn.disabled = totalItems === 0;
 
     renderCartSidebar(info);
+    actualizarBotonesRuleta();
   }
 
   function getItemThumbUrl(item) {
@@ -1279,6 +1280,34 @@
     'Sorpresa Vicky 💕',
   ];
 
+  function calcularStockTotalDisponible() {
+    return catalogo.reduce((acc, item) => acc + maxPermitidoPara(item.codigo), 0);
+  }
+
+  function actualizarBotonesRuleta() {
+    const btns = Array.from(document.querySelectorAll('#packRandomBox .roulette-size-btn'));
+    if (!btns.length) return;
+    const stockTotal = calcularStockTotalDisponible();
+
+    let mejorDisponible = null;
+    btns.forEach((btn) => {
+      const units = Number(btn.getAttribute('data-units')) || 0;
+      const sinCupo = units > stockTotal;
+      btn.disabled = sinCupo;
+      btn.title = sinCupo ? `Stock total disponible hoy: ${stockTotal} u.` : '';
+      if (!sinCupo) mejorDisponible = units;
+    });
+
+    if (mejorDisponible !== null && randomTargetUnits > stockTotal) {
+      randomTargetUnits = mejorDisponible;
+    }
+
+    btns.forEach((btn) => {
+      const units = Number(btn.getAttribute('data-units')) || 0;
+      btn.classList.toggle('is-active', !btn.disabled && units === randomTargetUnits);
+    });
+  }
+
   function generarPackAleatorio(totalUnidades) {
     const elegibles = catalogo.filter((item) => {
       if (!item || item.activo === false) return false;
@@ -1315,6 +1344,7 @@
 
     return {
       titulo: titulo,
+      solicitadas: Number(totalUnidades) || 10,
       totalUnidades: totalReal,
       items: asignado,
       totalEstimado: totalEstimado,
@@ -1326,6 +1356,7 @@
     const titleEl = document.getElementById('rouletteTitle');
     const priceEl = document.getElementById('roulettePrice');
     const listEl = document.getElementById('rouletteItemsList');
+    const stockNoteEl = document.getElementById('rouletteStockNote');
     const respinBtn = document.getElementById('respinPackBtn');
     const confirmBtn = document.getElementById('confirmRandomPackBtn');
     if (!stage || !combo) return;
@@ -1342,6 +1373,13 @@
           return `<li>${combo.items[cod]}x ${escapeHtml(nombre)}</li>`;
         })
         .join('');
+    }
+    if (stockNoteEl) {
+      const acotado = !spinning && combo.solicitadas && combo.totalUnidades < combo.solicitadas;
+      stockNoteEl.textContent = acotado
+        ? `Ajustado al stock total disponible hoy (${combo.totalUnidades} u. en total entre todos los productos).`
+        : '';
+      stockNoteEl.hidden = !acotado;
     }
     if (respinBtn) respinBtn.hidden = Boolean(spinning);
     if (confirmBtn) confirmBtn.hidden = Boolean(spinning);

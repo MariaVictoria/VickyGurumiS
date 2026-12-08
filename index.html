@@ -43,7 +43,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
   <script src="https://unpkg.com/lucide@latest"></script>
-  <link rel="stylesheet" href="assets/css/mascotas.css?v=13">
+  <link rel="stylesheet" href="assets/css/mascotas.css?v=14">
 </head>
 
 <body>
@@ -126,9 +126,14 @@
           </div>
           <div class="roulette-controls">
             <div class="roulette-sizes" role="group" aria-label="Cantidad de unidades del pack sorpresa">
+              <button type="button" class="roulette-size-btn" data-units="3">3 u.</button>
               <button type="button" class="roulette-size-btn" data-units="5">5 u.</button>
+              <button type="button" class="roulette-size-btn" data-units="7">7 u.</button>
+              <button type="button" class="roulette-size-btn" data-units="9">9 u.</button>
               <button type="button" class="roulette-size-btn is-active" data-units="10">10 u.</button>
+              <button type="button" class="roulette-size-btn" data-units="15">15 u.</button>
               <button type="button" class="roulette-size-btn" data-units="20">20 u.</button>
+              <button type="button" class="roulette-size-btn" data-units="25">25 u.</button>
             </div>
             <button id="spinPackBtn" type="button" class="pack-btn">
               <i data-lucide="shuffle" class="icon-sm"></i>
@@ -143,6 +148,7 @@
             <span id="roulettePrice" class="roulette-combo-price">$0</span>
           </div>
           <ul id="rouletteItemsList" class="roulette-items-list"></ul>
+          <p id="rouletteStockNote" class="roulette-stock-note" hidden></p>
           <div class="roulette-actions">
             <button id="respinPackBtn" type="button" class="btn-outline" hidden>🎲 Girar de nuevo</button>
             <button id="confirmRandomPackBtn" type="button" class="pack-btn" hidden>
@@ -353,7 +359,7 @@
     </div>
   </div>
 
-  <script src="assets/js/app.js?v=13"></script>
+  <script src="assets/js/app.js?v=14"></script>
 </body>
 
 </html>

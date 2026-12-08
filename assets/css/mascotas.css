@@ -1461,10 +1461,12 @@ body {
 
 .roulette-sizes {
   display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
   background: var(--bg-surface);
   border: 1px solid var(--border-soft);
-  border-radius: 9999px;
-  padding: 3px;
+  border-radius: 18px;
+  padding: 4px;
   gap: 4px;
 }
 
@@ -1473,7 +1475,7 @@ body {
   border: none;
   color: var(--text-muted);
   border-radius: 9999px;
-  padding: 6px 12px;
+  padding: 6px 11px;
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
@@ -1483,6 +1485,11 @@ body {
 .roulette-size-btn.is-active {
   background: var(--accent-sage);
   color: var(--bg-surface);
+}
+
+.roulette-size-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 .roulette-stage {
@@ -1529,7 +1536,18 @@ body {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-bottom: 14px;
+  margin-bottom: 10px;
+}
+
+.roulette-stock-note {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--brand-rose-hover);
+  margin: 0 0 10px;
+}
+
+.roulette-stock-note[hidden] {
+  display: none;
 }
 
 .roulette-items-list li {
