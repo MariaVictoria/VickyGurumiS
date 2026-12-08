@@ -282,14 +282,18 @@
     const filtersBar = document.getElementById('catalogFilters');
     if (!container) return;
 
-    if (!catalogo.length) {
-      container.innerHTML = '';
+    const disponibles = catalogo.filter(
+      (item) => item && item.activo !== false && (item.stock === null || item.stock === undefined || Number(item.stock) > 0)
+    );
+
+    if (!disponibles.length) {
+      container.innerHTML = '<p class="community-empty">No hay productos con stock disponible en este momento.</p>';
       if (filtersBar) filtersBar.hidden = true;
       return;
     }
 
     if (filtersBar) filtersBar.hidden = false;
-    const items = ordenarCatalogo(catalogo);
+    const items = ordenarCatalogo(disponibles);
 
     // Nombre de sección único (tomar la primera categoría no vacía, o genérico)
     const nombreSeccion = items[0].categoria || 'Catálogo';
@@ -298,7 +302,7 @@
       const code = item.codigo;
       const codeEsc = escapeHtml(code);
       const etqHtml = item.etiqueta
-        ? `<span class="badge-size">${escapeHtml(item.etiqueta)}</span>`
+        ? `<span class="product-size-legend">${escapeHtml(item.etiqueta)}</span>`
         : '';
       const fallbackSrc = escapeHtml(getFallbackImg(code));
 
@@ -352,10 +356,10 @@
         <article id="card-${codeEsc}" class="product-card" data-code="${codeEsc}">
           <div class="product-img-wrapper">
             ${imgHtml}
-            ${etqHtml}
             <span id="stock-${codeEsc}" class="badge-weight" hidden></span>
           </div>
           <div class="product-content">
+            ${etqHtml}
             <h3 class="product-title">${escapeHtml(item.producto)}</h3>
             <p class="product-desc">${escapeHtml(item.descripcion || '')}</p>
             <p class="img-footnote">* Foto y tono ilustrativos según stock.</p>
@@ -525,7 +529,10 @@
         stockEl.classList.add('is-out');
         stockEl.hidden = false;
       } else if (s !== null && s !== undefined) {
-        if (s <= 5) {
+        if (s === 1) {
+          stockEl.textContent = '¡Última unidad!';
+          stockEl.classList.add('is-low');
+        } else if (s <= 5) {
           stockEl.textContent = `¡Últimas ${s} u.!`;
           stockEl.classList.add('is-low');
         } else {
