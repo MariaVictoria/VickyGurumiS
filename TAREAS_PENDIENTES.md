@@ -1,209 +1,128 @@
-# VickyGurumiS — Plan de Tareas Pendientes
+# VickyGurumiS — Tareas Pendientes
 Actualizado: 2026-12-08
 
 ---
 
-## 🔴 PRIORIDAD ALTA — Bugs / Errores visibles en producción
+## ✅ YA HECHO
 
-### T1. Imágenes no se muestran — las tarjetas muestran el ícono genérico 🐾
-**Problema:** Todos los productos muestran el SVG ilustrativo en lugar de fotos reales.
-**Causa:** La columna `foto_url` en la hoja "Precios Web" del Google Sheet tiene el número del precio (ej: `3600`) en lugar de una URL válida de imagen.
-**Solución:** Para cada producto, entrar al panel Admin → botón "📷 Editar / Foto" → subir la foto desde el celular o PC. El sistema la comprime, la sube a Google Drive y actualiza la URL automáticamente en el Sheet.
-**Archivos afectados:** Google Sheet (hoja "Precios Web"), columna `foto_url`
+- Banner superior: texto de descuentos corregido ("desde 3 unidades")
+- Precio tachado antes de tener descuento: corregido
+- Sincronización precios Excel → Sheet: ejecutada (vinculado:true, unificado:true)
 
 ---
 
-### T2. El hint de mayorista en las tarjetas solo muestra 2 tramos
-**Problema (ver imagen):** Las tarjetas muestran "3+: $3.500 · 20+: $2.600" — solo el primer y el último tramo.
-**Lo correcto:** Mostrar los tramos intermedios más relevantes para que el cliente entienda la progresión (ej: "3+: $X · 10+: $X · 20+: $X").
-**Dónde corregir:** `assets/js/app.js` → función `renderCatalogo()`, variable `wholesaleText`
+## 🔴 ALTA — Cambios en código
+
+### T1. Hint de mayorista — mostrar más tramos en las tarjetas
+Las tarjetas muestran solo "3+: $X · 20+: $X". Mostrar también el tramo intermedio.
+- `assets/js/app.js` → función `renderCatalogo()`, variable `wholesaleText`
+
+### T2. Logo — quitar borde/círculo rosado en navbar y footer
+El logo aparece con un círculo de fondo rosado y borde que no es parte del logo original.
+- `assets/css/mascotas.css` → `.brand-avatar`: quitar `border`, `background` → transparent
+- `assets/css/mascotas.css` → `.footer-logo`: quitar `border`
+
+### T3. Navbar — unificar home.html con index.html
+`home.html` tiene navbar completamente distinto (logo 170px, fondo rosado degradé, sin sticky).
+- `home.html` → reemplazar `<nav class="navbar">` por el `<header class="store-header">` de `index.html`
+- Marcar tab "Amigurumis e Hilados" como activo en home.html
+- `style.css` → eliminar estilos `.navbar` y `.logo-img` que quedan sin uso
+
+### T4. Footer — unificar home.html con index.html
+El footer de `home.html` es distinto al de `index.html`.
+- `home.html` → reemplazar `<footer id="contacto">` por el `<footer class="store-footer">` de `index.html`
+
+### T5. Espacio vacío debajo del footer
+Gran hueco debajo del footer en `index.html`.
+- `assets/css/mascotas.css` → quitar `padding-bottom: 104px` del `body`, aplicarlo solo cuando `.cart-bar` está visible
+
+### T6. Categoría — renombrar "Elegí por tamaño"
+Cambiar el título de sección a "Elegí el que más te gusta a vos y a tu mascota".
+- Hoja "Catálogo Visual" del Sheet → columna Categoría de P, M, G, GG
+
+### T7. Unificar categorías y ordenar alfabéticamente
+Productos separados en "Elegí por tamaño" y "Pelotas de Trapillo". Deben estar todos juntos en una sola sección, ordenados A→Z por nombre.
+- Sheet "Catálogo Visual" → poner la misma categoría para todos los productos
+- `assets/js/app.js` → `renderCatalogo()`: ordenar por nombre antes de renderizar
+
+### T8. Typo "Premiun" → "Premium"
+Aparece mal escrito dos veces en `home.html`.
+- `home.html` línea con `<h2>Hilados de Algodón Premiun peinado</h2>` → Premium
+- `home.html` línea con `<p>Algodón liso Premiun peinado...` → Premium
+
+### T9. admin.html — backticks visibles en texto del login
+El texto muestra `` `ADMIN_TOKEN` `` con los backticks renderizados literalmente.
+- `admin.html` → cambiar `` `ADMIN_TOKEN` `` por `<code>ADMIN_TOKEN</code>`
 
 ---
 
-### T3. Logo con borde/círculo rosado en navbar y footer
-**Problema (ver imagen):** El logo aparece encerrado en un círculo con borde rosado en el navbar de `index.html` y en el footer. El logo original no tiene ese marco.
-**Dónde corregir:**
-- `assets/css/mascotas.css` → clase `.brand-avatar` → quitar `border` y cambiar `background` a `transparent`
-- `assets/css/mascotas.css` → clase `.footer-logo` → quitar `border`
-
----
-
-### T4. Navbar diferente entre index.html y home.html — unificar
-**Problema (ver imagen):** `index.html` tiene navbar sticky moderno con logo pequeño. `home.html` tiene navbar con logo gigante centrado (170px), fondo degradé rosado, sin sticky — completamente distinto.
-**Lo correcto:** Un solo navbar idéntico en ambas páginas.
-**Dónde corregir:**
-- `home.html` → reemplazar el `<nav class="navbar">` por el mismo `<header class="store-header">` de `index.html`
-- `style.css` → los estilos `.navbar` y `.logo-img` quedan sin uso y se pueden eliminar
-
----
-
-### T5. Footer diferente entre index.html y home.html — unificar
-**Problema:** Mismo problema que T4 pero en el footer. Cada página tiene un footer con estructura y estilos distintos.
-**Lo correcto:** Un solo footer idéntico en ambas páginas.
-**Dónde corregir:** `home.html` → reemplazar el `<footer id="contacto">` por el mismo `<footer class="store-footer">` de `index.html`
-
----
-
-### T6. Espacio vacío debajo del footer
-**Problema (ver imagen):** Gran espacio vacío debajo del footer en `index.html`.
-**Causa:** `body { padding-bottom: 104px; }` en `mascotas.css` reserva espacio para la barra flotante del carrito. Cuando el carrito está oculto ese padding queda como hueco visual.
-**Dónde corregir:** `assets/css/mascotas.css` → ajustar padding-bottom o moverlo solo cuando `.cart-bar` está visible.
-
----
-
-### T7. Renombrar categoría "Elegí por tamaño"
-**Problema:** El título de la sección del catálogo dice "Elegí por tamaño".
-**Lo correcto:** Cambiarlo a "Elegí el que más te gusta a vos y a tu mascota"
-**Dónde corregir:** Columna `categoria` en la hoja "Precios Web" del Google Sheet. No tocar código.
-
----
-
-### T8. Unificar todas las categorías y ordenar alfabéticamente
-**Problema:** Hay dos secciones separadas: "Elegí por tamaño" y "Pelotas de Trapillo". Las pelotas quedan aparte.
-**Lo correcto:** Todos los productos en una sola sección sin dividir, ordenados alfabéticamente por nombre.
-**Dónde corregir:**
-- Google Sheet → columna `categoria`: poner el mismo valor para todos los productos
-- `assets/js/app.js` → función `renderCatalogo()`: ordenar por nombre antes de renderizar en lugar de agrupar por categoría
-
----
-
-### T9. Typo "Premiun" → "Premium" en home.html
-**Problema:** La palabra "Premiun" está mal escrita y aparece dos veces en `home.html`.
-**Dónde corregir:** `home.html`
-- `<h2>Hilados de Algodón Premiun peinado</h2>` → "Premium"
-- `<p>Algodón liso Premiun peinado ideal para ajuar de bebé y Amigurumis</p>` → "Premium"
-
----
-
-## 🟡 PRIORIDAD MEDIA — Funcionalidades nuevas
+## 🟡 MEDIA — Funcionalidades nuevas pedidas
 
 ### T10. Filtros de ordenamiento del catálogo
-**Nueva funcionalidad:** Barra de filtros/ordenamiento sobre el catálogo con estas opciones:
-- **Novedades** (últimos subidos — requiere columna `fecha_alta` en el Sheet)
-- **Más vendidos** (requiere columna `vendidos` o contador en el Sheet)
-- **Orden alfabético** A→Z
-- **Mayor precio**
-- **Menor precio**
+Barra de filtros sobre el catálogo con opciones:
+- Novedades (últimos subidos)
+- Más vendidos
+- Orden alfabético A→Z
+- Mayor precio
+- Menor precio
 
-**Dónde implementar:**
-- Google Sheet "Precios Web" → agregar columnas `fecha_alta` y `vendidos`
+Requiere:
+- Sheet "Catálogo Visual" → agregar columnas `fecha_alta` y `vendidos`
 - `index.html` → barra de filtros sobre `#catalogoDinamico`
-- `assets/js/app.js` → función de ordenamiento que se aplica antes de `renderCatalogo()`
+- `assets/js/app.js` → función de ordenamiento antes de `renderCatalogo()`
+- `apps-script/Code.gs` → pasar `fecha_alta` y `vendidos` en el JSON del catálogo
 
----
+### T11. Pack Random "Sorpresa" con ruleta y persistencia
+Botón "🎲 ¡Armame un pack sorpresa!" que:
+1. Genera combinación aleatoria respetando stock
+2. Muestra animación de ruleta
+3. Calcula precio con descuento correspondiente
+4. Muestra nombre divertido generado ("Combo Patas Felices ✨", etc.)
+5. Cliente puede "girar de nuevo" o confirmar
+6. Al confirmar → se guarda en "Packs Web" del Sheet con código `pack_random_YYYYMMDD_XXXX`
+7. Queda disponible para todos los clientes futuros
+8. Cuando queden menos de 5 packs distintos → alerta en panel Admin
 
-### T11. Pack Random "Sorpresa" con persistencia
-**Nueva funcionalidad:** Sección llamativa con botón "🎲 ¡Armame un pack sorpresa!" que:
-1. Genera una combinación aleatoria de productos respetando el stock actual
-2. Muestra una animación de "ruleta" mientras arma el pack
-3. Calcula el precio con el descuento correspondiente por cantidad
-4. Muestra un nombre divertido generado (ej: "El Súper Pack del Día 🎉", "Combo Patas Felices ✨")
-5. El cliente puede "girar de nuevo" para un combo diferente
-6. Si confirma, el pack se **guarda permanentemente** en la hoja "Packs Web" del Sheet con código único (`pack_random_YYYYMMDD_XXXX`)
-7. Ese pack queda disponible para todos los clientes futuros en la sección de Packs
-8. Cuando queden menos de 5 packs distintos disponibles → el panel Admin muestra una alerta visible
-
-**Dónde implementar:**
-- `index.html` → nueva sección "Pack Sorpresa" con botón y animación
-- `assets/js/app.js` → función `generarPackRandom()`
-- `apps-script/Code.gs` → nueva acción `guardar_pack_random` que escribe en "Packs Web"
-- `admin.html` → alerta en KPI de packs cuando quedan pocos
-
----
+Archivos: `index.html`, `assets/js/app.js`, `apps-script/Code.gs`, `admin.html`
 
 ### T12. Carrusel de fotos de clientes felices (UGC)
-**Nueva funcionalidad:** Sección "La comunidad Vicky GurumiS 🐾" donde:
-1. Se muestra un carrusel de fotos de clientes con sus mascotas usando los juguetes
-2. Los clientes pueden subir una foto de su mascota directamente desde la tienda
+Sección "La comunidad Vicky GurumiS 🐾":
+1. Carrusel de fotos de clientes con sus mascotas usando los juguetes
+2. Formulario para que clientes suban su foto desde la tienda
 3. Botones para etiquetar en Instagram (@vicky_gurumis) y Facebook
 4. Las fotos solo aparecen si el Admin las aprueba
+5. Admin → nueva pestaña "📸 Fotos Clientes" para aprobar/rechazar
 
-**Flujo de moderación:**
-- Cliente sube foto → se guarda en Google Drive (carpeta `fotos_clientes`) + se registra en hoja "Fotos_Clientes" del Sheet con `aprobada = NO`
-- Admin entra al panel → nueva pestaña "📸 Fotos Clientes" → ve las fotos pendientes → aprueba o rechaza
-- Solo las aprobadas aparecen en el carrusel del sitio
-
-**Dónde implementar:**
-- `index.html` → nueva sección del carrusel + formulario de subida
-- `assets/js/app.js` → carga y render del carrusel + lógica de subida
-- `apps-script/Code.gs` → acciones `subir_foto_cliente` y `aprobar_foto_cliente`
-- `admin.html` → nueva pestaña "Fotos Clientes"
-- Google Sheet → nueva hoja "Fotos_Clientes" con columnas: `id, fecha, nombre, url_foto, aprobada`
-
----
+Archivos: `index.html`, `assets/js/app.js`, `apps-script/Code.gs`, `admin.html`
+Sheet → nueva hoja "Fotos_Clientes": `id | fecha | nombre | url_foto | aprobada`
 
 ### T13. URL del panel Admin — hacerla discreta
-**Problema:** La URL `https://mariavictoria.github.io/VickyGurumiS/admin.html` es obvia.
-**El archivo ya tiene `noindex, nofollow`** así que Google no lo indexa, pero el nombre es evidente.
-**Solución:** Renombrar el archivo a algo no obvio (ej: `gestion-vg.html`, `panel-victoria.html`)
+La URL `https://mariavictoria.github.io/VickyGurumiS/admin.html` es obvia.
+El archivo ya tiene `noindex/nofollow` pero el nombre igual es evidente.
+- Renombrar `admin.html` a un nombre que elija Victoria (ej: `gestion-vg.html`)
+- Actualizar referencia en `README.md`
 
 **URL actual del admin:**
 ```
 https://mariavictoria.github.io/VickyGurumiS/admin.html
 ```
 
-**Dónde corregir:**
-- Renombrar `admin.html` en el repositorio
-- Actualizar el link en `README.md`
-
 ---
 
-## 📋 RESUMEN EJECUTIVO
+## 📋 TABLA RESUMEN
 
-| # | Tarea | Prioridad | Archivos afectados |
-|---|-------|-----------|-------------------|
-| T1 | Imágenes no se muestran (foto_url vacía en Sheet) | 🔴 Alta | Google Sheet |
-| T2 | Hint de mayorista solo muestra 2 tramos | 🔴 Alta | app.js |
-| T3 | Logo con borde rosado en navbar y footer | 🔴 Alta | mascotas.css |
-| T4 | Navbar diferente en home.html — unificar | 🔴 Alta | home.html, style.css |
-| T5 | Footer diferente en home.html — unificar | 🔴 Alta | home.html |
-| T6 | Espacio vacío debajo del footer | 🔴 Alta | mascotas.css |
-| T7 | Renombrar categoría "Elegí por tamaño" | 🔴 Alta | Google Sheet |
-| T8 | Unificar categorías + orden alfabético | 🔴 Alta | Google Sheet, app.js |
-| T9 | Typo "Premiun" → "Premium" | 🔴 Alta | home.html |
-| T10 | Filtros de ordenamiento del catálogo | 🟡 Media | index.html, app.js, Sheet |
-| T11 | Pack Random con ruleta + persistencia en Sheet | 🟡 Media | index.html, app.js, Code.gs, admin.html |
-| T12 | Carrusel fotos clientes + subida + moderación admin | 🟡 Media | index.html, app.js, Code.gs, admin.html, Sheet |
-| T13 | Renombrar admin.html a URL discreta | 🟡 Media | admin.html, README.md |
-| **T14** | **Sincronizar precios Excel → Google Sheet** | **🚨 URGENTE** | **Google Sheet** |
-
----
-
----
-
-## 🚨 URGENTE — Precios desactualizados en producción
-
-### T14. Sincronizar precios del Excel al Google Sheet — URGENTE
-**Problema verificado:** Los precios en la tienda son $2.500 más baratos que los del Excel oficial en TODOS los productos principales.
-
-**Comparación Excel (correcto) vs. Tienda (desactualizado):**
-
-| Producto | Excel PVP correcto | Tienda actual | Diferencia |
-|----------|--------------------|---------------|------------|
-| Pequeño (P) | $6.100 | $3.600 | −$2.500 ❌ |
-| Mediano (M) | $6.600 | $4.100 | −$2.500 ❌ |
-| Grande (G) | $9.700 | $7.200 | −$2.500 ❌ |
-| Gigante (GG) | $10.500 | $8.000 | −$2.500 ❌ |
-
-**Precios correctos por tramo de descuento (según Excel):**
-
-| Producto | 1 u. | 3+ (-5%) | 5+ (-8%) | 7+ (-11%) | 9+ (-13%) | 10+ (-15%) | 15+ (-22%) | 20+ (-30%) |
-|----------|------|----------|----------|-----------|-----------|------------|------------|------------|
-| P | $6.100 | $5.800 | $5.700 | $5.500 | $5.400 | $5.200 | $4.800 | $4.300 |
-| M | $6.600 | $6.300 | $6.100 | $5.900 | $5.800 | $5.700 | $5.200 | $4.700 |
-| G | $9.700 | $9.300 | $9.000 | $8.700 | $8.500 | $8.300 | $7.600 | $6.800 |
-| GG | $10.500 | $10.000 | $9.700 | $9.400 | $9.200 | $9.000 | $8.200 | $7.400 |
-
-**Packs también desactualizados:**
-- Mix Parejo: tienda muestra $81.000 → correcto con nuevos precios: $115.000
-- Mix Comercial: tienda muestra $69.800 → correcto con nuevos precios: $101.600
-
-**Causa probable:** Se actualizó el precio del ovillo en el Excel (campo "Valor ovillo de trapillo") pero no se ejecutó `sincronizarPreciosConExcel` en Apps Script para propagar los cambios a la hoja "Precios Web".
-
-**Acción inmediata:**
-1. Abrir Google Sheets → Extensiones → Apps Script
-2. Ejecutar la función `sincronizarPreciosConExcel` (o `probarConexionYCrearDB`)
-3. Verificar que la hoja "Precios Web" muestre los precios del Excel
-4. Recargar la tienda y confirmar que los precios son correctos
-
-**Nota:** Las pelotas de trapillo no están en el Tarifario Base del Excel exportado — confirmar sus precios actuales.
+| # | Tarea | Prioridad | Dónde |
+|---|-------|-----------|-------|
+| T1 | Hint tarjeta: mostrar 3 tramos | 🔴 Alta | app.js |
+| T2 | Logo: quitar borde rosado | 🔴 Alta | mascotas.css |
+| T3 | Navbar: unificar home.html | 🔴 Alta | home.html, style.css |
+| T4 | Footer: unificar home.html | 🔴 Alta | home.html |
+| T5 | Espacio vacío bajo footer | 🔴 Alta | mascotas.css |
+| T6 | Categoría: renombrar texto | 🔴 Alta | Google Sheet |
+| T7 | Unificar categorías + orden A→Z | 🔴 Alta | Sheet + app.js |
+| T8 | Typo "Premiun" → "Premium" | 🔴 Alta | home.html |
+| T9 | Backticks en admin.html | 🔴 Alta | admin.html |
+| T10 | Filtros de ordenamiento | 🟡 Media | index.html, app.js, Sheet, Code.gs |
+| T11 | Pack Random con ruleta | 🟡 Media | index.html, app.js, Code.gs, admin.html |
+| T12 | Carrusel fotos clientes UGC | 🟡 Media | index.html, app.js, Code.gs, admin.html, Sheet |
+| T13 | URL admin discreta | 🟡 Media | admin.html, README.md |
