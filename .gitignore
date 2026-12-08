@@ -15,4 +15,6 @@ desktop.ini
 *.xls
 *.docx
 *.md2
+*.csv
 backup*
+TAREAS_PENDIENTES.md
