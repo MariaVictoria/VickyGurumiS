@@ -1538,18 +1538,77 @@
     }
   }
 
-  async function cargarCatalogoDesdeSheet() {
-    mostrarEstadoCatalogo('loading', 'Cargando catálogo, precios y stock actualizados desde nuestra planilla...');
+  const CATALOGO_CACHE_KEY = 'vicky_catalogo_live_v2';
+  const CATALOGO_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 
-    // 1. Consulta EN VIVO primero desde Google Sheets / Apps Script (evita flash de precios viejos al hacer F5)
+  function leerCacheCatalogoLive() {
+    try {
+      const raw = localStorage.getItem(CATALOGO_CACHE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || !Array.isArray(parsed.catalogo) || !parsed.catalogo.length) return null;
+      if (parsed.ts && (Date.now() - Number(parsed.ts)) > CATALOGO_CACHE_TTL_MS) return null;
+      return parsed;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function guardarCacheCatalogoLive(data) {
+    try {
+      localStorage.setItem(CATALOGO_CACHE_KEY, JSON.stringify({
+        ts: Date.now(),
+        catalogo: Array.isArray(data.catalogo) ? data.catalogo : [],
+        packs: Array.isArray(data.packs) ? data.packs : [],
+        fotosClientes: Array.isArray(data.fotosClientes) ? data.fotosClientes : [],
+      }));
+    } catch (_) {
+      // Sin espacio en localStorage
+    }
+  }
+
+  function firmaDatosCatalogo(cat, pks, fotos) {
+    try {
+      return JSON.stringify({
+        c: Array.isArray(cat) ? cat : [],
+        p: Array.isArray(pks) ? pks : [],
+        f: Array.isArray(fotos) ? fotos : [],
+      });
+    } catch (_) {
+      return '';
+    }
+  }
+
+  async function cargarCatalogoDesdeSheet() {
+    let firmaPintada = '';
+    const cached = leerCacheCatalogoLive();
+
+    // 1. Si hay caché de la última visita en vivo, pintar al instante (0 ms en F5) sin spinner ni precios viejos
+    if (cached) {
+      mostrarEstadoCatalogo('ok', '');
+      aplicarCatalogo(cached.catalogo, cached.packs || [], cached.fotosClientes || []);
+      firmaPintada = firmaDatosCatalogo(cached.catalogo, cached.packs || [], cached.fotosClientes || []);
+    } else {
+      mostrarEstadoCatalogo('loading', 'Cargando catálogo, precios y stock actualizados desde nuestra planilla...');
+    }
+
+    // 2. Consultar EN VIVO a Google Sheets / Apps Script en segundo plano y actualizar solo si hubo cambios
     const remoteData = await fetchJsonConTimeout(CONFIG.APPS_SCRIPT_WEBHOOK_URL + '?action=catalogo', 10000);
     if (remoteData && remoteData.status === 'ok' && Array.isArray(remoteData.catalogo) && remoteData.catalogo.length > 0) {
-      mostrarEstadoCatalogo('ok', '');
-      aplicarCatalogo(remoteData.catalogo, remoteData.packs || [], remoteData.fotosClientes || []);
+      guardarCacheCatalogoLive(remoteData);
+      const nuevaFirma = firmaDatosCatalogo(remoteData.catalogo, remoteData.packs || [], remoteData.fotosClientes || []);
+      if (!firmaPintada || nuevaFirma !== firmaPintada) {
+        mostrarEstadoCatalogo('ok', '');
+        aplicarCatalogo(remoteData.catalogo, remoteData.packs || [], remoteData.fotosClientes || []);
+      }
       return;
     }
 
-    // 2. Respaldo offline desde catalogo.json si Apps Script no respondió o vino vacío
+    if (firmaPintada) {
+      return;
+    }
+
+    // 3. Respaldo offline desde catalogo.json solo en primera visita sin caché si Apps Script no respondió
     const versionMinuto = Math.floor(Date.now() / 60000);
     const localData = await fetchJsonConTimeout(`assets/data/catalogo.json?v=${versionMinuto}`, 4000);
     if (localData && localData.status === 'ok' && Array.isArray(localData.catalogo) && localData.catalogo.length > 0) {
@@ -1559,7 +1618,7 @@
     }
 
     if (remoteData && remoteData.status === 'ok') {
-      aplicarCatalogo([], remoteData.packs || []);
+      aplicarCatalogo([], remoteData.packs || [], remoteData.fotosClientes || []);
       mostrarEstadoCatalogo(
         'error',
         'No hay productos activos cargados en el catálogo en este momento.'
