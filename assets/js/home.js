@@ -16,6 +16,10 @@
   }
 
   document.addEventListener('DOMContentLoaded', () => {
+    if (window.lucide && typeof window.lucide.createIcons === 'function') {
+      window.lucide.createIcons();
+    }
+
     document.querySelectorAll('.js-gallery-img').forEach((img) => {
       img.addEventListener('click', () => abrirModal(img));
     });
