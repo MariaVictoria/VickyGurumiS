@@ -31,6 +31,7 @@ const STOCK_MAESTRO_SHEET_NAME = 'Stock_Maestro';
 const MATERIA_PRIMA_SHEET_NAME = 'Materia_Prima';
 
 const DRIVE_DB_FOLDER_NAME = 'VickyGurumiS_BaseDatos';
+const DRIVE_FOTOS_FOLDER_NAME = 'fotos_catalogo';
 const DRIVE_DB_JSON_NAME = 'base_datos_pedidos.json';
 const DRIVE_DB_CSV_NAME = 'base_datos_pedidos.csv';
 const DRIVE_CATALOGO_JSON_NAME = 'catalogo_backup.json';
@@ -1065,12 +1066,192 @@ function adminPullDatos_(datos) {
     }
   }
 
+  const todosProductos = Object.keys(detalle.objeto).map((k) => detalle.objeto[k]);
   return {
     result: 'success',
     catalogo: detalle.catalogo,
+    todosProductos: todosProductos,
     packs: packs,
     pedidos: pedidos,
   };
+}
+
+function obtenerOCrearCarpetaFotos_() {
+  const dbFolder = obtenerOCrearCarpetaDrive_();
+  const sub = dbFolder.getFoldersByName(DRIVE_FOTOS_FOLDER_NAME);
+  if (sub.hasNext()) return sub.next();
+  return dbFolder.createFolder(DRIVE_FOTOS_FOLDER_NAME);
+}
+
+function adminSubirFotoDrive_(datos) {
+  const auth = validarAdminToken_(datos.adminToken);
+  if (!auth.ok) return { result: 'error', error: auth.error };
+
+  const codigo = String(datos.codigo || '').trim();
+  const base64 = String(datos.base64 || '').trim();
+  const mimeType = String(datos.mimeType || 'image/jpeg').trim().toLowerCase();
+  if (!codigo || !base64) {
+    return { result: 'error', error: 'Faltan el código de producto o la imagen.' };
+  }
+  const extMap = { 'image/jpeg': '.jpg', 'image/jpg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' };
+  const ext = extMap[mimeType];
+  if (!ext) {
+    return { result: 'error', error: 'Formato de imagen no admitido. Usá JPG, PNG o WEBP.' };
+  }
+
+  const bytes = Utilities.base64Decode(base64);
+  if (bytes.length > 4 * 1024 * 1024) {
+    return { result: 'error', error: 'La imagen comprimida supera el límite de 4 MB.' };
+  }
+
+  const slug = codigo.replace(/[^A-Za-z0-9_-]/g, '_');
+  const carpetaFotos = obtenerOCrearCarpetaFotos_();
+  const fileName = slug + '_foto' + ext;
+
+  // Eliminar fotos previas de ese código para mantener la carpeta limpia
+  const viejos = carpetaFotos.getFiles();
+  while (viejos.hasNext()) {
+    const f = viejos.next();
+    if (f.getName().indexOf(slug + '_foto.') === 0) {
+      f.setTrashed(true);
+    }
+  }
+
+  const blob = Utilities.newBlob(bytes, mimeType, fileName);
+  const archivo = carpetaFotos.createFile(blob);
+  archivo.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  const fotoUrl = 'https://lh3.googleusercontent.com/d/' + archivo.getId();
+
+  // Actualizar la celda foto_url en Precios Web si ya existe ese código
+  const ss = abrirSpreadsheet_();
+  const hoja = obtenerOCrearHojaPrecios_(ss);
+  const cols = mapearColumnasPrecios_(hoja);
+  if (cols.codigo && cols.foto_url && hoja.getLastRow() >= 2) {
+    const cVals = hoja.getRange(2, cols.codigo, hoja.getLastRow() - 1, 1).getValues();
+    for (let i = 0; i < cVals.length; i++) {
+      if (String(cVals[i][0] || '').trim() === codigo) {
+        hoja.getRange(i + 2, cols.foto_url).setValue(fotoUrl);
+        break;
+      }
+    }
+  }
+
+  return { result: 'success', fotoUrl: fotoUrl, fileId: archivo.getId() };
+}
+
+function adminGuardarProducto_(datos) {
+  const auth = validarAdminToken_(datos.adminToken);
+  if (!auth.ok) return { result: 'error', error: auth.error };
+
+  const codigo = String(datos.codigo || '').trim();
+  const nombre = String(datos.producto || '').trim();
+  const base = Number(datos.base) || 0;
+  if (!codigo || !nombre || base <= 0) {
+    return { result: 'error', error: 'Código, nombre y precio base > 0 son obligatorios.' };
+  }
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const ss = abrirSpreadsheet_();
+    const hoja = obtenerOCrearHojaPrecios_(ss);
+    const cols = mapearColumnasPrecios_(hoja);
+    const lastRow = hoja.getLastRow();
+
+    let targetRow = null;
+    if (cols.codigo && lastRow >= 2) {
+      const cods = hoja.getRange(2, cols.codigo, lastRow - 1, 1).getValues();
+      for (let i = 0; i < cods.length; i++) {
+        if (String(cods[i][0] || '').trim() === codigo) {
+          targetRow = i + 2;
+          break;
+        }
+      }
+    }
+    if (!targetRow) {
+      targetRow = Math.max(2, lastRow + 1);
+    }
+
+    const aplicaDesc = datos.aplicaDescuento !== false;
+    const off15 = Number(datos.off15) > 0 ? Number(datos.off15) : (aplicaDesc ? '' : base);
+    const off30 = Number(datos.off30) > 0 ? Number(datos.off30) : (aplicaDesc ? '' : base);
+    const stockVal = (datos.stock === '' || datos.stock === null || datos.stock === undefined)
+      ? ''
+      : Math.max(0, Math.floor(Number(datos.stock)));
+
+    const setIfCol = function (colName, val) {
+      if (cols[colName]) {
+        hoja.getRange(targetRow, cols[colName]).setValue(val);
+      }
+    };
+
+    setIfCol('codigo', codigo);
+    setIfCol('categoria', String(datos.categoria || '').trim() || 'Elegí por tamaño');
+    setIfCol('etiqueta', String(datos.etiqueta || '').trim());
+    setIfCol('producto', nombre);
+    setIfCol('descripcion', String(datos.descripcion || '').trim());
+    setIfCol('precio_base', base);
+    setIfCol('precio_15_off', off15);
+    setIfCol('precio_30_off', off30);
+    setIfCol('aplica_descuento', aplicaDesc ? 'SI' : 'NO');
+    setIfCol('stock', stockVal);
+    setIfCol('foto_url', String(datos.fotoUrl || '').trim());
+    setIfCol('activo', datos.activo === false ? 'NO' : 'SI');
+
+    const detalle = leerPreciosDetalle_(ss);
+    return {
+      result: 'success',
+      codigo: codigo,
+      catalogo: detalle.catalogo,
+      todosProductos: Object.keys(detalle.objeto).map((k) => detalle.objeto[k]),
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function adminGuardarPack_(datos) {
+  const auth = validarAdminToken_(datos.adminToken);
+  if (!auth.ok) return { result: 'error', error: auth.error };
+
+  const codigo = String(datos.codigo || '').trim();
+  const titulo = String(datos.titulo || '').trim();
+  const items = String(datos.items || '').trim();
+  if (!codigo || !titulo || !items) {
+    return { result: 'error', error: 'Código, título y composición son obligatorios.' };
+  }
+
+  const ss = abrirSpreadsheet_();
+  const hoja = obtenerOCrearHojaPacks_(ss);
+  const cols = mapearColumnasPrecios_(hoja);
+  const lastRow = hoja.getLastRow();
+
+  let targetRow = null;
+  if (cols.codigo && lastRow >= 2) {
+    const cods = hoja.getRange(2, cols.codigo, lastRow - 1, 1).getValues();
+    for (let i = 0; i < cods.length; i++) {
+      if (String(cods[i][0] || '').trim() === codigo) {
+        targetRow = i + 2;
+        break;
+      }
+    }
+  }
+  if (!targetRow) {
+    targetRow = Math.max(2, lastRow + 1);
+  }
+
+  const setPackCol = function (colName, val) {
+    if (cols[colName]) hoja.getRange(targetRow, cols[colName]).setValue(val);
+  };
+  setPackCol('codigo', codigo);
+  setPackCol('titulo', titulo);
+  setPackCol('etiqueta', String(datos.etiqueta || '').trim());
+  setPackCol('descripcion', String(datos.descripcion || '').trim());
+  setPackCol('items', items);
+  setPackCol('precio_fijo', Number(datos.precioFijo) > 0 ? Number(datos.precioFijo) : '');
+  setPackCol('activo', datos.activo === false ? 'NO' : 'SI');
+
+  return { result: 'success', packs: leerPacksActivos_(ss) };
 }
 
 function adminActualizarEstadoPedido_(datos) {
@@ -1124,6 +1305,15 @@ function doPost(e) {
     }
     if (action === 'admin_order_status') {
       return jsonResponse_(adminActualizarEstadoPedido_(datos));
+    }
+    if (action === 'admin_upload_image') {
+      return jsonResponse_(adminSubirFotoDrive_(datos));
+    }
+    if (action === 'admin_save_product') {
+      return jsonResponse_(adminGuardarProducto_(datos));
+    }
+    if (action === 'admin_save_pack') {
+      return jsonResponse_(adminGuardarPack_(datos));
     }
     const res = guardarPedido(datos);
     return jsonResponse_(res);
