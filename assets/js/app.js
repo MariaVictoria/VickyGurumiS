@@ -498,7 +498,10 @@
     const cartTotal = document.getElementById('cartTotal');
     const cartTierHint = document.getElementById('cartTierHint');
 
-    if (cartBar) cartBar.hidden = totalItems === 0;
+    if (cartBar) {
+      cartBar.hidden = totalItems === 0;
+      document.body.classList.toggle('cart-visible', totalItems > 0);
+    }
     if (cartCount) cartCount.textContent = String(totalItems);
     if (cartTotal) cartTotal.textContent = formatARS(totalGeneral);
     if (cartTierHint) {

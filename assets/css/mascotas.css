@@ -46,7 +46,6 @@ body {
   background-color: var(--bg-cream);
   color: var(--text-dark);
   line-height: 1.5;
-  padding-bottom: 104px;
 }
 
 .container {
@@ -103,15 +102,14 @@ body {
 }
 
 .brand-avatar {
-  width: 52px;
-  height: 52px;
+  width: 64px;
+  height: 64px;
   border-radius: 50%;
-  background: var(--brand-rose-light);
-  border: 2px solid var(--border-soft);
+  background: transparent;
+  border: none;
   overflow: hidden;
   display: grid;
   place-items: center;
-  box-shadow: var(--shadow-sm);
   flex-shrink: 0;
 }
 
@@ -600,12 +598,12 @@ body {
 }
 
 .footer-logo {
-  width: 44px;
-  height: 44px;
+  width: 54px;
+  height: 54px;
   border-radius: 50%;
   object-fit: cover;
-  border: 1.5px solid var(--brand-rose);
-  background: var(--bg-surface);
+  border: none;
+  background: transparent;
 }
 
 .footer-brand h3 {
@@ -684,6 +682,15 @@ body {
   box-shadow: var(--shadow-lg);
   z-index: 50;
   transition: var(--transition);
+  /* El padding-bottom del body se activa solo cuando el carrito es visible */
+}
+
+.cart-bar:not([hidden]) ~ * {
+  /* noop — el padding se maneja con la clase is-cart-visible en body */
+}
+
+body.cart-visible {
+  padding-bottom: 104px;
 }
 
 .cart-bar[hidden] {

@@ -25,23 +25,37 @@
     <meta property="og:locale" content="es_AR">
     <meta name="twitter:card" content="summary_large_image">
 
-    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600;700&display=swap" rel="stylesheet">
-
-    <link rel="stylesheet" href="style.css?v=2">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="stylesheet" href="assets/css/mascotas.css?v=3">
 </head>
 
 <body>
 
-<nav class="navbar">
-    <div class="brand">
-        <img src="img/logo.png" class="logo-img" alt="Vicky GurumiS">
-        <!-- <span class="logo-text">Vicky GurumiS</span> -->
+  <header class="store-header">
+    <div class="container header-inner">
+      <a href="index.html" class="brand">
+        <div class="brand-avatar">
+          <img src="img/logo.png" alt="Vicky GurumiS" class="brand-avatar-img">
+        </div>
+        <div class="brand-title">
+          <span class="brand-name">Vicky GurumiS</span>
+          <p>Tejidos hechos con amor</p>
+        </div>
+      </a>
+
+      <nav class="nav-tabs" aria-label="Secciones de Vicky GurumiS">
+        <a href="index.html" class="nav-tab">
+          <i data-lucide="paw-print" class="icon-sm"></i> Mascotas
+        </a>
+        <a href="home.html" class="nav-tab active" aria-current="page">
+          <i data-lucide="sparkles" class="icon-sm"></i> Amigurumis &amp; Hilados
+        </a>
+      </nav>
     </div>
-    <div class="nav-tabs" role="navigation" aria-label="Secciones de Vicky GurumiS">
-        <a href="index.html" class="nav-tab">🐾 Accesorios para Mascotas</a>
-        <a href="home.html" class="nav-tab active" aria-current="page">🧶 Amigurumis e Hilados</a>
-    </div>
-</nav>
+  </header>
 
         <section class="hero">
             <h1>Amigurumis con amor 💕</h1>
