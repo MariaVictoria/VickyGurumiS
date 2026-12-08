@@ -36,6 +36,31 @@ const DRIVE_DB_JSON_NAME = 'base_datos_pedidos.json';
 const DRIVE_DB_CSV_NAME = 'base_datos_pedidos.csv';
 const DRIVE_CATALOGO_JSON_NAME = 'catalogo_backup.json';
 
+const TRAMOS_DESCUENTO = [
+  { min: 20, pct: 30, key: 'off30' },
+  { min: 15, pct: 22, key: 'off22' },
+  { min: 10, pct: 15, key: 'off15' },
+  { min: 9, pct: 13, key: 'off13' },
+  { min: 7, pct: 11, key: 'off11' },
+  { min: 5, pct: 8, key: 'off8' },
+  { min: 3, pct: 5, key: 'off5' },
+];
+
+function redondearArriba100_(valor) {
+  const n = Number(valor) || 0;
+  if (n <= 0) return 0;
+  return Math.ceil(Math.round(n * 100) / 10000) * 100;
+}
+
+function obtenerTramoDescuento_(cantConDesc) {
+  for (let i = 0; i < TRAMOS_DESCUENTO.length; i++) {
+    if (cantConDesc >= TRAMOS_DESCUENTO[i].min) {
+      return TRAMOS_DESCUENTO[i];
+    }
+  }
+  return { min: 1, pct: 0, key: 'base' };
+}
+
 function jsonResponse_(payload) {
   return ContentService
     .createTextOutput(JSON.stringify(payload))
@@ -332,8 +357,9 @@ function guardarPedido(datos) {
         if (item.aplicaDescuento) totalConDescuento += cant;
       }
 
-      // Recalcular totales reales del lado del servidor con los precios actuales de Precios Web
-      const tierKey = totalConDescuento >= 20 ? 'off30' : (totalConDescuento >= 10 ? 'off15' : 'base');
+      // Recalcular totales reales del lado del servidor con los precios actuales de Precios Web (escala 3..20+ u.)
+      const tier = obtenerTramoDescuento_(totalConDescuento);
+      const tierKey = tier.key;
       let totalRecalculado = 0;
       let montoAdicionalReal = 0;
       const listaExtrasReales = [];
@@ -520,6 +546,7 @@ function obtenerOCrearHojaPrecios_(ss) {
     'codigo', 'categoria', 'etiqueta', 'producto', 'descripcion',
     'precio_base', 'precio_15_off', 'precio_30_off', 'aplica_descuento',
     'stock', 'foto_url', 'activo',
+    'precio_5_off', 'precio_8_off', 'precio_11_off', 'precio_13_off', 'precio_22_off',
   ];
   if (!hoja) {
     hoja = ss.insertSheet(PRECIOS_SHEET_NAME);
@@ -638,7 +665,12 @@ function leerPreciosDetalle_(ss) {
 
     const nombre = cols.producto ? (String(row[cols.producto - 1] || '').trim() || codigo) : codigo;
     const base = cols.precio_base ? parsearNumero_(row[cols.precio_base - 1]) : 0;
+    const raw5 = cols.precio_5_off ? parsearNumero_(row[cols.precio_5_off - 1]) : 0;
+    const raw8 = cols.precio_8_off ? parsearNumero_(row[cols.precio_8_off - 1]) : 0;
+    const raw11 = cols.precio_11_off ? parsearNumero_(row[cols.precio_11_off - 1]) : 0;
+    const raw13 = cols.precio_13_off ? parsearNumero_(row[cols.precio_13_off - 1]) : 0;
     const raw15 = cols.precio_15_off ? parsearNumero_(row[cols.precio_15_off - 1]) : 0;
+    const raw22 = cols.precio_22_off ? parsearNumero_(row[cols.precio_22_off - 1]) : 0;
     const raw30 = cols.precio_30_off ? parsearNumero_(row[cols.precio_30_off - 1]) : 0;
     const rawFoto = cols.foto_url ? String(row[cols.foto_url - 1] || '').trim() : '';
     const rawStockCell = cols.stock ? row[cols.stock - 1] : '';
@@ -656,8 +688,18 @@ function leerPreciosDetalle_(ss) {
     const rawDesc = cols.descripcion ? String(row[cols.descripcion - 1] || '').trim() : '';
     const descripcion = rawDesc || descDefault[codigo] || '';
 
-    const off15 = aplicaDescuento ? (raw15 > 0 ? raw15 : Math.round((base * 0.85) / 50) * 50) : base;
-    const off30 = aplicaDescuento ? (raw30 > 0 ? raw30 : Math.round((base * 0.70) / 50) * 50) : base;
+    const calcDesc = function (rawVal, pct) {
+      if (!aplicaDescuento) return base;
+      if (rawVal > 0) return rawVal;
+      return redondearArriba100_(Math.round(base * (100 - pct)) / 100);
+    };
+    const off5 = calcDesc(raw5, 5);
+    const off8 = calcDesc(raw8, 8);
+    const off11 = calcDesc(raw11, 11);
+    const off13 = calcDesc(raw13, 13);
+    const off15 = calcDesc(raw15, 15);
+    const off22 = calcDesc(raw22, 22);
+    const off30 = calcDesc(raw30, 30);
 
     if (base > 0) {
       const entryObj = {
@@ -667,7 +709,12 @@ function leerPreciosDetalle_(ss) {
         producto: nombre,
         descripcion: descripcion,
         base: base,
+        off5: off5,
+        off8: off8,
+        off11: off11,
+        off13: off13,
         off15: off15,
+        off22: off22,
         off30: off30,
         aplicaDescuento: aplicaDescuento,
         stock: stock,
@@ -679,7 +726,12 @@ function leerPreciosDetalle_(ss) {
         row: i + 2,
         nombre: nombre,
         base: base,
+        off5: off5,
+        off8: off8,
+        off11: off11,
+        off13: off13,
         off15: off15,
+        off22: off22,
         off30: off30,
         aplicaDescuento: aplicaDescuento,
         stock: stock,
@@ -783,6 +835,7 @@ function sincronizarFormulasPreciosYPacks_(ss) {
     'codigo', 'categoria', 'etiqueta', 'producto', 'descripcion',
     'precio_base', 'precio_15_off', 'precio_30_off', 'aplica_descuento',
     'stock', 'foto_url', 'activo',
+    'precio_5_off', 'precio_8_off', 'precio_11_off', 'precio_13_off', 'precio_22_off',
   ];
 
   // Preservar foto_url ya cargada y filas personalizadas agregadas en Precios Web
@@ -840,6 +893,7 @@ function sincronizarFormulasPreciosYPacks_(ss) {
       if (!cod) continue;
       const filaExcel = r + 1;
       codigosEnCatalogo[cod] = true;
+      const tieneEscalaExtra = catLastCol >= 16;
       todasPrecios.push([
         cod,
         `='Catálogo Visual'!C${filaExcel}`,
@@ -853,6 +907,11 @@ function sincronizarFormulasPreciosYPacks_(ss) {
         `='Catálogo Visual'!J${filaExcel}`,
         fotosPrevias[cod] || '',
         `='Catálogo Visual'!K${filaExcel}`,
+        tieneEscalaExtra ? `='Catálogo Visual'!L${filaExcel}` : '',
+        tieneEscalaExtra ? `='Catálogo Visual'!M${filaExcel}` : '',
+        tieneEscalaExtra ? `='Catálogo Visual'!N${filaExcel}` : '',
+        tieneEscalaExtra ? `='Catálogo Visual'!O${filaExcel}` : '',
+        tieneEscalaExtra ? `='Catálogo Visual'!P${filaExcel}` : '',
       ]);
     }
 
@@ -911,7 +970,7 @@ function sincronizarFormulasPreciosYPacks_(ss) {
       const p15 = (hojaPrecio || hojaCatalogo) ? '' : Math.round((fallbackBase * 0.85) / 50) * 50;
       const stk = hojaStock ? `='Stock e Inventario'!G${filaStk}` : fallbackStk;
       const act = hojaCatalogo ? `='Catálogo Visual'!G${filaCat}` : 'SI';
-      return [cod, cat, etq, prod, desc, pBase, p15, p30, 'SI', stk, fotosPrevias[cod] || '', act];
+      return [cod, cat, etq, prod, desc, pBase, p15, p30, 'SI', stk, fotosPrevias[cod] || '', act, '', '', '', '', ''];
     };
 
     todasPrecios = [
@@ -985,7 +1044,9 @@ function probarConexionYCrearDB() {
   const origenPrecios = esCatalogoUnificado_(hojaCatalogo)
     ? 'Catálogo Visual Unificado (G/H/I/J/K + Packs)'
     : (ss.getSheetByName('PRECIO') ? 'PRECIO (P..GG) + Catálogo Visual (Pelotas)' : 'Catálogo Visual');
-  const resumenPrecios = detalle.catalogo.map((p) => p.codigo + ': $' + p.base + ' / 15% $' + p.off15 + ' / 30% $' + p.off30 + ' (stk ' + p.stock + ')');
+  const resumenPrecios = detalle.catalogo.map((p) => (
+    p.codigo + ': $' + p.base + ' | 3+ $' + p.off5 + ' | 10+ $' + p.off15 + ' | 15+ $' + p.off22 + ' | 20+ $' + p.off30 + ' (stk ' + p.stock + ')'
+  ));
   const resumenPacks = packs.map((pk) => pk.titulo + ': ' + (pk.precioFijo ? ('$' + pk.precioFijo) : 'Auto'));
 
   const resumen = {
