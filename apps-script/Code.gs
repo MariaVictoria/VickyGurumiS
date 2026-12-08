@@ -32,7 +32,7 @@ const MATERIA_PRIMA_SHEET_NAME = 'Materia_Prima';
 const FOTOS_CLIENTES_SHEET_NAME = 'Fotos_Clientes';
 const CONFIG_TIENDA_SHEET_NAME = 'Config_Tienda';
 const MIN_DEMORA_DIAS_HABILES = 7;
-const DEFAULT_TIENDA_EMAIL = 'victoriacursos2022@gmail.com';
+const DEFAULT_TIENDA_EMAIL = 'victoriaurcola@gmail.com';
 
 const DRIVE_DB_FOLDER_NAME = 'VickyGurumiS_BaseDatos';
 const DRIVE_FOTOS_FOLDER_NAME = 'fotos_catalogo';
