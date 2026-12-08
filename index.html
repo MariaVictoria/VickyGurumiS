@@ -48,14 +48,14 @@
     href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap"
     rel="stylesheet">
   <script src="https://unpkg.com/lucide@latest"></script>
-  <link rel="stylesheet" href="assets/css/mascotas.css?v=17">
+  <link rel="stylesheet" href="assets/css/mascotas.css?v=18">
 </head>
 
-<body>
+<body class="theme-navidad">
 
   <div class="top-promo">
     <i data-lucide="sparkles" class="icon-rose-sm"></i>
-    <span>¡Super Descuentos automáticos desde 3 unidades (5% hasta 30% OFF en 20+ u.)!</span>
+    <span>¡Super Descuentos automáticos desde 3 unidades (5% hasta 40% OFF en 20+ u.)!</span>
   </div>
 
   <header class="store-header">
@@ -63,6 +63,11 @@
       <a href="index.html" class="brand">
         <div class="brand-avatar">
           <img src="assets/img/logo.png" alt="Vicky GurumiS" class="brand-avatar-img">
+          <svg class="santa-hat-svg" viewBox="0 0 64 52" aria-hidden="true">
+            <path d="M13 31 C16 12, 37 5, 52 16 C45 19, 43 26, 46 31 Z" fill="#C93B4B" stroke="#A82D3B" stroke-width="1.5" stroke-linejoin="round"/>
+            <rect x="9" y="29" width="40" height="10" rx="5" fill="#FAF7F2" stroke="#EADBCE" stroke-width="1.5"/>
+            <circle cx="53" cy="18" r="6" fill="#FAF7F2" stroke="#EADBCE" stroke-width="1.5"/>
+          </svg>
         </div>
         <div class="brand-title">
           <span class="brand-name">Vicky GurumiS</span>
@@ -98,18 +103,24 @@
         ideal y sumá descuento automático por cantidad.</p>
       <div id="demoraNoticeBar" class="production-notice">
         <i data-lucide="clock" class="icon-rose-sm"></i>
-        <span>Elaboración artesanal a pedido: demora estimada actual de <strong id="demoraDiasLabel">7 días hábiles</strong> (mínimo 7 días hábiles) contados desde la imputación del pago. Si tu pedido está listo antes, ¡te avisamos!</span>
+        <span>Elaboración artesanal a pedido: demora estimada actual de <strong id="demoraDiasLabel">7 días
+            hábiles</strong> (mínimo 7 días hábiles) contados desde la imputación del pago. Si tu pedido está listo
+          antes, ¡te avisamos!</span>
       </div>
     </section>
 
-    <div id="pendingOrderBanner" class="pending-order-banner" role="region" aria-label="Último pedido confirmado" hidden>
+    <div id="pendingOrderBanner" class="pending-order-banner" role="region" aria-label="Último pedido confirmado"
+      hidden>
       <div class="pending-order-info">
         <strong>📌 Tenés tu pedido <span id="pendingOrderCode"></span> confirmado</strong>
-        <span>¿Ya hiciste la transferencia? Tocá para volver a ver el alias o enviar el comprobante al WhatsApp <strong>+54 9 351 218-2548</strong>.</span>
+        <span>¿Ya hiciste la transferencia? Tocá para volver a ver el alias o enviar el comprobante al WhatsApp
+          <strong>+54 9 351 218-2548</strong>.</span>
       </div>
       <div class="pending-order-actions">
-        <button id="reopenPendingOrderBtn" type="button" class="btn-checkout pending-order-open-btn">Ver datos y enviar comprobante</button>
-        <button id="dismissPendingOrderBtn" type="button" class="modal-close-btn" aria-label="Ocultar aviso de pedido">×</button>
+        <button id="reopenPendingOrderBtn" type="button" class="btn-checkout pending-order-open-btn">Ver datos y enviar
+          comprobante</button>
+        <button id="dismissPendingOrderBtn" type="button" class="modal-close-btn"
+          aria-label="Ocultar aviso de pedido">×</button>
       </div>
     </div>
 
@@ -127,7 +138,8 @@
         <div id="quickJumpNav" class="left-sidebar-group" role="navigation" aria-label="Accesos rápidos">
           <span class="left-sidebar-title">Ir directo a</span>
           <button type="button" class="quick-jump-btn" data-jump="packsFijosWrap">📦 Packs Sugeridos</button>
-          <button type="button" class="quick-jump-btn quick-jump-roulette" data-jump="packRandomBox">🎲 Ruleta Sorpresa</button>
+          <button type="button" class="quick-jump-btn quick-jump-roulette" data-jump="packRandomBox">🎲 Ruleta
+            Sorpresa</button>
           <button type="button" class="quick-jump-btn" data-jump="packsRandomSection">🏆 Packs Ganadores</button>
           <button type="button" class="quick-jump-btn" data-jump="comunidadSection">🐾 Comunidad</button>
         </div>
@@ -260,7 +272,7 @@
         <h3 id="comunidadTitulo">
           <i data-lucide="heart" class="icon-rose"></i> La comunidad Vicky GurumiS 🐾
         </h3>
-        <span>¡Compartinos una foto de tu mascota con sus juguetes tejidos!</span>
+        <span>¡Compartinos una foto o video corto de tu mascota con sus juguetes tejidos!</span>
       </div>
 
       <div class="community-social-row">
@@ -274,7 +286,7 @@
         </a>
         <button id="toggleFotoClienteBtn" type="button" class="pack-btn">
           <i data-lucide="camera" class="icon-sm"></i>
-          <span>Subir foto de mi mascota</span>
+          <span>Subir foto o video de mi mascota</span>
         </button>
       </div>
 
@@ -295,20 +307,23 @@
             placeholder="Ej: ¡No suelta su pelota de trapillo!">
         </div>
         <div class="input-group">
-          <label for="fcArchivo">Foto de tu mascota *</label>
-          <input id="fcArchivo" name="archivo" type="file" accept="image/jpeg,image/png,image/webp" required>
+          <label for="fcArchivo">Foto o video corto de tu mascota * (video máx. 6 MB)</label>
+          <input id="fcArchivo" name="archivo" type="file"
+            accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime" required>
         </div>
         <input type="text" id="fcWebsiteHp" name="website" autocomplete="off" tabindex="-1" aria-hidden="true"
           class="hp-field">
-        <p class="community-moderation-note">✨ Tu foto aparecerá en la galería apenas Vicky la apruebe.</p>
+        <p class="community-moderation-note">✨ Tu foto o video aparecerá en la galería apenas Vicky lo apruebe.</p>
         <p id="fcStatusMsg" class="community-status-msg" role="status" hidden></p>
         <div class="community-form-actions">
-          <button id="fcSubmitBtn" type="submit" class="pack-btn">Enviar foto</button>
+          <button id="fcSubmitBtn" type="submit" class="pack-btn">Enviar foto o video</button>
         </div>
       </form>
 
+      <div id="comunidadVideoWrap" class="community-featured-video" hidden></div>
+
       <div id="comunidadGaleria" class="community-grid">
-        <p class="community-empty">Todavía no hay fotos publicadas. ¡Sé el primero en compartir la foto de tu mascota!
+        <p class="community-empty">Todavía no hay fotos ni videos publicados. ¡Sé el primero en compartir a tu mascota!
         </p>
       </div>
     </section>
@@ -317,7 +332,14 @@
   <footer id="contactoFooter" class="store-footer">
     <div class="container footer-inner">
       <div class="footer-brand">
-        <img src="assets/img/logo.png" class="footer-logo" alt="Vicky GurumiS">
+        <span class="footer-logo-wrap">
+          <img src="assets/img/logo.png" class="footer-logo" alt="Vicky GurumiS">
+          <svg class="santa-hat-svg santa-hat-footer" viewBox="0 0 64 52" aria-hidden="true">
+            <path d="M13 31 C16 12, 37 5, 52 16 C45 19, 43 26, 46 31 Z" fill="#C93B4B" stroke="#A82D3B" stroke-width="1.5" stroke-linejoin="round"/>
+            <rect x="9" y="29" width="40" height="10" rx="5" fill="#FAF7F2" stroke="#EADBCE" stroke-width="1.5"/>
+            <circle cx="53" cy="18" r="6" fill="#FAF7F2" stroke="#EADBCE" stroke-width="1.5"/>
+          </svg>
+        </span>
         <div>
           <h3>Vicky GurumiS</h3>
           <p>Tejidos hechos con amor</p>
@@ -360,7 +382,8 @@
         <strong id="sidebarTotal">$0</strong>
       </div>
       <div id="sidebarDelayNotice" class="sidebar-delay-notice">
-        ⏳ Elaboración artesanal a pedido: demora estimada actual de <strong id="sidebarDelayDays">7 días hábiles</strong> (mínimo 7 días hábiles) desde la imputación del pago. Si está antes, ¡te avisamos!
+        ⏳ Elaboración artesanal a pedido: demora estimada actual de <strong id="sidebarDelayDays">7 días
+          hábiles</strong> (mínimo 7 días hábiles) desde la imputación del pago. Si está antes, ¡te avisamos!
       </div>
       <button id="sidebarCheckoutBtn" type="button" class="btn-checkout btn-checkout-full" disabled>
         <span>Finalizar Pedido</span>
@@ -403,7 +426,11 @@
     </div>-->
 
         <div id="checkoutDelayNotice" class="checkout-payment-notice">
-          <strong>💳 Cómo confirmamos tu pedido:</strong> al confirmar te enviamos copia a tu email y al nuestro (y ahí mismo ves los datos de transferencia / alias). Luego reenviás el pedido adjuntando el comprobante por WhatsApp. <strong>Elaboración artesanal a pedido:</strong> demora estimada actual de <strong id="checkoutDelayDays">7 días hábiles</strong> (mínimo 7 días hábiles) contados desde la imputación del pago; si está antes, ¡te avisamos!
+          <strong>💳 Cómo confirmamos tu pedido:</strong> al confirmar te enviamos copia a tu email y al nuestro (y ahí
+          mismo ves los datos de transferencia / alias). Luego reenviás el pedido adjuntando el comprobante por
+          WhatsApp. <strong>Elaboración artesanal a pedido:</strong> demora estimada actual de <strong
+            id="checkoutDelayDays">7 días hábiles</strong> (mínimo 7 días hábiles) contados desde la imputación del
+          pago; si está antes, ¡te avisamos!
         </div>
 
         <input type="text" id="websiteHp" name="website" autocomplete="off" tabindex="-1" aria-hidden="true"
@@ -419,7 +446,8 @@
 
       <div id="successScreen" class="success-panel" hidden>
         <h4 id="successTitle">✅ ¡Pedido registrado con éxito!</h4>
-        <p id="successLead" class="success-lead">Revisá el resumen, realizá la transferencia y adjuntá el comprobante por WhatsApp.</p>
+        <p id="successLead" class="success-lead">Revisá el resumen, realizá la transferencia y adjuntá el comprobante
+          por WhatsApp.</p>
         <p id="successEmailNote" class="success-email-note" hidden></p>
         <div id="paymentInfoBox" class="payment-info-box" hidden>
           <div class="payment-info-head">
@@ -427,7 +455,9 @@
             <button id="copyAliasBtn" type="button" class="btn-outline payment-copy-btn" hidden>📋 Copiar Alias</button>
           </div>
           <ul id="paymentDetailsList" class="payment-details-list"></ul>
-          <p class="payment-receipt-hint">📎 Enviá tu comprobante al WhatsApp <strong>+54 9 351 218-2548</strong> (también te dejamos el botón directo de WhatsApp en tu email por si se cierra esta página). ¡Si tu pedido está listo antes de los días estimados, te avisamos!</p>
+          <p class="payment-receipt-hint">📎 Enviá tu comprobante al WhatsApp <strong>+54 9 351 218-2548</strong>
+            (también te dejamos el botón directo de WhatsApp en tu email por si se cierra esta página). ¡Si tu pedido
+            está listo antes de los días estimados, te avisamos!</p>
         </div>
         <pre id="orderReceipt" class="order-receipt"></pre>
         <div class="success-actions">
@@ -467,7 +497,12 @@
   <canvas id="confettiCanvas" class="confetti-canvas" aria-hidden="true" hidden></canvas>
   <div id="discountCelebration" class="discount-celebration" role="status" aria-live="polite" hidden></div>
 
-  <script src="assets/js/app.js?v=18"></script>
+  <canvas id="snowCanvas" class="snow-canvas" aria-hidden="true"></canvas>
+  <button id="christmasMusicBtn" type="button" class="festive-music-btn" aria-pressed="false"
+    aria-label="Activar o pausar música navideña">🎄 Música navideña</button>
+
+  <script src="assets/js/app.js?v=19"></script>
+  <script src="assets/js/navidad.js?v=1"></script>
 </body>
 
 </html>

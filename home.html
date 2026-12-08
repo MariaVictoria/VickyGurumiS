@@ -29,17 +29,22 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
     <script src="https://unpkg.com/lucide@latest"></script>
-    <link rel="stylesheet" href="assets/css/mascotas.css?v=17">
+    <link rel="stylesheet" href="assets/css/mascotas.css?v=18">
     <link rel="stylesheet" href="assets/css/home.css?v=1">
 </head>
 
-<body>
+<body class="theme-navidad">
 
   <header class="store-header">
     <div class="container header-inner">
       <a href="index.html" class="brand">
         <div class="brand-avatar">
           <img src="assets/img/logo.png" alt="Vicky GurumiS" class="brand-avatar-img">
+          <svg class="santa-hat-svg" viewBox="0 0 64 52" aria-hidden="true">
+            <path d="M13 31 C16 12, 37 5, 52 16 C45 19, 43 26, 46 31 Z" fill="#C93B4B" stroke="#A82D3B" stroke-width="1.5" stroke-linejoin="round"/>
+            <rect x="9" y="29" width="40" height="10" rx="5" fill="#FAF7F2" stroke="#EADBCE" stroke-width="1.5"/>
+            <circle cx="53" cy="18" r="6" fill="#FAF7F2" stroke="#EADBCE" stroke-width="1.5"/>
+          </svg>
         </div>
         <div class="brand-title">
           <span class="brand-name">Vicky GurumiS</span>
@@ -151,7 +156,14 @@
         <footer id="contactoFooter" class="store-footer">
             <div class="container footer-inner">
               <div class="footer-brand">
-                <img src="assets/img/logo.png" class="footer-logo" alt="Vicky GurumiS">
+                <span class="footer-logo-wrap">
+                  <img src="assets/img/logo.png" class="footer-logo" alt="Vicky GurumiS">
+                  <svg class="santa-hat-svg santa-hat-footer" viewBox="0 0 64 52" aria-hidden="true">
+                    <path d="M13 31 C16 12, 37 5, 52 16 C45 19, 43 26, 46 31 Z" fill="#C93B4B" stroke="#A82D3B" stroke-width="1.5" stroke-linejoin="round"/>
+                    <rect x="9" y="29" width="40" height="10" rx="5" fill="#FAF7F2" stroke="#EADBCE" stroke-width="1.5"/>
+                    <circle cx="53" cy="18" r="6" fill="#FAF7F2" stroke="#EADBCE" stroke-width="1.5"/>
+                  </svg>
+                </span>
                 <div>
                   <h3>Vicky GurumiS</h3>
                   <p>Tejidos hechos con amor</p>
@@ -172,6 +184,11 @@
             <img id="imgGrande" src="" alt="Vista ampliada">
         </div>
 
+        <canvas id="snowCanvas" class="snow-canvas" aria-hidden="true"></canvas>
+        <button id="christmasMusicBtn" type="button" class="festive-music-btn" aria-pressed="false"
+            aria-label="Activar o pausar música navideña">🎄 Música navideña</button>
+
         <script src="assets/js/home.js?v=2"></script>
+        <script src="assets/js/navidad.js?v=1"></script>
 </body>
 </html>

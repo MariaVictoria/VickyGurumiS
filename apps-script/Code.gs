@@ -250,6 +250,7 @@ function obtenerOCrearHojaConfigTienda_(ss) {
     ['cbu_pago', '', 'CBU o CVU opcional para depósito/transferencia (oculto hasta confirmar el pedido).'],
     ['titular_pago', '', 'Nombre del titular de la cuenta (opcional).'],
     ['entidad_pago', '', 'Banco o billetera virtual (opcional, ej: Naranja X).'],
+    ['video_comunidad_url', '', 'URL del video destacado en la sección Comunidad (YouTube, Google Drive o assets/video/comunidad.mp4). Opcional.'],
   ];
   if (!hoja) {
     hoja = ss.insertSheet(CONFIG_TIENDA_SHEET_NAME);
@@ -301,6 +302,7 @@ function leerConfigTienda_(ss) {
     cbuPago: String(cfgMap.cbu_pago || '').trim(),
     titularPago: String(cfgMap.titular_pago || '').trim(),
     entidadPago: String(cfgMap.entidad_pago || '').trim(),
+    videoComunidadUrl: String(cfgMap.video_comunidad_url || '').trim(),
   };
 }
 
@@ -2407,6 +2409,7 @@ function leerFotosClientesAprobadas_(ss) {
     if (!aprobada) continue;
     const urlFoto = cols.url_foto ? String(row[cols.url_foto - 1] || '').trim() : '';
     if (!/^https?:\/\//i.test(urlFoto)) continue;
+    const esVideo = /drive\.google\.com\/file\/d\/|youtube\.com|youtu\.be|\.(mp4|webm|mov)(\?|$)/i.test(urlFoto);
     out.push({
       id: cols.id ? String(row[cols.id - 1] || '').trim() : ('FC-' + (i + 2)),
       fecha: cols.fecha ? String(row[cols.fecha - 1] || '').trim() : '',
@@ -2414,6 +2417,7 @@ function leerFotosClientesAprobadas_(ss) {
       mascota: cols.mascota ? String(row[cols.mascota - 1] || '').trim() : '',
       comentario: cols.comentario ? String(row[cols.comentario - 1] || '').trim() : '',
       urlFoto: urlFoto,
+      tipo: esVideo ? 'video' : 'foto',
     });
   }
   return out.reverse();
@@ -2544,17 +2548,32 @@ function subirFotoCliente_(datos) {
   const mimeType = String(datos.mimeType || 'image/jpeg').trim().toLowerCase();
 
   if (!nombre || !base64) {
-    return { result: 'error', error: 'Completá tu nombre y elegí una foto de tu mascota.' };
+    return { result: 'error', error: 'Completá tu nombre y elegí una foto o video de tu mascota.' };
   }
-  const extMap = { 'image/jpeg': '.jpg', 'image/jpg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' };
+  const extMap = {
+    'image/jpeg': '.jpg',
+    'image/jpg': '.jpg',
+    'image/png': '.png',
+    'image/webp': '.webp',
+    'video/mp4': '.mp4',
+    'video/webm': '.webm',
+    'video/quicktime': '.mov',
+  };
   const ext = extMap[mimeType];
   if (!ext) {
-    return { result: 'error', error: 'Formato no válido. Usá JPG, PNG o WEBP.' };
+    return { result: 'error', error: 'Formato no válido. Usá foto (JPG, PNG, WEBP) o video corto (MP4, WEBM, MOV).' };
   }
+  const esVideo = mimeType.indexOf('video/') === 0;
+  const maxBytes = esVideo ? (6 * 1024 * 1024) : (2.5 * 1024 * 1024);
 
   const bytes = Utilities.base64Decode(base64);
-  if (bytes.length > 2.5 * 1024 * 1024) {
-    return { result: 'error', error: 'La foto supera el máximo de 2,5 MB.' };
+  if (bytes.length > maxBytes) {
+    return {
+      result: 'error',
+      error: esVideo
+        ? 'El video supera el máximo de 6 MB. Probá con un clip más corto.'
+        : 'La foto supera el máximo de 2,5 MB.',
+    };
   }
 
   const ss = abrirSpreadsheet_();
@@ -2566,7 +2585,9 @@ function subirFotoCliente_(datos) {
   const blob = Utilities.newBlob(bytes, mimeType, idFoto + ext);
   const archivo = carpeta.createFile(blob);
   archivo.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-  const urlFoto = 'https://lh3.googleusercontent.com/d/' + archivo.getId();
+  const urlFoto = esVideo
+    ? ('https://drive.google.com/file/d/' + archivo.getId() + '/preview')
+    : ('https://lh3.googleusercontent.com/d/' + archivo.getId());
 
   const hoja = obtenerOCrearHojaFotosClientes_(ss);
   hoja.appendRow([idFoto, fechaIso, nombre, mascota, comentario, urlFoto, 'NO']);
@@ -2575,7 +2596,10 @@ function subirFotoCliente_(datos) {
   return {
     result: 'success',
     id: idFoto,
-    mensaje: '¡Gracias! Recibimos tu foto; se publicará apenas Vicky la apruebe.',
+    tipo: esVideo ? 'video' : 'foto',
+    mensaje: esVideo
+      ? '¡Gracias! Recibimos tu video; se publicará apenas Vicky lo apruebe.'
+      : '¡Gracias! Recibimos tu foto; se publicará apenas Vicky la apruebe.',
   };
 }
 
@@ -2683,6 +2707,7 @@ function doGet() {
       configTienda: {
         demoraDiasHabiles: cfg.demoraDiasHabiles,
         mensajeDemora: cfg.mensajeDemora,
+        videoComunidadUrl: cfg.videoComunidadUrl,
       },
       precios: detalle.objeto,
     });
