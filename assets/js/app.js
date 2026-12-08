@@ -281,15 +281,14 @@
 
       const primarySrc = escapeHtml(fotosValidas.length ? fotosValidas[0] : `img/mascotas/${imgSlug(code)}.jpg`);
 
-      // Carrusel: si hay más de 1 foto, renderizar slides y puntos
+      // Carrusel: si hay más de 1 foto, renderizar slides, flechas y puntos (sin style= inline)
       let imgHtml;
       if (fotosValidas.length > 1) {
         const slides = fotosValidas.map((src, idx) => `
           <img src="${escapeHtml(src)}"
             data-fallback="${fallbackSrc}"
             alt="${escapeHtml(item.producto)} foto ${idx + 1}"
-            class="product-thumb carousel-slide js-lightbox-img${idx === 0 ? ' is-active' : ''}"
-            style="${idx === 0 ? '' : 'display:none'}">
+            class="product-thumb carousel-slide js-lightbox-img${idx === 0 ? ' is-active' : ''}">
         `).join('');
 
         const dots = fotosValidas.map((_, idx) => `
@@ -300,6 +299,8 @@
         imgHtml = `
           <div class="carousel-wrapper js-carousel" data-code="${codeEsc}">
             ${slides}
+            <button type="button" class="carousel-nav carousel-prev" data-dir="-1" aria-label="Foto anterior">‹</button>
+            <button type="button" class="carousel-nav carousel-next" data-dir="1" aria-label="Foto siguiente">›</button>
             <div class="carousel-dots">${dots}</div>
           </div>
         `;
@@ -312,10 +313,6 @@
             class="product-thumb js-lightbox-img">
         `;
       }
-
-      const wholesaleText = item.aplicaDescuento
-        ? `3+: ${formatARS(precioTramoItem(item, { pct: 5, key: 'off5' }))} · 10+: ${formatARS(precioTramoItem(item, { pct: 15, key: 'off15' }))} · 20+: ${formatARS(precioTramoItem(item, { pct: 30, key: 'off30' }))}`
-        : 'Precio directo';
 
       return `
         <article id="card-${codeEsc}" class="product-card" data-code="${codeEsc}">
@@ -333,7 +330,6 @@
                 <span id="price-${codeEsc}" class="price-value">${formatARS(item.base)}</span>
                 <span id="oldPrice-${codeEsc}" class="price-old" hidden>${formatARS(item.base)}</span>
               </div>
-              <span id="wholesale-${codeEsc}" class="price-wholesale">${escapeHtml(wholesaleText)}</span>
             </div>
             <div class="qty-controls">
               <button type="button" class="qty-btn js-qty-item"
@@ -367,18 +363,29 @@
       }, { once: true });
     });
 
-    // Lógica de carrusel: click en puntos
+    // Lógica de carrusel: click en puntos o flechas (sin abrir lightbox ni usar style inline)
     container.querySelectorAll('.js-carousel').forEach((carousel) => {
       carousel.addEventListener('click', (e) => {
         const dot = e.target.closest('.carousel-dot');
-        if (!dot) return;
-        const idx = Number(dot.getAttribute('data-idx'));
-        const slides = carousel.querySelectorAll('.carousel-slide');
-        const dots = carousel.querySelectorAll('.carousel-dot');
-        slides.forEach((s, i) => {
-          s.style.display = i === idx ? '' : 'none';
-          s.classList.toggle('is-active', i === idx);
-        });
+        const nav = e.target.closest('.carousel-nav');
+        if (!dot && !nav) return;
+        e.stopPropagation();
+
+        const slides = Array.from(carousel.querySelectorAll('.carousel-slide'));
+        const dots = Array.from(carousel.querySelectorAll('.carousel-dot'));
+        if (!slides.length) return;
+
+        let idx = slides.findIndex((s) => s.classList.contains('is-active'));
+        if (idx < 0) idx = 0;
+
+        if (dot) {
+          idx = Number(dot.getAttribute('data-idx')) || 0;
+        } else if (nav) {
+          const dir = Number(nav.getAttribute('data-dir')) || 0;
+          idx = (idx + dir + slides.length) % slides.length;
+        }
+
+        slides.forEach((s, i) => s.classList.toggle('is-active', i === idx));
         dots.forEach((d, i) => d.classList.toggle('is-active', i === idx));
       });
     });
@@ -508,7 +515,6 @@
       const cardEl = document.getElementById('card-' + k);
       const priceEl = document.getElementById('price-' + k);
       const oldEl = document.getElementById('oldPrice-' + k);
-      const wholesaleEl = document.getElementById('wholesale-' + k);
 
       const unitPrice = precioTramoItem(item, tier);
       if (valEl) valEl.textContent = String(c);
@@ -517,19 +523,6 @@
       if (oldEl) {
         oldEl.textContent = formatARS(item.base);
         oldEl.hidden = !item.aplicaDescuento || tier.pct === 0;
-      }
-      if (wholesaleEl) {
-        const p30 = precioTramoItem(item, { pct: 30, key: 'off30' });
-        const p5 = precioTramoItem(item, { pct: 5, key: 'off5' });
-        if (!item.aplicaDescuento) {
-          wholesaleEl.textContent = 'Precio directo';
-        } else if (tier.pct === 30) {
-          wholesaleEl.textContent = '30% OFF activo';
-        } else if (tier.pct > 0) {
-          wholesaleEl.textContent = `${tier.pct}% OFF · 20+: ${formatARS(p30)}`;
-        } else {
-          wholesaleEl.textContent = `3+: ${formatARS(p5)} · 20+: ${formatARS(p30)}`;
-        }
       }
       actualizarStockCard(item);
 
@@ -1070,53 +1063,36 @@
   async function cargarCatalogoDesdeSheet() {
     mostrarEstadoCatalogo('loading', 'Cargando catálogo, precios y stock actualizados desde nuestra planilla...');
 
-    // 1. Carga instantánea desde catalogo.json (si existe en el sitio)
-    let cargaLocalOk = false;
-    const localFotoByCode = {};
+    // 1. Consulta EN VIVO primero desde Google Sheets / Apps Script (evita flash de precios viejos al hacer F5)
+    const remoteData = await fetchJsonConTimeout(CONFIG.APPS_SCRIPT_WEBHOOK_URL + '?action=catalogo', 10000);
+    if (remoteData && remoteData.status === 'ok' && Array.isArray(remoteData.catalogo) && remoteData.catalogo.length > 0) {
+      mostrarEstadoCatalogo('ok', '');
+      aplicarCatalogo(remoteData.catalogo, remoteData.packs || []);
+      return;
+    }
+
+    // 2. Respaldo offline desde catalogo.json si Apps Script no respondió o vino vacío
     const versionMinuto = Math.floor(Date.now() / 60000);
     const localData = await fetchJsonConTimeout(`assets/data/catalogo.json?v=${versionMinuto}`, 4000);
     if (localData && localData.status === 'ok' && Array.isArray(localData.catalogo) && localData.catalogo.length > 0) {
-      localData.catalogo.forEach((it) => {
-        if (it && it.codigo && String(it.fotoUrl || '').trim()) {
-          localFotoByCode[it.codigo] = String(it.fotoUrl).trim();
-        }
-      });
       mostrarEstadoCatalogo('ok', '');
       aplicarCatalogo(localData.catalogo, localData.packs || []);
-      cargaLocalOk = true;
+      return;
     }
 
-    // 2. Actualización en vivo desde Google Sheets / Apps Script (máximo 8 segundos)
-    const remoteData = await fetchJsonConTimeout(CONFIG.APPS_SCRIPT_WEBHOOK_URL + '?action=catalogo', 8000);
-    if (remoteData && remoteData.status === 'ok' && Array.isArray(remoteData.catalogo)) {
-      if (remoteData.catalogo.length > 0) {
-        const mergedCatalogo = remoteData.catalogo.map((it) => {
-          const fotoRemota = String(it.fotoUrl || '').trim();
-          if (!fotoRemota && localFotoByCode[it.codigo]) {
-            return Object.assign({}, it, { fotoUrl: localFotoByCode[it.codigo] });
-          }
-          return it;
-        });
-        mostrarEstadoCatalogo('ok', '');
-        aplicarCatalogo(mergedCatalogo, remoteData.packs || []);
-        return;
-      }
-      if (!cargaLocalOk) {
-        aplicarCatalogo([], remoteData.packs || []);
-        mostrarEstadoCatalogo(
-          'error',
-          'No hay productos activos cargados en el catálogo en este momento.'
-        );
-        return;
-      }
-    }
-
-    if (!cargaLocalOk) {
+    if (remoteData && remoteData.status === 'ok') {
+      aplicarCatalogo([], remoteData.packs || []);
       mostrarEstadoCatalogo(
         'error',
-        'No pudimos conectar con la lista de precios en vivo. Intentá reintentar o consultanos por WhatsApp.'
+        'No hay productos activos cargados en el catálogo en este momento.'
       );
+      return;
     }
+
+    mostrarEstadoCatalogo(
+      'error',
+      'No pudimos conectar con la lista de precios en vivo. Intentá reintentar o consultanos por WhatsApp.'
+    );
   }
 
   document.addEventListener('DOMContentLoaded', () => {

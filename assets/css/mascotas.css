@@ -1065,10 +1065,41 @@ body.cart-visible {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  display: block;
+  display: none;
   cursor: zoom-in;
   transition: opacity 0.2s ease;
 }
+
+.carousel-slide.is-active {
+  display: block;
+}
+
+.carousel-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid rgba(234, 219, 206, 0.7);
+  background: rgba(39, 33, 30, 0.55);
+  color: var(--bg-surface);
+  font-size: 18px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  z-index: 2;
+  transition: var(--transition);
+}
+
+.carousel-nav:hover {
+  background: var(--brand-rose);
+  border-color: var(--brand-rose);
+}
+
+.carousel-prev { left: 8px; }
+.carousel-next { right: 8px; }
 
 .carousel-dots {
   position: absolute;
