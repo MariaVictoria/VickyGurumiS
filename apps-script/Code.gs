@@ -757,12 +757,13 @@ function leerPreciosObjeto_(ss) {
 }
 
 function sincronizarFormulasPreciosYPacks_(ss) {
+  const hojaPrecio = ss.getSheetByName('PRECIO');
   const hojaCatalogo = ss.getSheetByName('Catálogo Visual');
   const hojaStock = ss.getSheetByName('Stock e Inventario');
   const hojaCombos = ss.getSheetByName('Combos x20');
 
   // Si no están las hojas maestras del Excel original, al menos asegura creación de ambas tablas
-  if (!hojaCatalogo && !hojaStock && !hojaCombos) {
+  if (!hojaPrecio && !hojaCatalogo && !hojaStock && !hojaCombos) {
     obtenerOCrearHojaPrecios_(ss);
     obtenerOCrearHojaPacks_(ss);
     return { vinculado: false };
@@ -808,10 +809,17 @@ function sincronizarFormulasPreciosYPacks_(ss) {
     }
   }
 
-  const refP = function (filaCat, filaStk, cod, cat, etq, prod, desc, fallbackBase, fallback30, fallbackStk) {
-    const pBase = hojaCatalogo ? `='Catálogo Visual'!E${filaCat}` : fallbackBase;
-    const p15 = hojaCatalogo ? '' : Math.round((fallbackBase * 0.85) / 50) * 50;
-    const p30 = hojaCatalogo ? `='Catálogo Visual'!F${filaCat}` : fallback30;
+  const refP = function (filaPrecio, filaCat, filaStk, cod, cat, etq, prod, desc, fallbackBase, fallback30, fallbackStk) {
+    let pBase = fallbackBase;
+    let p30 = fallback30;
+    if (hojaPrecio && filaPrecio) {
+      pBase = `=PRECIO!E${filaPrecio}`;
+      p30 = `=PRECIO!F${filaPrecio}`;
+    } else if (hojaCatalogo) {
+      pBase = `='Catálogo Visual'!E${filaCat}`;
+      p30 = `='Catálogo Visual'!F${filaCat}`;
+    }
+    const p15 = (hojaPrecio || hojaCatalogo) ? '' : Math.round((fallbackBase * 0.85) / 50) * 50;
     const stk = hojaStock ? `='Stock e Inventario'!G${filaStk}` : fallbackStk;
     const act = hojaCatalogo ? `='Catálogo Visual'!G${filaCat}` : 'SI';
     return [cod, cat, etq, prod, desc, pBase, p15, p30, 'SI', stk, fotosPrevias[cod] || '', act];
@@ -819,12 +827,12 @@ function sincronizarFormulasPreciosYPacks_(ss) {
 
   const filasBase = [
     colsEsperadas,
-    refP(4, 8, 'P', 'Elegí por tamaño', 'Tamaño P', 'Pequeño', 'Ideal para gatos, cachorros y mascotas chicas.', 2800, 1900, 25),
-    refP(5, 9, 'M', 'Elegí por tamaño', 'Tamaño M', 'Mediano', 'El clásico todoterreno para mascotas medianas y juegos diarios.', 3800, 2600, 25),
-    refP(6, 10, 'G', 'Elegí por tamaño', 'Tamaño G', 'Grande', 'Trenzado reforzado de trapillo para juegos intensos y tironeos.', 6800, 4700, 15),
-    refP(7, 11, 'GG', 'Elegí por tamaño', 'Tamaño GG', 'Gigante', 'Formato extra resistente pensado para mascotas grandes y con mucha energía.', 8500, 5900, 10),
-    refP(8, 12, 'pelotaChica', 'Pelotas de Trapillo', '', 'Pelota Chica / Mediana', 'Liviana, ideal para gatos y mascotas chicas; rebota suave y no raya pisos.', 3200, 2200, 12),
-    refP(9, 13, 'pelotaGrande', 'Pelotas de Trapillo', '', 'Pelota Grande XL', 'Tamaño XL tejido compacto para mascotas medianas y grandes.', 5200, 3600, 8),
+    refP(3, 4, 8, 'P', 'Elegí por tamaño', 'Tamaño P', 'Pequeño', 'Ideal para gatos, cachorros y mascotas chicas.', 2800, 1900, 25),
+    refP(4, 5, 9, 'M', 'Elegí por tamaño', 'Tamaño M', 'Mediano', 'El clásico todoterreno para mascotas medianas y juegos diarios.', 3800, 2600, 25),
+    refP(5, 6, 10, 'G', 'Elegí por tamaño', 'Tamaño G', 'Grande', 'Trenzado reforzado de trapillo para juegos intensos y tironeos.', 6800, 4700, 15),
+    refP(6, 7, 11, 'GG', 'Elegí por tamaño', 'Tamaño GG', 'Gigante', 'Formato extra resistente pensado para mascotas grandes y con mucha energía.', 8500, 5900, 10),
+    refP(null, 8, 12, 'pelotaChica', 'Pelotas de Trapillo', '', 'Pelota Chica / Mediana', 'Liviana, ideal para gatos y mascotas chicas; rebota suave y no raya pisos.', 3200, 2200, 12),
+    refP(null, 9, 13, 'pelotaGrande', 'Pelotas de Trapillo', '', 'Pelota Grande XL', 'Tamaño XL tejido compacto para mascotas medianas y grandes.', 5200, 3600, 8),
   ];
   const todasPrecios = filasBase.concat(filasExtra);
   hojaPrecios.clearContents();
@@ -833,17 +841,16 @@ function sincronizarFormulasPreciosYPacks_(ss) {
 
   const hojaPacks = obtenerOCrearHojaPacks_(ss);
   const colsPacks = ['codigo', 'titulo', 'etiqueta', 'descripcion', 'items', 'precio_fijo', 'activo'];
-  const pParejo = hojaCombos ? `='Combos x20'!F11` : 75500;
-  const pComercial = hojaCombos ? `='Combos x20'!F12` : 61400;
   const filasPacks = [
     colsPacks,
-    ['pack_surtido', 'Mix Parejo (x20)', '30% OFF aplicado', '5 de cada tamaño (equilibrado: 5 Pequeños + 5 Medianos + 5 Grandes + 5 Gigantes).', 'P:5, M:5, G:5, GG:5', pParejo, 'SI'],
-    ['pack_variado', 'Mix Comercial (x20)', '30% OFF aplicado', 'Mayor rotación (8 Pequeños + 6 Medianos + 4 Grandes + 2 Gigantes).', 'P:8, M:6, G:4, GG:2', pComercial, 'SI'],
+    ['pack_surtido', 'Mix Parejo (x20)', '30% OFF aplicado', '5 de cada tamaño (equilibrado: 5 Pequeños + 5 Medianos + 5 Grandes + 5 Gigantes).', 'P:5, M:5, G:5, GG:5', '', 'SI'],
+    ['pack_variado', 'Mix Comercial (x20)', '30% OFF aplicado', 'Mayor rotación (8 Pequeños + 6 Medianos + 4 Grandes + 2 Gigantes).', 'P:8, M:6, G:4, GG:2', '', 'SI'],
   ];
   hojaPacks.clearContents();
   hojaPacks.getRange(1, 1, filasPacks.length, colsPacks.length).setValues(filasPacks);
   hojaPacks.setFrozenRows(1);
 
+  SpreadsheetApp.flush();
   return { vinculado: true, filasPrecios: todasPrecios.length - 1, filasPacks: filasPacks.length - 1 };
 }
 
@@ -876,7 +883,7 @@ function probarConexionYCrearDB() {
 
   const detalle = leerPreciosDetalle_(ss);
   const packs = leerPacksActivos_(ss);
-  const resumenPrecios = detalle.catalogo.map((p) => p.codigo + ': $' + p.base + ' (stk ' + p.stock + ')');
+  const resumenPrecios = detalle.catalogo.map((p) => p.codigo + ': $' + p.base + ' / 30% $' + p.off30 + ' (stk ' + p.stock + ')');
 
   const resumen = {
     ok: true,
@@ -885,6 +892,7 @@ function probarConexionYCrearDB() {
     gid: hoja.getSheetId(),
     hojaPrecios: PRECIOS_SHEET_NAME,
     hojaPacks: PACKS_SHEET_NAME,
+    origenPrecios: ss.getSheetByName('PRECIO') ? 'PRECIO (P..GG) + Catálogo Visual (Pelotas)' : 'Catálogo Visual',
     productosActivos: detalle.catalogo.length,
     packsActivos: packs.length,
     resumenPrecios: resumenPrecios,
