@@ -95,9 +95,22 @@
     const btn = document.getElementById('christmasMusicBtn');
     if (!btn) return;
 
-    const MP3_PATH = 'assets/audio/navidad.mp3';
-    const audioEl = new Audio(MP3_PATH);
-    audioEl.loop = true;
+    const PLAYLIST = [
+      'navideña (1).mp3',
+      'navideña (2).mp3',
+      'navideña (3).mp3',
+      'navideña (4).mp3',
+      'navideña (5).mp3',
+    ];
+
+    function trackUrl(idx) {
+      return 'assets/audio/' + encodeURIComponent(PLAYLIST[idx]);
+    }
+
+    let trackIdx = 0;
+    let consecutiveErrors = 0;
+    const audioEl = new Audio(trackUrl(trackIdx));
+    audioEl.loop = false;
     audioEl.volume = 0.18;
     audioEl.preload = 'metadata';
 
@@ -115,7 +128,14 @@
       btn.hidden = false;
       btn.classList.toggle('is-playing', isPlaying);
       btn.setAttribute('aria-pressed', isPlaying ? 'true' : 'false');
-      btn.textContent = isPlaying ? '🔊 Silenciar música' : '🔇 Activar música';
+      btn.textContent = isPlaying
+        ? `🔊 Silenciar música (${trackIdx + 1}/${PLAYLIST.length})`
+        : '🔇 Activar música';
+    }
+
+    function detachFirstInteraction() {
+      document.removeEventListener('pointerdown', onFirstInteraction);
+      document.removeEventListener('keydown', onFirstInteraction);
     }
 
     async function tryStartAudio() {
@@ -123,9 +143,11 @@
       try {
         await audioEl.play();
         isPlaying = true;
+        consecutiveErrors = 0;
+        detachFirstInteraction();
         updateBtnState();
       } catch (_) {
-        // Navegador bloquea autoplay hasta el primer toque o clic del visitante
+        // Navegador bloquea autoplay hasta el primer toque o clic válido del visitante
       }
     }
 
@@ -134,31 +156,66 @@
     }
 
     audioEl.addEventListener('canplaythrough', () => {
-      if (mp3Available) return;
-      mp3Available = true;
-      updateBtnState();
-      tryStartAudio();
-      document.addEventListener('pointerdown', onFirstInteraction, { once: true });
-      document.addEventListener('keydown', onFirstInteraction, { once: true });
-    }, { once: true });
+      consecutiveErrors = 0;
+      if (!mp3Available) {
+        mp3Available = true;
+        updateBtnState();
+        tryStartAudio();
+        if (!isPlaying && !userMuted) {
+          document.addEventListener('pointerdown', onFirstInteraction);
+          document.addEventListener('keydown', onFirstInteraction);
+        }
+      }
+    });
+
+    audioEl.addEventListener('ended', () => {
+      trackIdx = (trackIdx + 1) % PLAYLIST.length;
+      audioEl.src = trackUrl(trackIdx);
+      if (userMuted) {
+        isPlaying = false;
+        updateBtnState();
+        return;
+      }
+      audioEl.play().then(() => {
+        isPlaying = true;
+        consecutiveErrors = 0;
+        updateBtnState();
+      }).catch(() => {
+        isPlaying = false;
+        updateBtnState();
+      });
+    });
 
     audioEl.addEventListener('error', () => {
-      mp3Available = false;
-      isPlaying = false;
-      btn.hidden = true;
-    }, { once: true });
+      consecutiveErrors += 1;
+      if (consecutiveErrors >= PLAYLIST.length) {
+        mp3Available = false;
+        isPlaying = false;
+        detachFirstInteraction();
+        btn.hidden = true;
+        return;
+      }
+      trackIdx = (trackIdx + 1) % PLAYLIST.length;
+      audioEl.src = trackUrl(trackIdx);
+      if (isPlaying && !userMuted) {
+        audioEl.play().catch(() => {});
+      }
+    });
 
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       if (!mp3Available) return;
       if (isPlaying) {
         userMuted = true;
+        detachFirstInteraction();
         audioEl.pause();
         isPlaying = false;
       } else {
         userMuted = false;
         audioEl.play().then(() => {
           isPlaying = true;
+          consecutiveErrors = 0;
+          detachFirstInteraction();
           updateBtnState();
         }).catch(() => {});
       }
