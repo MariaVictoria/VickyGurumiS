@@ -886,35 +886,52 @@
     modal.setAttribute('aria-hidden', 'true');
   }
 
-  function applyPackByCode(packCode) {
-    limpiarErrorFormulario();
-    const pack = packs.find((p) => p.codigo === packCode);
-    if (!pack) return;
+  function sumarItemsAlCarrito(itemsMap, tituloPack) {
+    const carritoAntes = calcularTotales().totalItems;
+    if (carritoAntes === 0) {
+      packSeleccionado = tituloPack || '';
+    } else {
+      packSeleccionado = '';
+    }
 
-    packSeleccionado = pack.titulo;
-    Object.keys(cantidades).forEach((k) => {
-      cantidades[k] = 0;
-    });
-
+    let totalActual = carritoAntes;
+    let agregadas = 0;
     let limitado = false;
-    let totalAcumulado = 0;
-    Object.keys(pack.items || {}).forEach((code) => {
-      const req = Number(pack.items[code]) || 0;
+
+    Object.keys(itemsMap || {}).forEach((code) => {
+      const req = Number(itemsMap[code]) || 0;
+      if (req <= 0) return;
+      const prev = Number(cantidades[code]) || 0;
       const maxK = maxPermitidoPara(code);
-      const cupoRestante = Math.max(0, LIMITES.MAX_TOTAL_ORDER - totalAcumulado);
-      const aplicado = Math.min(req, maxK, cupoRestante);
-      if (aplicado < req) limitado = true;
-      cantidades[code] = aplicado;
-      totalAcumulado += aplicado;
+      const dispItem = Math.max(0, maxK - prev);
+      const cupoGlobal = Math.max(0, LIMITES.MAX_TOTAL_ORDER - totalActual);
+      const sumaReal = Math.min(req, dispItem, cupoGlobal);
+      if (sumaReal < req) limitado = true;
+      if (sumaReal > 0) {
+        cantidades[code] = prev + sumaReal;
+        totalActual += sumaReal;
+        agregadas += sumaReal;
+      }
     });
 
     actualizarUI();
     openCartSidebar();
-    showPackToast(
-      limitado
-        ? `✅ ${pack.titulo} ajustado al stock actual. Tocá Finalizar Pedido.`
-        : `✅ ${pack.titulo} cargado en tu carrito. Tocá Finalizar Pedido.`
-    );
+
+    if (agregadas === 0) {
+      showPackToast('Ya tenés en tu carrito todo el stock disponible hoy para estos productos.');
+    } else if (limitado) {
+      showPackToast(`✅ Se sumaron ${agregadas} u. de ${tituloPack} (algunos productos alcanzaron su stock disponible hoy).`);
+    } else {
+      showPackToast(`✅ ¡${tituloPack} sumado a tu carrito! Podés seguir agregando sueltos o más packs.`);
+    }
+    return { agregadas, limitado };
+  }
+
+  function applyPackByCode(packCode) {
+    limpiarErrorFormulario();
+    const pack = packs.find((p) => p.codigo === packCode);
+    if (!pack) return;
+    sumarItemsAlCarrito(pack.items, pack.titulo);
   }
 
   function encontrarPackCoincidente() {
@@ -939,12 +956,14 @@
 
   function construirResumenMascotas(payload, info, pedidoId) {
     const headId = pedidoId ? ` (${pedidoId})` : '';
+    const demora = Math.max(7, Number(configTienda.demoraDiasHabiles) || 7);
     const lineas = [
       `🐾 *NUEVO PEDIDO — VICKY GURUMIS MASCOTAS${headId}*`,
       `• *Cliente:* ${payload.cliente}`,
-      `• *Contacto:* ${payload.contacto}`,
+      `• *WhatsApp:* ${payload.contacto}`,
+      payload.email ? `• *Email:* ${payload.email}` : '',
       `• *Modalidad:* ${payload.tipoCombo}`,
-    ];
+    ].filter(Boolean);
 
     catalogo.forEach((item) => {
       const c = Number(cantidades[item.codigo]) || 0;
@@ -960,21 +979,28 @@
       lineas.push(`• *Ahorro aplicado:* ${formatARS(info.ahorro)}`);
     }
     lineas.push(`• *Total estimado:* ${formatARS(info.totalGeneral)}`);
+    lineas.push(`• *Demora estimada:* ${demora} días hábiles (mínimo 7 días hábiles una vez abonado e impactado el pago).`);
+    lineas.push('• _Quedo a la espera del link de pago para abonar y comenzar la elaboración._');
     lineas.push('• _Nota: Fotos, colores y formas ilustrativos según stock._');
     return lineas.join('\n');
   }
 
-  function mostrarExitoMascotas(resumenTexto, titulo, bajada) {
+  function mostrarExitoMascotas(resumenTexto, titulo, bajada, emailNota) {
     ultimoResumenMascotas = resumenTexto;
     const formEl = document.getElementById('orderForm');
     const successEl = document.getElementById('successScreen');
     const receiptEl = document.getElementById('orderReceipt');
     const titleEl = document.getElementById('successTitle');
     const leadEl = document.getElementById('successLead');
+    const emailNoteEl = document.getElementById('successEmailNote');
     const waBtn = document.getElementById('whatsappOrderBtn');
 
     if (titleEl && titulo) titleEl.textContent = titulo;
     if (leadEl && bajada) leadEl.textContent = bajada;
+    if (emailNoteEl) {
+      emailNoteEl.textContent = emailNota || '';
+      emailNoteEl.hidden = !emailNota;
+    }
     if (receiptEl) receiptEl.textContent = resumenTexto;
     if (waBtn) waBtn.setAttribute('href', buildWhatsAppUrl(resumenTexto));
     if (formEl) formEl.hidden = true;
@@ -1485,17 +1511,7 @@
   async function confirmarPackSorpresa() {
     if (!pendingRandomPack) return;
     const combo = pendingRandomPack;
-    packSeleccionado = combo.titulo;
-
-    Object.keys(cantidades).forEach((k) => {
-      cantidades[k] = 0;
-    });
-    Object.keys(combo.items).forEach((cod) => {
-      cantidades[cod] = Math.min(combo.items[cod], maxPermitidoPara(cod));
-    });
-    actualizarUI();
-    openCartSidebar();
-    showPackToast(`🎉 ¡${combo.titulo} agregado a tu carrito!`);
+    sumarItemsAlCarrito(combo.items, combo.titulo);
 
     const confirmBtn = document.getElementById('confirmRandomPackBtn');
     if (confirmBtn) confirmBtn.disabled = true;
@@ -1738,13 +1754,30 @@
       });
     }
 
-    const packsContainer = document.getElementById('packsDinamicos');
-    if (packsContainer) {
-      packsContainer.addEventListener('click', (e) => {
+    const wirePackGridClick = (el) => {
+      if (!el) return;
+      el.addEventListener('click', (e) => {
         const btn = e.target.closest('.js-apply-pack');
         if (!btn) return;
         const packCode = btn.getAttribute('data-pack-code');
         if (packCode) applyPackByCode(packCode);
+      });
+    };
+    wirePackGridClick(document.getElementById('packsDinamicos'));
+    wirePackGridClick(document.getElementById('packsRandomDinamicos'));
+
+    const packFiltersBar = document.getElementById('packsRandomFilters');
+    if (packFiltersBar) {
+      packFiltersBar.addEventListener('click', (e) => {
+        const btn = e.target.closest('.filter-pill');
+        if (!btn) return;
+        const sortMode = btn.getAttribute('data-pack-sort') || 'recientes';
+        if (sortMode === currentPackSort) return;
+        currentPackSort = sortMode;
+        packFiltersBar.querySelectorAll('.filter-pill').forEach((p) => {
+          p.classList.toggle('is-active', p === btn);
+        });
+        renderPacks();
       });
     }
 
@@ -1820,10 +1853,15 @@
 
         const contacto = (document.getElementById('contacto')?.value || '').trim();
         const digitosContacto = contacto.replace(/\D/g, '');
-        const esEmail = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(contacto);
         const esTelefono = digitosContacto.length >= 8 && digitosContacto.length <= 15;
-        if (!esEmail && !esTelefono) {
-          mostrarErrorFormulario('Ingresá un WhatsApp (entre 8 y 15 dígitos) o un email válido.');
+        if (!esTelefono) {
+          mostrarErrorFormulario('Ingresá tu número de WhatsApp (entre 8 y 15 dígitos) para enviarte el link de pago.');
+          return;
+        }
+
+        const clienteEmail = (document.getElementById('clienteEmail')?.value || '').trim();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(clienteEmail)) {
+          mostrarErrorFormulario('Ingresá un email válido para enviarte la copia de tu pedido.');
           return;
         }
 
@@ -1849,6 +1887,7 @@
           origen: 'mascotas_trapillo',
           cliente: cliente,
           contacto: contacto,
+          email: clienteEmail,
           tipoCombo: describirModalidad(info),
           items: itemsPedidos,
           cantP: Number(cantidades.P) || 0,
@@ -1866,6 +1905,10 @@
           const resp = await enviarBackend(payload);
           setLoading(false);
 
+          if (resp.demoraDiasHabiles) {
+            aplicarConfigTienda({ demoraDiasHabiles: resp.demoraDiasHabiles });
+          }
+
           try {
             localStorage.setItem('vicky_last_order_ts', String(Date.now()));
           } catch (_) {
@@ -1879,7 +1922,7 @@
           );
 
           if (Array.isArray(resp.catalogo)) {
-            aplicarCatalogo(resp.catalogo, resp.packs);
+            aplicarCatalogo(resp.catalogo, resp.packs, null, resp.demoraDiasHabiles ? { demoraDiasHabiles: resp.demoraDiasHabiles } : null);
           }
 
           const detalleDb = [
@@ -1887,10 +1930,15 @@
             resp.driveOk ? `Drive DB (${resp.driveFolder})` : '',
           ].filter(Boolean).join(' · ');
 
+          const emailNota = resp.emailClienteEnviado
+            ? `📧 Te enviamos copia a ${clienteEmail} (y a nuestra tienda). Tocá el botón verde para reenviarlo gratis por WhatsApp y recibir tu link de pago.`
+            : `Tocá el botón verde para reenviarlo gratis por WhatsApp y recibir tu link de pago.`;
+
           mostrarExitoMascotas(
             resumen,
             '✅ ¡Pedido registrado con éxito!',
-            `Tu pedido quedó guardado${detalleDb ? ` (${detalleDb})` : ''}. Envianos una copia por WhatsApp para coordinar la entrega.`
+            `Tu pedido quedó guardado${detalleDb ? ` (${detalleDb})` : ''}. Demora estimada: ${Math.max(7, Number(configTienda.demoraDiasHabiles) || 7)} días hábiles tras acreditarse el pago.`,
+            emailNota
           );
         } catch (err) {
           setLoading(false);
@@ -1909,14 +1957,32 @@
           mostrarExitoMascotas(
             resumen,
             '💬 ¡Tu pedido está listo para WhatsApp!',
-            'No pudimos guardarlo automáticamente en la planilla en este momento; envialo directo por WhatsApp para confirmarlo.'
+            'No pudimos guardarlo automáticamente en la planilla en este momento; reenvialo directo por WhatsApp para recibir el link de pago.',
+            ''
           );
         }
       });
     }
   }
 
-  function aplicarCatalogo(nuevoCatalogo, nuevosPacks, nuevasFotosClientes) {
+  function aplicarConfigTienda(cfg) {
+    if (!cfg || typeof cfg !== 'object') return;
+    const dias = Math.max(7, Math.floor(Number(cfg.demoraDiasHabiles) || 7));
+    configTienda = {
+      demoraDiasHabiles: dias,
+      mensajeDemora: String(cfg.mensajeDemora || ''),
+    };
+    const lblTop = document.getElementById('demoraDiasLabel');
+    const lblModal = document.getElementById('checkoutDelayDays');
+    const txtDias = `${dias} días hábiles`;
+    if (lblTop) lblTop.textContent = txtDias;
+    if (lblModal) lblModal.textContent = txtDias;
+  }
+
+  function aplicarCatalogo(nuevoCatalogo, nuevosPacks, nuevasFotosClientes, nuevaConfig) {
+    if (nuevaConfig) {
+      aplicarConfigTienda(nuevaConfig);
+    }
     catalogo = Array.isArray(nuevoCatalogo) ? nuevoCatalogo : [];
     catalogoByCode = {};
     catalogo.forEach((item) => {
@@ -2010,18 +2076,20 @@
         catalogo: Array.isArray(data.catalogo) ? data.catalogo : [],
         packs: Array.isArray(data.packs) ? data.packs : [],
         fotosClientes: Array.isArray(data.fotosClientes) ? data.fotosClientes : [],
+        configTienda: data.configTienda || null,
       }));
     } catch (_) {
       // Sin espacio en localStorage
     }
   }
 
-  function firmaDatosCatalogo(cat, pks, fotos) {
+  function firmaDatosCatalogo(cat, pks, fotos, cfg) {
     try {
       return JSON.stringify({
         c: Array.isArray(cat) ? cat : [],
         p: Array.isArray(pks) ? pks : [],
         f: Array.isArray(fotos) ? fotos : [],
+        g: cfg || null,
       });
     } catch (_) {
       return '';
@@ -2035,8 +2103,8 @@
     // 1. Si hay caché de la última visita en vivo, pintar al instante (0 ms en F5) sin spinner ni precios viejos
     if (cached) {
       mostrarEstadoCatalogo('ok', '');
-      aplicarCatalogo(cached.catalogo, cached.packs || [], cached.fotosClientes || []);
-      firmaPintada = firmaDatosCatalogo(cached.catalogo, cached.packs || [], cached.fotosClientes || []);
+      aplicarCatalogo(cached.catalogo, cached.packs || [], cached.fotosClientes || [], cached.configTienda || null);
+      firmaPintada = firmaDatosCatalogo(cached.catalogo, cached.packs || [], cached.fotosClientes || [], cached.configTienda || null);
     } else {
       mostrarEstadoCatalogo('loading', 'Cargando catálogo, precios y stock actualizados desde nuestra planilla...');
     }
@@ -2045,10 +2113,10 @@
     const remoteData = await fetchJsonConTimeout(CONFIG.APPS_SCRIPT_WEBHOOK_URL + '?action=catalogo', 10000);
     if (remoteData && remoteData.status === 'ok' && Array.isArray(remoteData.catalogo) && remoteData.catalogo.length > 0) {
       guardarCacheCatalogoLive(remoteData);
-      const nuevaFirma = firmaDatosCatalogo(remoteData.catalogo, remoteData.packs || [], remoteData.fotosClientes || []);
+      const nuevaFirma = firmaDatosCatalogo(remoteData.catalogo, remoteData.packs || [], remoteData.fotosClientes || [], remoteData.configTienda || null);
       if (!firmaPintada || nuevaFirma !== firmaPintada) {
         mostrarEstadoCatalogo('ok', '');
-        aplicarCatalogo(remoteData.catalogo, remoteData.packs || [], remoteData.fotosClientes || []);
+        aplicarCatalogo(remoteData.catalogo, remoteData.packs || [], remoteData.fotosClientes || [], remoteData.configTienda || null);
       }
       return;
     }
@@ -2062,12 +2130,12 @@
     const localData = await fetchJsonConTimeout(`assets/data/catalogo.json?v=${versionMinuto}`, 4000);
     if (localData && localData.status === 'ok' && Array.isArray(localData.catalogo) && localData.catalogo.length > 0) {
       mostrarEstadoCatalogo('ok', '');
-      aplicarCatalogo(localData.catalogo, localData.packs || [], localData.fotosClientes || []);
+      aplicarCatalogo(localData.catalogo, localData.packs || [], localData.fotosClientes || [], localData.configTienda || null);
       return;
     }
 
     if (remoteData && remoteData.status === 'ok') {
-      aplicarCatalogo([], remoteData.packs || [], remoteData.fotosClientes || []);
+      aplicarCatalogo([], remoteData.packs || [], remoteData.fotosClientes || [], remoteData.configTienda || null);
       mostrarEstadoCatalogo(
         'error',
         'No hay productos activos cargados en el catálogo en este momento.'
