@@ -1,403 +1,393 @@
-        body {
-            margin: 0;
-            font-family: 'Quicksand', sans-serif;
-            background: #ecfaff;
-            color: #555;
-        }
+/* ==========================================================================
+   Vicky GurumiS — Paleta Oficial Victoria (24 colores canónicos, cero blanco clínico)
+   ========================================================================== */
+:root {
+    --victoria-bg-dark: #0B3D2E;
+    --victoria-bg-navy: #0A2342;
+    --victoria-bg-ocean: #0A3D62;
+    --victoria-card-emerald: #1F6F5B;
+    --victoria-card-slate: #20547F;
+    --victoria-card-teal: #2C555C;
+    --victoria-btn-teal: #0D8B8F;
+    --victoria-btn-primary: #12A37A;
+    --victoria-accent-mint: #7FC8A9;
+    --victoria-accent-aqua: #7FE7C4;
+    --victoria-border-soft: #8ED5BD;
+    --victoria-salvia: #8E9F90;
+    --victoria-salvia-dark: #7E9181;
+    --victoria-salvia-light: #B7C5B9;
+    --victoria-lavanda-deep: #6A64A8;
+    --victoria-lavanda-mid: #AC97C8;
+    --victoria-lavanda-light: #EBDDF2;
+    --victoria-lavanda-blue: #8B9FE6;
+    --victoria-lavanda-sky: #BACBFA;
+    --victoria-cremita: #FDFBF7;
+    --victoria-cream: #F5F3EE;
+    --victoria-cream-alt: #EBE8DF;
+    --victoria-cream-warm: #FFF3E6;
+    --victoria-rosa-viejo: #B76E79;
+    --victoria-rosa-palido: #FCE7F3;
+    --victoria-surface-light: #F2F6F4;
+    --victoria-text-main: #33302E;
+    --victoria-text-muted: #5E5B58;
+    --victoria-border: #D9D3C7;
+}
 
-        .navbar {
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            gap: 14px;
-            padding: 15px 20px;
-            background: linear-gradient(180deg, #e4fff9 0%, #ecfaff 100%);
-        }
+body {
+    margin: 0;
+    font-family: 'Quicksand', sans-serif;
+    background: var(--victoria-cream);
+    color: var(--victoria-text-main);
+}
 
-        /* BLOQUE LOGO + TEXTO */
-        .brand {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            /* espacio entre logo y texto */
-        }
+/* ================= NAVBAR EJECUTIVA VICTORIA ================= */
+.navbar {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 14px;
+    padding: 18px 20px;
+    background: linear-gradient(135deg, var(--victoria-bg-navy) 0%, var(--victoria-bg-ocean) 55%, var(--victoria-bg-dark) 100%);
+    border-bottom: 2px solid var(--victoria-btn-teal);
+}
 
-        /* LOGO */
-        .logo-img {
-            height: 200px;
-            /* tamaño ideal */
-            width: auto;
-        }
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
 
-        /* TEXTO */
-        .logo-text {
-            font-size: 20px;
-            font-weight: 500;
-            color: #713600;
-            letter-spacing: 1px;
-        }
+.logo-img {
+    height: 170px;
+    width: auto;
+    border-radius: 50%;
+    border: 2px solid var(--victoria-accent-mint);
+    background: var(--victoria-cremita);
+    padding: 4px;
+    box-shadow: 0 6px 18px rgba(10, 35, 66, 0.35);
+}
 
-        /* FOOTER */
-        .footer-logo {
-            height: 100px;
-            /* más grande que el nav */
-            width: auto;
-            margin-bottom: 10px;
-        }
+.logo-text {
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--victoria-cremita);
+    letter-spacing: 1px;
+}
 
-        /* HERO */
-        .hero {
-            text-align: center;
-            padding: 100px 20px;
-            background: linear-gradient(180deg, #e4fff9, #ffffff);
-        }
+.nav-tabs {
+    display: inline-flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+    padding: 6px;
+    background: var(--victoria-cremita);
+    border-radius: 999px;
+    box-shadow: 0 6px 20px rgba(10, 35, 66, 0.25);
+    border: 1.5px solid var(--victoria-salvia-light);
+}
 
-        .hero h1 {
-            font-size: 42px;
-            color: #713600;
-        }
+.nav-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 22px;
+    border-radius: 999px;
+    text-decoration: none;
+    font-weight: 700;
+    font-size: 14.5px;
+    color: var(--victoria-bg-navy);
+    background: transparent;
+    transition: all 0.2s ease;
+}
 
-        .hero p {
-            font-size: 18px;
-        }
+.nav-tab:hover {
+    background: var(--victoria-lavanda-light);
+    color: var(--victoria-lavanda-deep);
+}
 
-        .btn {
-            display: inline-block;
-            margin-top: 10px;
-            padding: 10px 20px;
-            background: #5dc7d3;
-            color: white;
-            border-radius: 25px;
-            text-decoration: none;
-            font-size: 14px;
-        }
+.nav-tab.active {
+    background: linear-gradient(135deg, var(--victoria-btn-primary), var(--victoria-card-emerald));
+    color: var(--victoria-cremita);
+    box-shadow: 0 4px 12px rgba(18, 163, 122, 0.32);
+}
 
-        /* SECCIONES */
-        .section {
-            padding: 60px 20px;
-            text-align: center;
-        }
+/* ================= HERO ================= */
+.hero {
+    text-align: center;
+    padding: 72px 20px 56px;
+    background: linear-gradient(180deg, var(--victoria-cream-alt) 0%, var(--victoria-cream) 100%);
+    border-bottom: 1px solid var(--victoria-border);
+}
 
-        /* GALERÍA */
-        .gallery {
-            display: grid;
-            grid-template-columns: repeat(2, 1fr);
-            /* 2 columnas fijas */
-            gap: 20px;
-            padding: 20px;
-        }
+.hero h1 {
+    margin: 0 0 10px;
+    font-size: 40px;
+    color: var(--victoria-bg-navy);
+}
 
-        .item {
-            background: white;
-            border-radius: 15px;
-            padding: 10px;
-            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.05);
-        }
+.hero p {
+    font-size: 17px;
+    color: var(--victoria-text-muted);
+}
 
-        .item img {
-            width: 100%;
-            height: auto;
-            /* clave */
-            object-fit: contain;
-            /* muestra completa */
-            border-radius: 12px;
-            cursor: pointer;
-        }
+.hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
+    margin: 16px 0 8px;
+}
 
-        .item p {
-            margin: 8px 0;
-            font-size: 14px;
-        }
+.btn {
+    display: inline-block;
+    margin-top: 10px;
+    padding: 11px 22px;
+    background: var(--victoria-btn-primary);
+    color: var(--victoria-cremita);
+    border-radius: 999px;
+    text-decoration: none;
+    font-size: 14px;
+    font-weight: 700;
+    border: 1px solid var(--victoria-accent-mint);
+    transition: background 0.2s ease, transform 0.15s ease;
+}
 
-        /* COLORES */
-        .colors {
-            display: flex;
-            justify-content: center;
-            gap: 15px;
-            margin-top: 20px;
-        }
+.btn:hover {
+    background: var(--victoria-btn-teal);
+    transform: translateY(-1px);
+}
 
-        .color {
-            width: 50px;
-            height: 50px;
-            border-radius: 50%;
-        }
+.hero-actions .btn {
+    margin-top: 0;
+}
 
-        /* SOBRE MI */
-        .about {
-            max-width: 600px;
-            margin: auto;
-        }
+.btn-secondary {
+    background: var(--victoria-lavanda-deep);
+    color: var(--victoria-cremita);
+    border-color: var(--victoria-lavanda-mid);
+}
 
-        /* FOOTER PRO */
-        footer {
-            background: #bff1e4;
-            padding: 50px 20px;
-            text-align: center;
-        }
+.btn-secondary:hover {
+    background: var(--victoria-card-slate);
+}
 
-        .footer-logo {
-            height: 50px;
-            margin-bottom: 10px;
-        }
+/* ================= SECCIONES & GALERÍA HOME ================= */
+.section {
+    max-width: 1060px;
+    margin: 0 auto;
+    padding: 50px 20px;
+    text-align: center;
+}
 
-        .footer-top h3 {
-            margin: 5px 0;
-            color: #713600;
-        }
+.section h2 {
+    color: var(--victoria-bg-navy);
+    font-size: 28px;
+    margin-bottom: 8px;
+}
 
-        .footer-links {
-            margin: 20px 0;
-        }
+.gallery {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 20px;
+    padding: 20px 0;
+}
 
-        .footer-links a {
-            margin: 0 10px;
-            text-decoration: none;
-            color: #12969a;
-            font-size: 14px;
-        }
+.item {
+    background: var(--victoria-cremita);
+    border: 1.5px solid var(--victoria-border);
+    border-radius: 16px;
+    padding: 14px;
+    box-shadow: 0 5px 15px rgba(10, 35, 66, 0.06);
+}
 
-        .footer-copy {
-            font-size: 12px;
-            opacity: 0.7;
-            font-size: 12px;
-            color: black;
-        }
+.item img {
+    width: 100%;
+    height: auto;
+    object-fit: contain;
+    border-radius: 12px;
+    cursor: pointer;
+}
 
-        /* WHATSAPP */
-        .whatsapp {
-            position: fixed;
-            bottom: 20px;
-            right: 20px;
-            background: #25D366;
-            color: white;
-            padding: 15px;
-            border-radius: 50%;
-            text-decoration: none;
-        }
+.item p {
+    margin: 10px 0 6px;
+    font-size: 14.5px;
+    font-weight: 700;
+    color: var(--victoria-bg-navy);
+}
 
-        /* MODAL (imagen grande) */
-        #modal {
-            display: none;
-            position: fixed;
-            z-index: 999;
-            padding: 20px;
-            left: 0;
-            top: 0;
-            width: 100%;
-            height: 100%;
-            background: rgba(0, 0, 0, 0.8);
-            justify-content: center;
-            align-items: center;
-        }
+/* Muestras de colores */
+.colors {
+    display: flex;
+    justify-content: center;
+    gap: 15px;
+    margin-top: 20px;
+}
 
-        #modal img {
-            max-width: 90%;
-            max-height: 90%;
-            border-radius: 15px;
-        }
+.color {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    border: 2px solid var(--victoria-salvia-light);
+}
 
+.swatch-rosa { background: var(--victoria-rosa-palido); }
+.swatch-lavanda { background: var(--victoria-lavanda-light); }
+.swatch-cielo { background: var(--victoria-lavanda-sky); }
+.swatch-crema { background: var(--victoria-cream-warm); }
 
-        /* BACK TO TOP CORAZÓN (Aún más chico) */
-        .backtotop {
-            position: fixed;
-            bottom: 90px;
-            right: 20px;
-            width: 20px;
-            /* Reducido a 20px */
-            height: 20px;
-            /* Reducido a 20px */
-            background: #ff7aa2;
-            color: white;
-            text-decoration: none;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 11px;
-            /* Letra más chica para que entre */
-            z-index: 1000;
-            border-radius: 4px;
-            box-shadow: 0 3px 8px rgba(0, 0, 0, 0.2);
-            transform: rotate(-45deg);
-        }
+.about {
+    max-width: 600px;
+    margin: auto;
+    font-size: 16px;
+    color: var(--victoria-text-main);
+}
 
-        /* forma del corazón */
-        .backtotop::before,
-        .backtotop::after {
-            content: "";
-            position: absolute;
-            width: 20px;
-            /* Reducido a 20px */
-            height: 20px;
-            /* Reducido a 20px */
-            background: #ff7aa2;
-            border-radius: 50%;
-        }
+/* ================= FOOTER EJECUTIVO VICTORIA ================= */
+footer {
+    background: linear-gradient(135deg, var(--victoria-bg-navy) 0%, var(--victoria-bg-ocean) 55%, var(--victoria-bg-dark) 100%);
+    color: var(--victoria-surface-light);
+    border-top: 2px solid var(--victoria-btn-teal);
+    padding: 48px 20px;
+    text-align: center;
+}
 
-        .backtotop::before {
-            top: -10px;
-            /* Ajustado a la mitad del nuevo tamaño */
-            left: 0;
-        }
+.footer-logo {
+    height: 54px;
+    margin-bottom: 10px;
+    border-radius: 50%;
+    background: var(--victoria-cremita);
+    padding: 3px;
+    border: 1.5px solid var(--victoria-accent-mint);
+}
 
-        .backtotop::after {
-            left: 10px;
-            /* Ajustado a la mitad del nuevo tamaño */
-            top: 0;
-        }
+.footer-top h3 {
+    margin: 5px 0;
+    color: var(--victoria-cremita);
+}
 
-        .backtotop::after,
-        .backtotop::before {
-            z-index: -1;
-        }
+.footer-tagline-light {
+    color: var(--victoria-accent-aqua);
+    margin: 4px 0 12px;
+    font-weight: 600;
+}
 
-        /* corregir la flecha */
-        .backtotop span {
-            transform: rotate(45deg);
-        }
+.footer-links {
+    margin: 20px 0;
+}
 
-        /* ================= PESTAÑAS DE NAVEGACIÓN ================= */
-        .navbar {
-            flex-direction: column;
-            gap: 14px;
-            background: linear-gradient(180deg, #e4fff9 0%, #ecfaff 100%);
-            padding-bottom: 18px;
-        }
+.footer-links a {
+    margin: 0 12px;
+    text-decoration: none;
+    color: var(--victoria-accent-aqua);
+    font-size: 14px;
+    font-weight: 700;
+}
 
-        .nav-tabs {
-            display: flex;
-            flex-wrap: wrap;
-            justify-content: center;
-            gap: 10px;
-        }
+.footer-links a:hover {
+    text-decoration: underline;
+}
 
-        .nav-tab {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            padding: 10px 20px;
-            border-radius: 999px;
-            background: #ffffff;
-            color: #713600;
-            text-decoration: none;
-            font-weight: 700;
-            font-size: 14px;
-            border: 1.5px solid #bfeae2;
-            box-shadow: 0 3px 10px rgba(113, 54, 0, 0.06);
-            transition: transform 0.2s ease, background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
-        }
+.footer-copy {
+    font-size: 12px;
+    color: var(--victoria-salvia-light);
+}
 
-        .nav-tab:hover {
-            transform: translateY(-2px);
-            border-color: #12A37A;
-            background: #f2fffb;
-        }
+/* ================= FLOTANTES & MODAL ================= */
+.whatsapp {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    background: var(--victoria-btn-primary);
+    color: var(--victoria-cremita);
+    border: 2px solid var(--victoria-accent-aqua);
+    padding: 14px 16px;
+    border-radius: 50%;
+    text-decoration: none;
+    box-shadow: 0 6px 18px rgba(10, 35, 66, 0.35);
+    z-index: 950;
+}
 
-        .nav-tab.active {
-            background: linear-gradient(135deg, #12A37A, #5dc7d3);
-            color: #ffffff;
-            border-color: transparent;
-            box-shadow: 0 5px 14px rgba(18, 163, 122, 0.28);
-        }
+#modal {
+    display: none;
+    position: fixed;
+    z-index: 999;
+    padding: 20px;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(10, 35, 66, 0.85);
+    justify-content: center;
+    align-items: center;
+}
 
-        .hero-actions {
-            display: flex;
-            flex-wrap: wrap;
-            justify-content: center;
-            gap: 12px;
-            margin: 10px 0 8px;
-        }
+#modal.is-open {
+    display: flex;
+}
 
-        .hero-actions .btn {
-            margin-top: 0;
-        }
+#modal img {
+    max-width: 90%;
+    max-height: 90%;
+    border-radius: 16px;
+    border: 2px solid var(--victoria-accent-mint);
+    background: var(--victoria-cremita);
+    padding: 8px;
+}
 
-        .btn-secondary {
-            background: #12A37A;
-        }
+.backtotop {
+    position: fixed;
+    bottom: 90px;
+    right: 20px;
+    width: 22px;
+    height: 22px;
+    background: var(--victoria-rosa-viejo);
+    color: var(--victoria-cremita);
+    text-decoration: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    z-index: 940;
+    border-radius: 4px;
+    box-shadow: 0 3px 8px rgba(10, 35, 66, 0.25);
+    transform: rotate(-45deg);
+}
 
-        .btn-secondary:hover {
-            background: #1F6F5B;
-        }
+.backtotop::before,
+.backtotop::after {
+    content: "";
+    position: absolute;
+    width: 22px;
+    height: 22px;
+    background: var(--victoria-rosa-viejo);
+    border-radius: 50%;
+    z-index: -1;
+}
 
-        @media (max-width: 640px) {
-            .nav-tab {
-                font-size: 13px;
-                padding: 9px 15px;
-            }
-        }
+.backtotop::before { top: -11px; left: 0; }
+.backtotop::after { left: 11px; top: 0; }
 
-        /* =================================================================
-           NAVEGACION POR PESTAÑAS Y BOTON SECUNDARIO (Estética Vicky GurumiS)
-           ================================================================= */
-        .nav-tabs {
-            display: inline-flex;
-            flex-wrap: wrap;
-            justify-content: center;
-            gap: 10px;
-            padding: 6px;
-            background: #ffffff;
-            border-radius: 999px;
-            box-shadow: 0 6px 20px rgba(18, 163, 122, 0.12);
-            border: 1px solid #d5eee8;
-        }
+.backtotop span {
+    transform: rotate(45deg);
+}
 
-        .nav-tab {
-            padding: 10px 22px;
-            border-radius: 999px;
-            text-decoration: none;
-            font-weight: 700;
-            font-size: 15px;
-            color: #713600;
-            transition: all 0.2s ease;
-        }
+@media (max-width: 640px) {
+    .logo-img {
+        height: 135px;
+    }
 
-        .nav-tab:hover {
-            background: #e4fff9;
-        }
+    .hero h1 {
+        font-size: 32px;
+    }
 
-        .nav-tab.active {
-            background: linear-gradient(135deg, #12A37A, #5dc7d3);
-            color: #ffffff;
-            box-shadow: 0 4px 12px rgba(18, 163, 122, 0.28);
-        }
+    .nav-tab {
+        font-size: 13px;
+        padding: 9px 14px;
+    }
 
-        .hero-actions {
-            display: flex;
-            flex-wrap: wrap;
-            justify-content: center;
-            gap: 12px;
-            margin: 16px 0;
-        }
-
-        .hero-actions .btn {
-            margin-top: 0;
-        }
-
-        .btn-secondary {
-            background: #12A37A;
-            color: #ffffff;
-            transition: background 0.2s ease, transform 0.15s ease;
-        }
-
-        .btn-secondary:hover {
-            background: #1F6F5B;
-            transform: translateY(-1px);
-        }
-
-        @media (max-width: 640px) {
-            .logo-img {
-                height: 150px;
-            }
-
-            .nav-tab {
-                font-size: 13px;
-                padding: 9px 14px;
-            }
-
-            .gallery {
-                grid-template-columns: 1fr;
-                padding: 12px;
-            }
-        }
+    .gallery {
+        grid-template-columns: 1fr;
+        padding: 12px 0;
+    }
+}
