@@ -1107,7 +1107,7 @@
   function describirModalidad(info) {
     const packCoincide = encontrarPackCoincidente();
     if (packCoincide) return packCoincide.titulo;
-    if (!info.tier.nextMin && info.tier.pct > 0) return `Surtido ${info.tier.pct}% OFF (${info.tier.min}+ u.)`;
+    if (!info.tier.nextMin && info.tier.pct > 0) return `Escala Mayorista (${info.tier.min}+ u.)`;
     if (info.tier.pct > 0) return `Escala ${info.tier.pct}% OFF (${info.tier.min}+ u.)`;
     const minT = obtenerTramoMinimo();
     const hastaPorUnidad = Math.max(1, (Number(minT.min) || 3) - 1);

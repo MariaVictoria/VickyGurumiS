@@ -1261,9 +1261,12 @@ function guardarPedido(datos) {
       const etiquetaValidacion = tierPedido.pct > 0
         ? ('✅ ' + tierPedido.pct + '% OFF (' + totalItemsPedido + ' u.)')
         : ('Venta Minorista (' + totalItemsPedido + ' u.)');
-      hojaDestino.getRange(filaDestino, 12, 1, 7).setValues([[
-        totalItemsPedido,
-        etiquetaValidacion,
+      hojaDestino.getRange(filaDestino, 12).setValue(totalItemsPedido);
+      const celdaM = hojaDestino.getRange(filaDestino, 13);
+      if (!celdaM.getFormula || !celdaM.getFormula()) {
+        celdaM.setValue(etiquetaValidacion);
+      }
+      hojaDestino.getRange(filaDestino, 14, 1, 5).setValues([[
         totalEstimado,
         'Pendiente',
         emailCliente,

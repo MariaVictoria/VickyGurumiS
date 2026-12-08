@@ -1,6 +1,6 @@
 {
   "status": "ok",
-  "generadoEn": "2026-12-08T06:39:20.243991+00:00",
+  "generadoEn": "2026-12-08T22:42:40.759512+00:00",
   "catalogo": [
     {
       "codigo": "P",
@@ -8,18 +8,23 @@
       "etiqueta": "Tamaño P",
       "producto": "Pequeño (gatos / cachorros)",
       "descripcion": "Ideal para gatos y cachorros. Tejido artesanal en trapillo resistente.",
-      "base": 4800,
-      "off5": 4600,
-      "off8": 4500,
-      "off11": 4300,
-      "off13": 4200,
-      "off15": 4100,
-      "off22": 3800,
-      "off30": 3400,
+      "base": 3600,
+      "off5": 3500,
+      "off8": 3400,
+      "off11": 3300,
+      "off13": 3200,
+      "off15": 3100,
+      "off22": 2900,
+      "off30": 2200,
       "aplicaDescuento": true,
-      "stock": 22,
-      "fotoUrl": "",
-      "fotoUrls": [],
+      "stock": 10,
+      "fotoUrl": "https://lh3.googleusercontent.com/d/1TBeWTaRgLbxKQcd1ua2m6nIeo4pw3AUF",
+      "fotoUrls": [
+        "https://lh3.googleusercontent.com/d/1TBeWTaRgLbxKQcd1ua2m6nIeo4pw3AUF",
+        "https://lh3.googleusercontent.com/d/1IYT_VfkDMv2J4aQzB4Ct2yqsbyMTTf8l",
+        "https://lh3.googleusercontent.com/d/18XLmvKds13nviDZ23AEFteAkIMBfLMlg",
+        "https://lh3.googleusercontent.com/d/16ZUV1iqTMBmzmZST_FKnz7ZjOd3w8KGj"
+      ],
       "activo": true
     },
     {
@@ -28,18 +33,24 @@
       "etiqueta": "Tamaño M",
       "producto": "Mediano (perros chicos)",
       "descripcion": "Ideal para perros chicos. Mordillo trenzado suave y lavable.",
-      "base": 5400,
-      "off5": 5200,
-      "off8": 5000,
-      "off11": 4900,
-      "off13": 4700,
-      "off15": 4600,
-      "off22": 4300,
-      "off30": 3800,
+      "base": 4100,
+      "off5": 3900,
+      "off8": 3800,
+      "off11": 3700,
+      "off13": 3600,
+      "off15": 3500,
+      "off22": 3200,
+      "off30": 2500,
       "aplicaDescuento": true,
-      "stock": 24,
-      "fotoUrl": "",
-      "fotoUrls": [],
+      "stock": 7,
+      "fotoUrl": "https://lh3.googleusercontent.com/d/1YK72u9aqkuljAKb9KYsjlRAKUc48TY0d",
+      "fotoUrls": [
+        "https://lh3.googleusercontent.com/d/1YK72u9aqkuljAKb9KYsjlRAKUc48TY0d",
+        "https://lh3.googleusercontent.com/d/1ibfMyAvtNNyYbOUWWmAieg70z5xd6h2Z",
+        "https://lh3.googleusercontent.com/d/17pWhucMVmDx8XkCmxk-kutqmK-mm4kVU",
+        "https://lh3.googleusercontent.com/d/1gleEkQCQ7CENMYLAU1qt_YpUOGqWlS3j",
+        "https://lh3.googleusercontent.com/d/1jQE9cv-STxq14a_v5vi3hfY6NXZrLr-F"
+      ],
       "activo": true
     },
     {
@@ -48,18 +59,22 @@
       "etiqueta": "Tamaño G",
       "producto": "Grande (perros medianos)",
       "descripcion": "Ideal para perros medianos. Mayor grosor y resistencia.",
-      "base": 8400,
-      "off5": 8000,
-      "off8": 7800,
-      "off11": 7500,
-      "off13": 7400,
-      "off15": 7200,
-      "off22": 6600,
-      "off30": 5900,
+      "base": 7200,
+      "off5": 6900,
+      "off8": 6700,
+      "off11": 6500,
+      "off13": 6300,
+      "off15": 6200,
+      "off22": 5700,
+      "off30": 4400,
       "aplicaDescuento": true,
-      "stock": 13,
-      "fotoUrl": "",
-      "fotoUrls": [],
+      "stock": 10,
+      "fotoUrl": "https://lh3.googleusercontent.com/d/1pZr-PNvoHjum2cy8IT_ncZTxZOwQKXun",
+      "fotoUrls": [
+        "https://lh3.googleusercontent.com/d/1pZr-PNvoHjum2cy8IT_ncZTxZOwQKXun",
+        "https://lh3.googleusercontent.com/d/1HwA2Z6oAYiWt8kI4cBkKp5WsN3MAD0q-",
+        "https://lh3.googleusercontent.com/d/1x7gD9PY4UQl7K2kB0RpKV5mFzvnOLvGY"
+      ],
       "activo": true
     },
     {
@@ -68,18 +83,21 @@
       "etiqueta": "Tamaño GG",
       "producto": "Gigante (perros grandes/mordida fuerte)",
       "descripcion": "Para perros grandes o mordida fuerte. Trenzado extra reforzado.",
-      "base": 9200,
-      "off5": 8800,
-      "off8": 8500,
-      "off11": 8200,
-      "off13": 8100,
-      "off15": 7900,
-      "off22": 7200,
-      "off30": 6500,
+      "base": 8000,
+      "off5": 7600,
+      "off8": 7400,
+      "off11": 7200,
+      "off13": 7000,
+      "off15": 6800,
+      "off22": 6300,
+      "off30": 4800,
       "aplicaDescuento": true,
       "stock": 10,
-      "fotoUrl": "",
-      "fotoUrls": [],
+      "fotoUrl": "https://lh3.googleusercontent.com/d/1grDnlxI0qv0YWrlH7Xzma2Ht7FtnSRVd",
+      "fotoUrls": [
+        "https://lh3.googleusercontent.com/d/1grDnlxI0qv0YWrlH7Xzma2Ht7FtnSRVd",
+        "https://lh3.googleusercontent.com/d/1NJcH657THLv3JrUyNSZWqYWpLr1pAUTh"
+      ],
       "activo": true
     },
     {
@@ -95,9 +113,9 @@
       "off13": 2800,
       "off15": 2800,
       "off22": 2500,
-      "off30": 2300,
+      "off30": 2000,
       "aplicaDescuento": true,
-      "stock": 12,
+      "stock": 0,
       "fotoUrl": "",
       "fotoUrls": [],
       "activo": true
@@ -115,9 +133,9 @@
       "off13": 4600,
       "off15": 4500,
       "off22": 4100,
-      "off30": 3700,
+      "off30": 3200,
       "aplicaDescuento": true,
-      "stock": 8,
+      "stock": 0,
       "fotoUrl": "",
       "fotoUrls": [],
       "activo": true
@@ -128,14 +146,14 @@
       "etiqueta": "",
       "producto": "prueba 1",
       "descripcion": "Producto nuevo cargado desde Calculadora de Precios.",
-      "base": 6000,
-      "off5": 5700,
-      "off8": 5600,
-      "off11": 5400,
-      "off13": 5300,
-      "off15": 5100,
-      "off22": 4700,
-      "off30": 4200,
+      "base": 4800,
+      "off5": 4600,
+      "off8": 4500,
+      "off11": 4300,
+      "off13": 4200,
+      "off15": 4100,
+      "off22": 3800,
+      "off30": 2900,
       "aplicaDescuento": true,
       "stock": 0,
       "fotoUrl": "",
@@ -147,7 +165,7 @@
     {
       "codigo": "pack_surtido",
       "titulo": "Mix Parejo (x20)",
-      "etiqueta": "30% OFF aplicado",
+      "etiqueta": "40% OFF aplicado",
       "descripcion": "5 de cada tamaño (equilibrado: 5 Pequeños + 5 Medianos + 5 Grandes + 5 Gigantes).",
       "items": {
         "P": 5,
@@ -155,12 +173,12 @@
         "G": 5,
         "GG": 5
       },
-      "precioFijo": 98000
+      "precioFijo": 69500
     },
     {
       "codigo": "pack_variado",
       "titulo": "Mix Comercial (x20)",
-      "etiqueta": "30% OFF aplicado",
+      "etiqueta": "40% OFF aplicado",
       "descripcion": "Mayor rotación (8 Pequeños + 6 Medianos + 4 Grandes + 2 Gigantes).",
       "items": {
         "P": 8,
@@ -168,7 +186,94 @@
         "G": 4,
         "GG": 2
       },
-      "precioFijo": 86600
+      "precioFijo": 59800
+    },
+    {
+      "codigo": "pack_random_20261208_7277",
+      "titulo": "El Pack del Día 🎉 (x3)",
+      "etiqueta": "Pack Sorpresa 🎲",
+      "descripcion": "Armado por ruleta: 1 Gigante (perros grandes/mordida fuerte) + 2 Mediano (perros chicos).",
+      "items": {
+        "GG": 1,
+        "M": 2
+      },
+      "precioFijo": 0
+    },
+    {
+      "codigo": "pack_random_20261208_7329",
+      "titulo": "Combo Fiesta Mascotera 🌟 (x9)",
+      "etiqueta": "Pack Sorpresa 🎲",
+      "descripcion": "Armado por ruleta: 2 Grande (perros medianos) + 4 Gigante (perros grandes/mordida fuerte) + 1 Mediano (perros chicos) + 2 Pequeño (gatos / cachorros).",
+      "items": {
+        "G": 2,
+        "GG": 4,
+        "M": 1,
+        "P": 2
+      },
+      "precioFijo": 0
+    },
+    {
+      "codigo": "pack_random_20261208_7991",
+      "titulo": "Sorpresa Vicky 💕 (x3)",
+      "etiqueta": "Pack Sorpresa 🎲",
+      "descripcion": "Armado por ruleta: 1 Gigante (perros grandes/mordida fuerte) + 1 Mediano (perros chicos) + 1 Pequeño (gatos / cachorros).",
+      "items": {
+        "GG": 1,
+        "M": 1,
+        "P": 1
+      },
+      "precioFijo": 0
+    },
+    {
+      "codigo": "pack_random_20261208_7658",
+      "titulo": "Combo Patas Felices ✨ (x3)",
+      "etiqueta": "Pack Sorpresa 🎲",
+      "descripcion": "Armado por ruleta: 3 Mediano (perros chicos).",
+      "items": {
+        "M": 3
+      },
+      "precioFijo": 0
     }
-  ]
+  ],
+  "configTienda": {
+    "demoraDiasHabiles": 7,
+    "mensajeDemora": "Se comienza a preparar una vez abonado e impactado el pago.",
+    "escalasDescuento": [
+      {
+        "min": 20,
+        "pct": 40,
+        "key": "off30"
+      },
+      {
+        "min": 15,
+        "pct": 22,
+        "key": "off22"
+      },
+      {
+        "min": 10,
+        "pct": 15,
+        "key": "off15"
+      },
+      {
+        "min": 9,
+        "pct": 13,
+        "key": "off13"
+      },
+      {
+        "min": 7,
+        "pct": 11,
+        "key": "off11"
+      },
+      {
+        "min": 5,
+        "pct": 8,
+        "key": "off8"
+      },
+      {
+        "min": 3,
+        "pct": 5,
+        "key": "off5"
+      }
+    ]
+  }
 }
