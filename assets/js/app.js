@@ -40,7 +40,9 @@
   let catalogoByCode = {};
   let packs = [];
   let fotosClientes = [];
+  let configTienda = { demoraDiasHabiles: 7, mensajeDemora: '' };
   let currentSort = 'az';
+  let currentPackSort = 'recientes';
   let randomTargetUnits = 10;
   let pendingRandomPack = null;
   let rouletteTimer = null;
@@ -433,15 +435,26 @@
     refreshIcons();
   }
 
+  function calcularPackUnidades(pack) {
+    if (Number(pack.totalUnidades) > 0) return Number(pack.totalUnidades);
+    return Object.keys(pack.items || {}).reduce((acc, k) => acc + (Number(pack.items[k]) || 0), 0);
+  }
+
   function calcularPrecioPack(pack) {
     if (pack.precioFijo && pack.precioFijo > 0) return pack.precioFijo;
+    let totalConDesc = 0;
+    Object.keys(pack.items || {}).forEach((code) => {
+      const item = catalogoByCode[code];
+      const cant = Number(pack.items[code]) || 0;
+      if (item && cant > 0 && item.aplicaDescuento) totalConDesc += cant;
+    });
+    const tierPack = obtenerTier(totalConDesc);
     let suma = 0;
     Object.keys(pack.items || {}).forEach((code) => {
       const item = catalogoByCode[code];
       const cant = Number(pack.items[code]) || 0;
       if (item && cant > 0) {
-        const unit = item.aplicaDescuento ? item.off30 : item.base;
-        suma += cant * unit;
+        suma += cant * precioTramoItem(item, tierPack);
       }
     });
     return suma;
@@ -459,60 +472,118 @@
     return suma;
   }
 
+  function esPackRandom(pack) {
+    if (!pack) return false;
+    if (pack.esRandom === true) return true;
+    return String(pack.codigo || '').indexOf('pack_random_') === 0;
+  }
+
+  function formatFechaCorta(fechaIso) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(fechaIso || '').trim());
+    if (!m) return '';
+    return `${m[3]}/${m[2]}/${m[1]}`;
+  }
+
+  function ordenarPacksRandom(lista) {
+    const arr = lista.slice();
+    if (currentPackSort === 'precio_asc') {
+      return arr.sort((a, b) => calcularPrecioPack(a) - calcularPrecioPack(b));
+    }
+    if (currentPackSort === 'precio_desc') {
+      return arr.sort((a, b) => calcularPrecioPack(b) - calcularPrecioPack(a));
+    }
+    if (currentPackSort === 'unidades_asc') {
+      return arr.sort((a, b) => calcularPackUnidades(a) - calcularPackUnidades(b));
+    }
+    if (currentPackSort === 'unidades_desc') {
+      return arr.sort((a, b) => calcularPackUnidades(b) - calcularPackUnidades(a));
+    }
+    if (currentPackSort === 'fecha_asc') {
+      return arr.sort((a, b) => {
+        const fa = String(a.fechaCreacion || '');
+        const fb = String(b.fechaCreacion || '');
+        if (fa && fb && fa !== fb) return fa.localeCompare(fb);
+        return (Number(a.ordenOriginal) || 0) - (Number(b.ordenOriginal) || 0);
+      });
+    }
+    // recientes / novedades
+    return arr.sort((a, b) => {
+      const fa = String(a.fechaCreacion || '');
+      const fb = String(b.fechaCreacion || '');
+      if (fa && fb && fa !== fb) return fb.localeCompare(fa);
+      return (Number(b.ordenOriginal) || 0) - (Number(a.ordenOriginal) || 0);
+    });
+  }
+
+  function renderPackCardHtml(pack, isRandomCard) {
+    const codeEsc = escapeHtml(pack.codigo);
+    const totalPack = calcularPrecioPack(pack);
+    const totalRetail = calcularPrecioRetailPack(pack);
+    const sinStock = Object.keys(pack.items || {}).some((c) => maxPermitidoPara(c) === 0);
+    const etqHtml = pack.etiqueta
+      ? `<span class="pack-badge">${escapeHtml(pack.etiqueta)}</span>`
+      : '';
+    const retailHtml = totalRetail > totalPack
+      ? `<div class="pack-price-old">${formatARS(totalRetail)}</div>`
+      : '';
+    const fechaFmt = formatFechaCorta(pack.fechaCreacion);
+    const unitsPack = calcularPackUnidades(pack);
+    const metaHtml = isRandomCard
+      ? `<div class="pack-meta-row"><span>📦 ${unitsPack} u.</span>${fechaFmt ? `<span>📅 ${escapeHtml(fechaFmt)}</span>` : ''}</div>`
+      : '';
+
+    return `
+      <article class="pack-card">
+        <div>
+          <div class="pack-header">
+            <h4>${escapeHtml(pack.titulo)}</h4>
+            ${etqHtml}
+          </div>
+          <p class="pack-desc">${escapeHtml(pack.descripcion || '')}</p>
+          ${metaHtml}
+        </div>
+        <div class="pack-footer">
+          <div>
+            ${retailHtml}
+            <div class="pack-price-now">${formatARS(totalPack)}</div>
+          </div>
+          <button type="button" class="pack-btn js-apply-pack"
+            data-pack-code="${codeEsc}" ${sinStock ? 'disabled' : ''}>
+            <i data-lucide="plus-circle" class="icon-sm"></i>
+            <span>${sinStock ? 'Sin stock suficiente' : 'Sumar al carrito'}</span>
+          </button>
+        </div>
+      </article>
+    `;
+  }
+
   function renderPacks() {
     const section = document.getElementById('packsSection');
+    const fijosWrap = document.getElementById('packsFijosWrap');
     const grid = document.getElementById('packsDinamicos');
+    const randomSec = document.getElementById('packsRandomSection');
+    const randomGrid = document.getElementById('packsRandomDinamicos');
     if (!section || !grid) return;
 
     if (!packs.length && !catalogo.length) {
       section.hidden = true;
       grid.innerHTML = '';
+      if (randomSec) randomSec.hidden = true;
+      if (randomGrid) randomGrid.innerHTML = '';
       return;
     }
 
     section.hidden = false;
-    if (!packs.length) {
-      grid.innerHTML = '';
-      refreshIcons();
-      return;
-    }
-    grid.innerHTML = packs
-      .map((pack) => {
-        const codeEsc = escapeHtml(pack.codigo);
-        const totalPack = calcularPrecioPack(pack);
-        const totalRetail = calcularPrecioRetailPack(pack);
-        const sinStock = Object.keys(pack.items || {}).some((c) => maxPermitidoPara(c) === 0);
-        const etqHtml = pack.etiqueta
-          ? `<span class="pack-badge">${escapeHtml(pack.etiqueta)}</span>`
-          : '';
-        const retailHtml = totalRetail > totalPack
-          ? `<div class="pack-price-old">${formatARS(totalRetail)}</div>`
-          : '';
+    const packsFijos = packs.filter((p) => !esPackRandom(p));
+    const packsRandom = ordenarPacksRandom(packs.filter((p) => esPackRandom(p)));
 
-        return `
-          <article class="pack-card">
-            <div>
-              <div class="pack-header">
-                <h4>${escapeHtml(pack.titulo)}</h4>
-                ${etqHtml}
-              </div>
-              <p class="pack-desc">${escapeHtml(pack.descripcion || '')}</p>
-            </div>
-            <div class="pack-footer">
-              <div>
-                ${retailHtml}
-                <div class="pack-price-now">${formatARS(totalPack)}</div>
-              </div>
-              <button type="button" class="pack-btn js-apply-pack"
-                data-pack-code="${codeEsc}" ${sinStock ? 'disabled' : ''}>
-                <i data-lucide="plus-circle" class="icon-sm"></i>
-                <span>${sinStock ? 'Sin stock suficiente' : 'Cargar Pack'}</span>
-              </button>
-            </div>
-          </article>
-        `;
-      })
-      .join('');
+    if (fijosWrap) fijosWrap.hidden = !packsFijos.length;
+    grid.innerHTML = packsFijos.map((pk) => renderPackCardHtml(pk, false)).join('');
+
+    if (randomSec && randomGrid) {
+      randomSec.hidden = !packsRandom.length;
+      randomGrid.innerHTML = packsRandom.map((pk) => renderPackCardHtml(pk, true)).join('');
+    }
 
     refreshIcons();
   }
