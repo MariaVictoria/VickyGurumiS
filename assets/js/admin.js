@@ -52,7 +52,11 @@
     if (!res.ok) throw new Error('Error HTTP ' + res.status);
     const data = await res.json();
     if (!data || data.result === 'error') {
-      throw new Error((data && data.error) || 'Error en Google Apps Script.');
+      const rawErr = String((data && data.error) || 'Error en Google Apps Script.');
+      if (rawErr.indexOf('nombre o tienda') !== -1 || rawErr.indexOf('al menos 1 producto') !== -1) {
+        throw new Error('Tu Google Apps Script online está en una versión anterior. Entrá a script.google.com -> Implementar -> Administrar implementaciones -> Editar (lápiz) -> Nueva versión -> Implementar.');
+      }
+      throw new Error(rawErr);
     }
     return data;
   }
@@ -283,15 +287,47 @@
     if (drawer) drawer.classList.remove('active');
   }
 
-  async function cargarTodoAdmin() {
-    const data = await postAdmin({ action: 'admin_pull' });
-    catalogo = Array.isArray(data.todosProductos) ? data.todosProductos : (data.catalogo || []);
+  async function obtenerFotosLocalesFallback() {
+    const mapa = {};
+    try {
+      const res = await fetch(`assets/data/catalogo.json?v=${Date.now()}`, { cache: 'no-store' });
+      if (!res.ok) return mapa;
+      const localData = await res.json();
+      if (localData && Array.isArray(localData.catalogo)) {
+        localData.catalogo.forEach((it) => {
+          if (it && it.codigo && String(it.fotoUrl || '').trim()) {
+            mapa[it.codigo] = String(it.fotoUrl).trim();
+          }
+        });
+      }
+    } catch (_) {
+      // Sin catalogo.json local
+    }
+    return mapa;
+  }
+
+  function aplicarEstadoAdmin(data, localFotoMap) {
+    const rawLista = Array.isArray(data.todosProductos) ? data.todosProductos : (data.catalogo || []);
+    catalogo = rawLista.map((it) => {
+      if (!String(it.fotoUrl || '').trim() && localFotoMap && localFotoMap[it.codigo]) {
+        return Object.assign({}, it, { fotoUrl: localFotoMap[it.codigo] });
+      }
+      return it;
+    });
     packs = Array.isArray(data.packs) ? data.packs : [];
     pedidos = Array.isArray(data.pedidos) ? data.pedidos : [];
     renderKPIs();
     renderCatalogo();
     renderPacks();
     renderPedidos();
+  }
+
+  async function cargarTodoAdmin() {
+    const [data, localFotoMap] = await Promise.all([
+      postAdmin({ action: 'admin_pull' }),
+      obtenerFotosLocalesFallback(),
+    ]);
+    aplicarEstadoAdmin(data, localFotoMap);
   }
 
   function mostrarApp() {
@@ -347,6 +383,25 @@
       document.getElementById('adminAppView').classList.add('is-hidden');
       document.getElementById('adminLoginView').classList.remove('is-hidden');
     });
+
+    const syncExcelBtn = document.getElementById('syncExcelBtn');
+    if (syncExcelBtn) {
+      syncExcelBtn.addEventListener('click', async () => {
+        syncExcelBtn.disabled = true;
+        try {
+          const [data, localFotoMap] = await Promise.all([
+            postAdmin({ action: 'admin_sync_excel' }),
+            obtenerFotosLocalesFallback(),
+          ]);
+          aplicarEstadoAdmin(data, localFotoMap);
+          showToast('✅ Precios Web, Packs Web y Pedidos re-vinculados con tu planilla Excel.');
+        } catch (err) {
+          showToast(err.message, true);
+        } finally {
+          syncExcelBtn.disabled = false;
+        }
+      });
+    }
 
     document.getElementById('refreshDataBtn').addEventListener('click', async () => {
       try {

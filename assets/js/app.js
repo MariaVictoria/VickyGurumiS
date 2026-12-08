@@ -902,9 +902,15 @@
 
     // 1. Carga instantánea desde el archivo generado por el Panel Python (si existe en el sitio)
     let cargaLocalOk = false;
+    const localFotoByCode = {};
     const versionMinuto = Math.floor(Date.now() / 60000);
     const localData = await fetchJsonConTimeout(`assets/data/catalogo.json?v=${versionMinuto}`, 4000);
     if (localData && localData.status === 'ok' && Array.isArray(localData.catalogo) && localData.catalogo.length > 0) {
+      localData.catalogo.forEach((it) => {
+        if (it && it.codigo && String(it.fotoUrl || '').trim()) {
+          localFotoByCode[it.codigo] = String(it.fotoUrl).trim();
+        }
+      });
       mostrarEstadoCatalogo('ok', '');
       aplicarCatalogo(localData.catalogo, localData.packs || []);
       cargaLocalOk = true;
@@ -914,8 +920,15 @@
     const remoteData = await fetchJsonConTimeout(CONFIG.APPS_SCRIPT_WEBHOOK_URL + '?action=catalogo', 8000);
     if (remoteData && remoteData.status === 'ok' && Array.isArray(remoteData.catalogo)) {
       if (remoteData.catalogo.length > 0) {
+        const mergedCatalogo = remoteData.catalogo.map((it) => {
+          const fotoRemota = String(it.fotoUrl || '').trim();
+          if (!fotoRemota && localFotoByCode[it.codigo]) {
+            return Object.assign({}, it, { fotoUrl: localFotoByCode[it.codigo] });
+          }
+          return it;
+        });
         mostrarEstadoCatalogo('ok', '');
-        aplicarCatalogo(remoteData.catalogo, remoteData.packs || []);
+        aplicarCatalogo(mergedCatalogo, remoteData.packs || []);
         return;
       }
       if (!cargaLocalOk) {
