@@ -325,10 +325,10 @@ body {
 
 @media (hover: hover) and (pointer: fine) {
   .product-img-wrapper:hover {
-    transform: scale(1.16);
-    z-index: 16;
+    transform: scale(1.06);
+    z-index: 12;
     border-radius: var(--radius-md);
-    box-shadow: var(--shadow-lg);
+    box-shadow: var(--shadow-md);
   }
 
   .product-img-wrapper:hover .carousel-nav {
@@ -1043,6 +1043,17 @@ body.cart-visible {
   to { transform: rotate(360deg); }
 }
 
+@keyframes lightboxZoomIn {
+  from {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
 .img-lightbox {
   position: fixed;
   inset: 0;
@@ -1056,6 +1067,11 @@ body.cart-visible {
   padding: 24px;
   gap: 14px;
   cursor: default;
+}
+
+.img-lightbox.is-hover-preview {
+  background: rgba(39, 33, 30, 0.56);
+  backdrop-filter: blur(3px);
 }
 
 .img-lightbox[hidden] {
@@ -1093,17 +1109,31 @@ body.cart-visible {
   justify-content: center;
   max-width: 94vw;
   max-height: 82vh;
+  animation: lightboxZoomIn 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .lightbox-stage img {
-  max-width: 88vw;
-  max-height: 76vh;
+  width: auto;
+  max-width: min(88vw, 960px);
+  max-height: 78vh;
   border-radius: var(--radius-md);
   border: 2px solid var(--border-soft);
   background: var(--bg-surface);
   display: block;
   object-fit: contain;
   user-select: none;
+  box-shadow: var(--shadow-lg);
+}
+
+.img-lightbox.is-hover-preview .lightbox-stage img {
+  width: min(62vw, 760px);
+  height: min(64vh, 540px);
+  min-width: min(56vw, 680px);
+  max-width: min(72vw, 880px);
+  min-height: min(48vh, 420px);
+  max-height: 72vh;
+  object-fit: contain;
+  background: var(--bg-surface);
 }
 
 .lightbox-nav {
