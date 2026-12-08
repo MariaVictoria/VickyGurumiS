@@ -9,3 +9,10 @@ desktop.ini
 *.tmp
 *.bak
 *.log
+
+# Documentación, planillas y backups locales (nunca subir a GitHub)
+*.xlsx
+*.xls
+*.docx
+*.md2
+backup*

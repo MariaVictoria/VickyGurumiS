@@ -482,19 +482,24 @@
     if (orderForm) orderForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
+  function encontrarPackCoincidente() {
+    if (!packSeleccionado) return null;
+    const packObj = packs.find((p) => p.titulo === packSeleccionado);
+    if (!packObj) return null;
+    const itemsPack = packObj.items || {};
+    const clavesPack = Object.keys(itemsPack);
+    if (!clavesPack.length) return null;
+    const coincidePack = clavesPack.every((k) => (Number(cantidades[k]) || 0) === (Number(itemsPack[k]) || 0));
+    const sinOtros = catalogo.every((it) => itemsPack[it.codigo] || (Number(cantidades[it.codigo]) || 0) === 0);
+    return (coincidePack && sinOtros) ? packObj : null;
+  }
+
   function describirModalidad(info) {
-    if (packSeleccionado) {
-      const packObj = packs.find((p) => p.titulo === packSeleccionado);
-      if (packObj) {
-        const coincide = Object.keys(packObj.items || {}).every(
-          (k) => (Number(cantidades[k]) || 0) === (Number(packObj.items[k]) || 0)
-        );
-        if (coincide) return packObj.titulo;
-      }
-    }
+    const packCoincide = encontrarPackCoincidente();
+    if (packCoincide) return packCoincide.titulo;
     if (info.tier.pct === 30) return 'Surtido 30% OFF (20+ u.)';
     if (info.tier.pct === 15) return 'Surtido 15% OFF (10-19 u.)';
-    return 'Pedido Web';
+    return 'Por unidad (1-9 u.)';
   }
 
   function construirResumenMascotas(payload, info, pedidoId) {

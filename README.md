@@ -11,14 +11,15 @@ Sitio oficial de **Vicky GurumiS** (`https://mariavictoria.github.io/VickyGurumi
    - WhatsApp configurado: `+54 9 351 218-2548` (`5493512182548`).
 2. **Pestaña Amigurumis e Hilados (`home.html`):**
    - Catálogo visual de Trapillo, Hilados de Algodón Premium Peinado y Amigurumis.
-3. **Fuente única en Google Sheets (`apps-script/Code.gs`):**
+3. **Vinculación por fórmulas con tu Excel real (`apps-script/Code.gs`):**
+   - Tu flujo maestro (`PRECIO` → `Combos x20` → `Catálogo Visual` + `Stock e Inventario`) se conecta mediante fórmulas reales hacia **`Precios Web`** y **`Packs Web`** ejecutando `probarConexionYCrearDB` (o `sincronizarPreciosConExcel`) en Apps Script.
    - **Pestaña `Precios Web` (12 columnas):**
      `codigo | categoria | etiqueta | producto | descripcion | precio_base | precio_15_off | precio_30_off | aplica_descuento | stock | foto_url | activo`
    - **Pestaña `Packs Web` (7 columnas):**
      `codigo | titulo | etiqueta | descripcion | items | precio_fijo | activo`
-     *(Si `precio_fijo` queda vacío, el pack calcula su valor en vivo sumando los precios de `Precios Web`.)*
+     *(Vinculada a `='Combos x20'!F11` para `Mix Parejo (x20)` y `='Combos x20'!F12` para `Mix Comercial (x20)`, coincidiendo con las fórmulas de `Pedidos Clientes`.)*
    - **Fotos reales:** Podés pegar rutas `img/mascotas/...` o URLs `https://...` en `foto_url`, o subir fotos con nombre por código a `img/mascotas/`.
-   - **Pedidos y respaldo:** Guarda cada pedido en `Pedidos Clientes` (`gid=1003`), `BaseDatos_Log`, descuenta automáticamente la columna `stock` en `Precios Web` y respalda JSON + CSV en Google Drive (`VickyGurumiS_BaseDatos`).
+   - **Pedidos y respaldo:** Guarda cada pedido en `Pedidos Clientes` (`gid=1003`), `BaseDatos_Log`, respeta fórmulas de `Stock e Inventario` (y descuenta celdas numéricas manuales) y respalda JSON + CSV en Google Drive (`VickyGurumiS_BaseDatos`).
 
 ## Cómo publicar cambios en GitHub (`MariaVictoria/VickyGurumiS`)
 
