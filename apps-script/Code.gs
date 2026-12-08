@@ -996,35 +996,89 @@ function sincronizarFormulasPreciosYPacks_(ss) {
     const imagenesCeldas = importarImagenesCeldasCatalogo_(hojaCatalogo, catRows, 3, finProductos, fotosPrevias);
     resumenImagenes = imagenesCeldas.resumen;
 
-    // TODAS las filas del catálogo (incluidas las vacías de autollenado) quedan vinculadas por fórmula:
-    // cuando cargues un producto nuevo en el Excel/Sheet, aparece solo en la web.
+    // Mapear encabezados de Catálogo Visual por nombre para no depender de posición fija de columnas
+    const catHeaders = catRows[2] || []; // fila 3 (índice 2) tiene los encabezados
+    const catColIdx = {};
+    for (let c = 0; c < catHeaders.length; c++) {
+      const key = String(catHeaders[c] || '').trim().toLowerCase()
+        .replace(/[\/\s]+/g, '_')
+        .replace(/[^a-z0-9_]/g, '');
+      if (key) catColIdx[key] = c + 1; // 1-based
+    }
+    // Claves normalizadas esperadas
+    // "código" -> "codigo", "categoría" -> "categoria", "producto_/_tamaño" -> "producto__tamao" etc.
+    // Usamos búsqueda flexible
+    function findCatCol(candidates) {
+      for (var ci = 0; ci < candidates.length; ci++) {
+        if (catColIdx[candidates[ci]]) return catColIdx[candidates[ci]];
+      }
+      return null;
+    }
+    const colCodigo     = findCatCol(['cdigo', 'codigo', 'code']) || 7;
+    const colCategoria  = findCatCol(['categora', 'categoria', 'category']) || 8;
+    const colProducto   = findCatCol(['producto__tamao', 'producto', 'product']) || 9;
+    const colDesc       = findCatCol(['descripcin_y_medidas', 'descripcion', 'description']) || 10;
+    const colPVP        = findCatCol(['precio_minorista_pvp', 'precio_minorista', 'pvp']) || 12;
+    const colP10        = findCatCol(['x_10_u__15', 'x_10_u', 'p10']) || 13;
+    const colP30        = findCatCol(['mayorista_x20__30', 'mayorista', 'p30']) || 14;
+    const colStock      = findCatCol(['stock']) || 15;
+    const colActivo     = findCatCol(['activo', 'active']) || 16;
+    const colP3         = findCatCol(['x_3_u__5', 'x_3_u', 'p3']) || 17;
+    const colP5         = findCatCol(['x_5_u__8', 'x_5_u', 'p5']) || 18;
+    const colP7         = findCatCol(['x_7_u__11', 'x_7_u', 'p7']) || 19;
+    const colP9         = findCatCol(['x_9_u__13', 'x_9_u', 'p9']) || 20;
+    const colP15        = findCatCol(['x_15_u__22', 'x_15_u', 'p15']) || 21;
+    const colFoto2      = findCatCol(['foto_url_2']) || null;
+    const colFoto3      = findCatCol(['foto_url_3']) || null;
+    const colFoto4      = findCatCol(['foto_url_4']) || null;
+    const colFoto5      = findCatCol(['foto_url_5']) || null;
+    const colFoto6      = findCatCol(['foto_url_6']) || null;
+
+    function colLetter(n) {
+      var s = '';
+      while (n > 0) {
+        var r = (n - 1) % 26;
+        s = String.fromCharCode(65 + r) + s;
+        n = Math.floor((n - 1) / 26);
+      }
+      return s;
+    }
+
+    // TODAS las filas del catálogo quedan vinculadas por fórmula
     for (let r = 3; r < finProductos; r++) {
-      const cod = String(catRows[r][1] || '').trim();
-      const nombreFila = String(catRows[r][3] || '').trim().toLowerCase();
+      const cod = String(catRows[r][colCodigo - 1] || '').trim();
+      const nombreFila = String(catRows[r][colProducto - 1] || '').trim().toLowerCase();
       const filaExcel = r + 1;
       if (cod) codigosEnCatalogo[cod] = true;
       const fotoFila = cod
         ? (imagenesCeldas.fotos[cod] || fotosPrevias[cod] || fotosPreviasPorNombre[nombreFila] || '')
         : '';
-      const tieneEscalaExtra = catLastCol >= 16;
+
+      const f = (col) => col ? `='Catálogo Visual'!${colLetter(col)}${filaExcel}` : '';
+
       todasPrecios.push([
-        `='Catálogo Visual'!B${filaExcel}`,
-        `='Catálogo Visual'!C${filaExcel}`,
+        f(colCodigo),
+        f(colCategoria),
         etiquetasBase[cod] || '',
-        `='Catálogo Visual'!D${filaExcel}`,
-        `='Catálogo Visual'!E${filaExcel}`,
-        `='Catálogo Visual'!G${filaExcel}`,
-        `='Catálogo Visual'!H${filaExcel}`,
-        `='Catálogo Visual'!I${filaExcel}`,
+        f(colProducto),
+        f(colDesc),
+        f(colPVP),
+        f(colP10),
+        f(colP30),
         'SI',
-        `='Catálogo Visual'!J${filaExcel}`,
+        f(colStock),
         fotoFila,
-        `='Catálogo Visual'!K${filaExcel}`,
-        tieneEscalaExtra ? `='Catálogo Visual'!L${filaExcel}` : '',
-        tieneEscalaExtra ? `='Catálogo Visual'!M${filaExcel}` : '',
-        tieneEscalaExtra ? `='Catálogo Visual'!N${filaExcel}` : '',
-        tieneEscalaExtra ? `='Catálogo Visual'!O${filaExcel}` : '',
-        tieneEscalaExtra ? `='Catálogo Visual'!P${filaExcel}` : '',
+        f(colActivo),
+        f(colP3),
+        f(colP5),
+        f(colP7),
+        f(colP9),
+        f(colP15),
+        colFoto2 ? f(colFoto2) : '',
+        colFoto3 ? f(colFoto3) : '',
+        colFoto4 ? f(colFoto4) : '',
+        colFoto5 ? f(colFoto5) : '',
+        colFoto6 ? f(colFoto6) : '',
       ]);
     }
 

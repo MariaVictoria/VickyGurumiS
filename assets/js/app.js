@@ -1092,8 +1092,12 @@
       if (remoteData.catalogo.length > 0) {
         const mergedCatalogo = remoteData.catalogo.map((it) => {
           const fotoRemota = String(it.fotoUrl || '').trim();
+          const fotosRemotas = Array.isArray(it.fotoUrls) ? it.fotoUrls : [];
           if (!fotoRemota && localFotoByCode[it.codigo]) {
-            return Object.assign({}, it, { fotoUrl: localFotoByCode[it.codigo] });
+            return Object.assign({}, it, {
+              fotoUrl: localFotoByCode[it.codigo],
+              fotoUrls: fotosRemotas.length ? fotosRemotas : [localFotoByCode[it.codigo]],
+            });
           }
           return it;
         });
