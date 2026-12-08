@@ -43,7 +43,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
   <script src="https://unpkg.com/lucide@latest"></script>
-  <link rel="stylesheet" href="assets/css/mascotas.css?v=14">
+  <link rel="stylesheet" href="assets/css/mascotas.css?v=15">
 </head>
 
 <body>
@@ -90,6 +90,10 @@
       </div>
       <h1>Accesorios &amp; Pelotas de Trapillo</h1>
       <p>Juguetes y mordillos tejidos a mano: suaves, resistentes y seguros para perros y gatos. Elegí el tamaño ideal y sumá descuento automático por cantidad.</p>
+      <div id="demoraNoticeBar" class="production-notice">
+        <i data-lucide="clock" class="icon-rose-sm"></i>
+        <span>Elaboración artesanal a pedido: demora estimada actual de <strong id="demoraDiasLabel">7 días hábiles</strong> (mínimo 7 días hábiles) una vez abonado e impactado el pago.</span>
+      </div>
     </section>
 
     <div id="catalogoState" class="catalog-state" aria-live="polite">
@@ -109,13 +113,15 @@
     <div id="catalogoDinamico"></div>
 
     <section id="packsSection" class="packs-block" aria-labelledby="packsTitulo" hidden>
-      <div class="section-title">
-        <h3 id="packsTitulo">
-          <i data-lucide="package" class="icon-rose"></i> Packs Sugeridos en 1 Clic
-        </h3>
-        <span>Precargalos directo en tu carrito con descuento mayorista</span>
+      <div id="packsFijosWrap">
+        <div class="section-title">
+          <h3 id="packsTitulo">
+            <i data-lucide="package" class="icon-rose"></i> Packs Sugeridos en 1 Clic
+          </h3>
+          <span>Precargalos directo en tu carrito con descuento mayorista</span>
+        </div>
+        <div id="packsDinamicos" class="packs-section"></div>
       </div>
-      <div id="packsDinamicos" class="packs-section"></div>
 
       <article id="packRandomBox" class="pack-random-card">
         <div class="pack-random-head">
@@ -158,6 +164,25 @@
           </div>
         </div>
       </article>
+
+      <div id="packsRandomSection" class="packs-random-winners" hidden>
+        <div class="section-title">
+          <h3>
+            <i data-lucide="award" class="icon-rose"></i> 🏆 Packs ganadores de ruletas de otros clientes
+          </h3>
+          <span>Elegí un mix ya armado por otros clientes y sumalo a tu carrito</span>
+        </div>
+        <div id="packsRandomFilters" class="catalog-filters packs-random-filters" role="group" aria-label="Ordenar packs ganadores">
+          <span class="filters-label">Ordenar packs:</span>
+          <button type="button" class="filter-pill is-active" data-pack-sort="recientes">Novedades / Recientes</button>
+          <button type="button" class="filter-pill" data-pack-sort="precio_asc">Menor precio</button>
+          <button type="button" class="filter-pill" data-pack-sort="precio_desc">Mayor precio</button>
+          <button type="button" class="filter-pill" data-pack-sort="unidades_asc">Menos unidades</button>
+          <button type="button" class="filter-pill" data-pack-sort="unidades_desc">Más unidades</button>
+          <button type="button" class="filter-pill" data-pack-sort="fecha_asc">Fecha (más antiguos)</button>
+        </div>
+        <div id="packsRandomDinamicos" class="packs-section"></div>
+      </div>
     </section>
 
     <div id="cartBar" class="cart-bar" hidden>
@@ -304,13 +329,22 @@
         </div>
 
         <div class="input-group">
-          <label for="contacto">WhatsApp o Teléfono de Contacto *</label>
-          <input id="contacto" name="contacto" type="text" required placeholder="Ej: 351 218 2548">
+          <label for="contacto">Tu WhatsApp (para enviarte el link de pago) *</label>
+          <input id="contacto" name="contacto" type="tel" required placeholder="Ej: 351 218 2548">
+        </div>
+
+        <div class="input-group">
+          <label for="clienteEmail">Tu Email (te enviamos copia del pedido) *</label>
+          <input id="clienteEmail" name="email" type="email" required placeholder="Ej: sofia@gmail.com">
         </div>
 
         <div class="input-group">
           <label for="otrosProductos">Preferencias de Colores o Notas (Opcional)</label>
           <textarea id="otrosProductos" name="otrosProductos" rows="2" placeholder="Ej: Tonos neutros o pasteles, zona de envío, horario preferido..."></textarea>
+        </div>
+
+        <div id="checkoutDelayNotice" class="checkout-payment-notice">
+          <strong>💳 Cómo confirmamos tu pedido:</strong> te enviamos copia a tu email y al nuestro, y al tocar el botón se abre WhatsApp para que nos reenvíes el resumen (sin costo). Por ahí te pasamos el <strong>link de pago</strong>: una vez abonado e impactado el pago comenzamos a prepararlo con demora estimada de <strong id="checkoutDelayDays">7 días hábiles</strong> (mínimo 7 días hábiles).
         </div>
 
         <input type="text" id="websiteHp" name="website" autocomplete="off" tabindex="-1" aria-hidden="true" class="hp-field">
@@ -319,18 +353,19 @@
 
         <button id="submitBtn" type="submit" class="btn-checkout btn-checkout-full">
           <i data-lucide="send" class="icon-sm"></i>
-          <span>Confirmar y Enviar por WhatsApp</span>
+          <span>Confirmar y Preparar WhatsApp</span>
         </button>
       </form>
 
       <div id="successScreen" class="success-panel" hidden>
         <h4 id="successTitle">✅ ¡Pedido registrado con éxito!</h4>
-        <p id="successLead" class="success-lead">Revisá el resumen y envialo por WhatsApp para coordinar la entrega.</p>
+        <p id="successLead" class="success-lead">Revisá el resumen y reenvialo por WhatsApp para que te pasemos el link de pago.</p>
+        <p id="successEmailNote" class="success-email-note" hidden></p>
         <pre id="orderReceipt" class="order-receipt"></pre>
         <div class="success-actions">
           <a id="whatsappOrderBtn" href="#" target="_blank" rel="noopener" class="btn-checkout btn-checkout-full">
             <i data-lucide="message-circle" class="icon-sm"></i>
-            <span>Enviar Pedido por WhatsApp</span>
+            <span>Reenviar Pedido por WhatsApp (Gratis)</span>
           </a>
           <div class="success-secondary-row">
             <button id="copyOrderBtn" type="button" class="btn-outline">📋 Copiar resumen</button>
@@ -359,7 +394,7 @@
     </div>
   </div>
 
-  <script src="assets/js/app.js?v=14"></script>
+  <script src="assets/js/app.js?v=15"></script>
 </body>
 
 </html>

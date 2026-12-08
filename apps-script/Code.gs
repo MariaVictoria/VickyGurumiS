@@ -30,6 +30,9 @@ const PACKS_SHEET_NAME = 'Packs Web';
 const STOCK_MAESTRO_SHEET_NAME = 'Stock_Maestro';
 const MATERIA_PRIMA_SHEET_NAME = 'Materia_Prima';
 const FOTOS_CLIENTES_SHEET_NAME = 'Fotos_Clientes';
+const CONFIG_TIENDA_SHEET_NAME = 'Config_Tienda';
+const MIN_DEMORA_DIAS_HABILES = 7;
+const DEFAULT_TIENDA_EMAIL = 'victoriacursos2022@gmail.com';
 
 const DRIVE_DB_FOLDER_NAME = 'VickyGurumiS_BaseDatos';
 const DRIVE_FOTOS_FOLDER_NAME = 'fotos_catalogo';
@@ -234,6 +237,155 @@ function guardarEnDriveDB_(registro) {
   };
 }
 
+function obtenerOCrearHojaConfigTienda_(ss) {
+  let hoja = ss.getSheetByName(CONFIG_TIENDA_SHEET_NAME);
+  const colsEsperadas = ['clave', 'valor', 'descripcion'];
+  if (!hoja) {
+    hoja = ss.insertSheet(CONFIG_TIENDA_SHEET_NAME);
+    const iniciales = [
+      colsEsperadas,
+      ['demora_dias_habiles', MIN_DEMORA_DIAS_HABILES, 'Demora actual de elaboración en días hábiles (mínimo 7). Cambiá este número para actualizar toda la web y los emails.'],
+      ['email_tienda', DEFAULT_TIENDA_EMAIL, 'Email donde llegan las copias de todos los pedidos web.'],
+      ['mensaje_demora', 'Se comienza a preparar una vez abonado e impactado el pago.', 'Aclaración complementaria de demora y pago.'],
+    ];
+    hoja.getRange(1, 1, iniciales.length, colsEsperadas.length).setValues(iniciales);
+    hoja.setFrozenRows(1);
+  }
+  return hoja;
+}
+
+function leerConfigTienda_(ss) {
+  const hoja = obtenerOCrearHojaConfigTienda_(ss);
+  const lastRow = hoja.getLastRow();
+  const cfgMap = {};
+  if (lastRow >= 2) {
+    const vals = hoja.getRange(2, 1, lastRow - 1, Math.min(3, Math.max(2, hoja.getLastColumn()))).getValues();
+    for (let i = 0; i < vals.length; i++) {
+      const k = String(vals[i][0] || '').trim().toLowerCase();
+      if (k) cfgMap[k] = vals[i][1];
+    }
+  }
+  const demoraRaw = Math.floor(parsearNumero_(cfgMap.demora_dias_habiles) || MIN_DEMORA_DIAS_HABILES);
+  const demoraDiasHabiles = Math.max(MIN_DEMORA_DIAS_HABILES, demoraRaw);
+  const emailTienda = String(cfgMap.email_tienda || DEFAULT_TIENDA_EMAIL).trim();
+  const mensajeDemora = String(
+    cfgMap.mensaje_demora || 'Se comienza a preparar una vez abonado e impactado el pago.'
+  ).trim();
+  return {
+    demoraDiasHabiles: demoraDiasHabiles,
+    emailTienda: /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(emailTienda) ? emailTienda : DEFAULT_TIENDA_EMAIL,
+    mensajeDemora: mensajeDemora,
+  };
+}
+
+function enviarEmailsPedido_(registro, detalleItems, configTienda) {
+  const resultado = { clienteEnviado: false, tiendaEnviado: false, error: null };
+  if (typeof MailApp === 'undefined' || !MailApp || typeof MailApp.sendEmail !== 'function') {
+    return resultado;
+  }
+  try {
+    const demora = configTienda ? configTienda.demoraDiasHabiles : MIN_DEMORA_DIAS_HABILES;
+    const msgDemora = configTienda && configTienda.mensajeDemora
+      ? configTienda.mensajeDemora
+      : 'Se comienza a preparar una vez abonado e impactado el pago.';
+    const lineasProd = (detalleItems || []).map(function (it) {
+      return '• ' + it.cantidad + 'x ' + it.nombre + ': $' + Math.round(it.subtotal).toLocaleString('es-AR');
+    });
+    const totalFmt = '$' + Math.round(Number(registro.totalEstimado) || 0).toLocaleString('es-AR');
+
+    const textoCliente = [
+      '¡Hola ' + registro.cliente + '!',
+      '',
+      'Recibimos tu pedido #' + registro.pedidoId + ' en Vicky GurumiS 🐾',
+      '',
+      'RESUMEN DEL PEDIDO:',
+      lineasProd.length ? lineasProd.join('\n') : ('• ' + registro.tipoCombo),
+      '• Modalidad: ' + registro.tipoCombo,
+      registro.adicionalesTexto && registro.adicionalesTexto !== 'Ninguno' ? ('• Notas: ' + registro.adicionalesTexto) : '',
+      '• Total estimado: ' + totalFmt,
+      '',
+      'CÓMO SEGUIR CON EL PAGO Y DEMORA:',
+      '1) Reenvianos este pedido por WhatsApp (es gratis desde la web) y te pasamos el link de pago.',
+      '2) ' + msgDemora,
+      '3) Demora estimada de elaboración: ' + demora + ' días hábiles (mínimo 7 días hábiles desde acreditado el pago).',
+      '',
+      '¡Gracias por elegir tejidos artesanales hechos con amor! 💕',
+      'Vicky GurumiS',
+    ].filter(function (l) { return l !== ''; }).join('\n');
+
+    const esc = function (s) {
+      return String(s == null ? '' : s)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    };
+    const itemsHtml = (detalleItems || []).map(function (it) {
+      return '<li><strong>' + it.cantidad + 'x ' + esc(it.nombre) + '</strong> — $' + Math.round(it.subtotal).toLocaleString('es-AR') + '</li>';
+    }).join('');
+    const htmlCliente =
+      '<div style="font-family:Arial,sans-serif;color:#27211E;max-width:560px;line-height:1.5;">' +
+        '<h2 style="color:#D05F74;margin-bottom:4px;">¡Gracias por tu pedido, ' + esc(registro.cliente) + '!</h2>' +
+        '<p style="margin-top:0;color:#6B625B;">Pedido <strong>#' + esc(registro.pedidoId) + '</strong> registrado en Vicky GurumiS.</p>' +
+        '<ul>' + (itemsHtml || ('<li>' + esc(registro.tipoCombo) + '</li>')) + '</ul>' +
+        '<p><strong>Total estimado:</strong> ' + esc(totalFmt) + '</p>' +
+        '<div style="background:#EBF4F0;border:1px solid #C5DDD1;border-radius:10px;padding:12px 14px;margin:14px 0;">' +
+          '<p style="margin:0 0 6px;"><strong>💳 Link de pago y preparación:</strong> Reenvianos el pedido por WhatsApp para recibir tu link de pago. ' + esc(msgDemora) + '</p>' +
+          '<p style="margin:0;"><strong>⏳ Demora estimada:</strong> ' + demora + ' días hábiles (mínimo 7 días hábiles).</p>' +
+        '</div>' +
+      '</div>';
+
+    if (registro.email && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(registro.email)) {
+      try {
+        MailApp.sendEmail({
+          to: registro.email,
+          subject: '✅ Recibimos tu pedido #' + registro.pedidoId + ' — Vicky GurumiS',
+          body: textoCliente,
+          htmlBody: htmlCliente,
+          replyTo: configTienda && configTienda.emailTienda ? configTienda.emailTienda : undefined,
+        });
+        resultado.clienteEnviado = true;
+      } catch (errC) {
+        resultado.error = errC && errC.message ? errC.message : String(errC);
+      }
+    }
+
+    const emailTienda = configTienda && configTienda.emailTienda ? configTienda.emailTienda : '';
+    if (emailTienda && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(emailTienda)) {
+      const waDigits = String(registro.contacto || '').replace(/\D/g, '');
+      const waClientLink = waDigits.length >= 8 ? ('https://wa.me/' + waDigits) : '';
+      const textoTienda = [
+        '🛒 NUEVO PEDIDO WEB #' + registro.pedidoId,
+        '',
+        '• Cliente: ' + registro.cliente,
+        '• WhatsApp / Tel: ' + registro.contacto + (waClientLink ? (' (' + waClientLink + ')') : ''),
+        '• Email cliente: ' + (registro.email || 'No informado'),
+        '• Modalidad: ' + registro.tipoCombo,
+        registro.adicionalesTexto && registro.adicionalesTexto !== 'Ninguno' ? ('• Notas: ' + registro.adicionalesTexto) : '',
+        '',
+        'DETALLE:',
+        lineasProd.length ? lineasProd.join('\n') : ('• ' + registro.tipoCombo),
+        '• TOTAL ESTIMADO: ' + totalFmt,
+        '• Demora informada al cliente: ' + demora + ' días hábiles (mínimo 7 días hábiles tras impacto del pago).',
+      ].filter(function (l) { return l !== ''; }).join('\n');
+
+      try {
+        MailApp.sendEmail({
+          to: emailTienda,
+          subject: '🛒 Nuevo pedido #' + registro.pedidoId + ' — ' + registro.cliente + ' (' + totalFmt + ')',
+          body: textoTienda,
+          replyTo: registro.email || undefined,
+        });
+        resultado.tiendaEnviado = true;
+      } catch (errT) {
+        resultado.error = (resultado.error ? resultado.error + ' | ' : '') + (errT && errT.message ? errT.message : String(errT));
+      }
+    }
+  } catch (errGlobalMail) {
+    resultado.error = errGlobalMail && errGlobalMail.message ? errGlobalMail.message : String(errGlobalMail);
+  }
+  return resultado;
+}
+
 function guardarPedido(datos) {
   if (!datos || typeof datos !== 'object') {
     throw new Error('Payload de pedido inválido.');
@@ -257,8 +409,11 @@ function guardarPedido(datos) {
     const origen = String(datos.origen || 'trapillo_mayorista').trim();
     const cliente = String(datos.cliente || 'Sin Nombre').trim();
     const contacto = String(datos.contacto || 'Sin Contacto').trim();
+    const emailCliente = String(datos.email || '').trim().slice(0, 120);
     const tipoCombo = String(datos.tipoCombo || (origen === 'vicky_gurumis' ? 'Vicky GurumiS' : 'Mezcla Libre')).trim();
     const adicionalesNota = String(datos.adicionalesTexto || '').trim();
+    const configTienda = leerConfigTienda_(ss);
+    const detalleItemsEmail = [];
     const MAX_PER_ITEM = 50;
     const MAX_TOTAL_ORDER = 100;
 
@@ -313,7 +468,10 @@ function guardarPedido(datos) {
       const esEmail = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(contacto);
       const esTelefono = digitosContacto.length >= 8 && digitosContacto.length <= 15;
       if (!esEmail && !esTelefono) {
-        return { result: 'error', error: 'Ingresá un WhatsApp (8 a 15 dígitos) o un email válido.' };
+        return { result: 'error', error: 'Ingresá un WhatsApp válido (8 a 15 dígitos) para enviarte el link de pago.' };
+      }
+      if (emailCliente && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(emailCliente)) {
+        return { result: 'error', error: 'Ingresá un email válido para enviarte la copia del pedido.' };
       }
 
       let totalItems = 0;
@@ -388,6 +546,7 @@ function guardarPedido(datos) {
         const unit = item.aplicaDescuento ? item[tierKey] : item.base;
         const subtotal = cant * unit;
         totalRecalculado += subtotal;
+        detalleItemsEmail.push({ codigo: cod, nombre: item.nombre, cantidad: cant, subtotal: subtotal });
         if (cod !== 'P' && cod !== 'M' && cod !== 'G' && cod !== 'GG') {
           montoAdicionalReal += subtotal;
           listaExtrasReales.push(cant + 'x ' + item.nombre);
@@ -490,6 +649,8 @@ function guardarPedido(datos) {
       origen: origen,
       cliente: cliente,
       contacto: contacto,
+      email: emailCliente,
+      demoraDiasHabiles: configTienda.demoraDiasHabiles,
       tipoCombo: tipoCombo,
       cantP: cantP,
       cantM: cantM,
@@ -539,6 +700,10 @@ function guardarPedido(datos) {
       driveInfo = { error: driveErr.message || String(driveErr) };
     }
 
+    const emailStatus = origen !== 'vicky_gurumis'
+      ? enviarEmailsPedido_(registro, detalleItemsEmail, configTienda)
+      : { clienteEnviado: false, tiendaEnviado: false, error: null };
+
     const detalleActualizado = origen !== 'vicky_gurumis' ? leerPreciosDetalle_(ss) : null;
     invalidarCacheCatalogo_();
     return {
@@ -550,6 +715,9 @@ function guardarPedido(datos) {
       driveOk: Boolean(driveInfo && !driveInfo.error),
       driveFolder: driveInfo && driveInfo.folderName ? driveInfo.folderName : DRIVE_DB_FOLDER_NAME,
       driveError: driveInfo && driveInfo.error ? driveInfo.error : null,
+      emailClienteEnviado: emailStatus.clienteEnviado,
+      emailTiendaEnviado: emailStatus.tiendaEnviado,
+      demoraDiasHabiles: configTienda.demoraDiasHabiles,
       catalogo: detalleActualizado ? detalleActualizado.catalogo : null,
       packs: origen !== 'vicky_gurumis' ? leerPacksActivos_(ss) : null,
       precios: detalleActualizado ? detalleActualizado.objeto : null,
@@ -841,6 +1009,20 @@ function leerPacksActivos_(ss) {
     }
     if (Object.keys(items).length === 0) continue;
 
+    let totalUnidades = 0;
+    const itemKeys = Object.keys(items);
+    for (let kIdx = 0; kIdx < itemKeys.length; kIdx++) {
+      totalUnidades += Number(items[itemKeys[kIdx]]) || 0;
+    }
+    const esRandom = codigo.indexOf('pack_random_') === 0;
+    let fechaCreacion = cols.fecha ? String(row[cols.fecha - 1] || '').trim() : '';
+    if (!fechaCreacion) {
+      const mFecha = /^pack_random_(\d{4})(\d{2})(\d{2})_/.exec(codigo);
+      if (mFecha) {
+        fechaCreacion = mFecha[1] + '-' + mFecha[2] + '-' + mFecha[3];
+      }
+    }
+
     const precioFijoRaw = cols.precio_fijo ? parsearNumero_(row[cols.precio_fijo - 1]) : 0;
     packs.push({
       codigo: codigo || ('pack_' + (i + 1)),
@@ -848,6 +1030,10 @@ function leerPacksActivos_(ss) {
       etiqueta: cols.etiqueta ? String(row[cols.etiqueta - 1] || '').trim() : '',
       descripcion: cols.descripcion ? String(row[cols.descripcion - 1] || '').trim() : '',
       items: items,
+      totalUnidades: totalUnidades,
+      esRandom: esRandom,
+      fechaCreacion: fechaCreacion,
+      ordenOriginal: i,
       precioFijo: precioFijoRaw > 0 ? precioFijoRaw : null,
     });
   }
@@ -1477,8 +1663,11 @@ function sincronizarPreciosConExcel() {
 }
 
 function autorizarPermisosFotos() {
-  // Fuerza la solicitud explícita del scope script.external_request fuera de try/catch
+  // Fuerza la solicitud explícita de permisos externos y envío de emails fuera de try/catch
   UrlFetchApp.fetch('https://www.google.com/generate_204', { muteHttpExceptions: true });
+  if (typeof MailApp !== 'undefined' && MailApp && typeof MailApp.getRemainingDailyQuota === 'function') {
+    MailApp.getRemainingDailyQuota();
+  }
   const resumen = probarConexionYCrearDB();
   resumen.autoSync = instalarSincronizacionAutomatica();
   Logger.log('autoSync=' + JSON.stringify(resumen.autoSync));
@@ -1488,6 +1677,7 @@ function autorizarPermisosFotos() {
 function probarConexionYCrearDB() {
   const ss = abrirSpreadsheet_();
   const hoja = obtenerHojaMayorista_(ss);
+  const configTienda = leerConfigTienda_(ss);
   const sync = sincronizarFormulasPreciosYPacks_(ss);
   obtenerOCrearHoja_(ss, DB_LOG_SHEET_NAME, [
     'pedido_id',
@@ -1528,6 +1718,7 @@ function probarConexionYCrearDB() {
     productosActivos: detalle.catalogo.length,
     packsActivos: packs.length,
     alertaPocosPacks: packs.length < 5,
+    demoraDiasHabiles: configTienda.demoraDiasHabiles,
     resumenPrecios: resumenPrecios,
     resumenPacks: resumenPacks,
     filasVinculadasPreciosWeb: sync ? sync.filasPrecios : null,
@@ -2353,6 +2544,7 @@ function doGet() {
     const detalle = leerPreciosDetalle_(ss);
     const packs = leerPacksActivos_(ss);
     const fotosClientes = leerFotosClientesAprobadas_(ss);
+    const cfg = leerConfigTienda_(ss);
     const jsonStr = JSON.stringify({
       status: 'ok',
       mensaje: 'API Vicky GurumiS & Trapillo activa. Usar POST para registrar pedidos.',
@@ -2364,6 +2556,10 @@ function doGet() {
       packs: packs,
       alertaPocosPacks: packs.length < 5,
       fotosClientes: fotosClientes,
+      configTienda: {
+        demoraDiasHabiles: cfg.demoraDiasHabiles,
+        mensajeDemora: cfg.mensajeDemora,
+      },
       precios: detalle.objeto,
     });
 
