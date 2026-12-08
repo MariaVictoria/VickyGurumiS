@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Vicky GurumiS — Detalles navideños sutiles (nieve + música navideña)
+   Vicky GurumiS — Detalles navideños sutiles (nieve + MP3 suave opcional)
    Activos únicamente cuando <body> tiene la clase "theme-navidad".
    Para quitar el tema en enero: eliminar class="theme-navidad" del <body>.
    ========================================================================== */
@@ -96,119 +96,73 @@
     if (!btn) return;
 
     const MP3_PATH = 'assets/audio/navidad.mp3';
-    // Melodía suave estilo cajita musical (Jingle Bells fragmento) como respaldo si aún no hay MP3
-    const MELODY = [
-      [659.25, 0.28], [659.25, 0.28], [659.25, 0.56],
-      [659.25, 0.28], [659.25, 0.28], [659.25, 0.56],
-      [659.25, 0.28], [783.99, 0.28], [523.25, 0.36], [587.33, 0.2], [659.25, 0.85],
-      [698.46, 0.28], [698.46, 0.28], [698.46, 0.36], [698.46, 0.2],
-      [698.46, 0.28], [659.25, 0.28], [659.25, 0.28], [659.25, 0.28],
-      [659.25, 0.28], [587.33, 0.28], [587.33, 0.28], [659.25, 0.28], [587.33, 0.52], [783.99, 0.85],
-    ];
+    const audioEl = new Audio(MP3_PATH);
+    audioEl.loop = true;
+    audioEl.volume = 0.18;
+    audioEl.preload = 'metadata';
 
+    let userMuted = false;
     let isPlaying = false;
-    let audioEl = null;
-    let audioCtx = null;
-    let noteTimer = null;
-    let noteIdx = 0;
+    let mp3Available = false;
+
+    btn.hidden = true;
 
     function updateBtnState() {
-      btn.classList.toggle('is-playing', isPlaying);
-      btn.setAttribute('aria-pressed', isPlaying ? 'true' : 'false');
-      btn.textContent = isPlaying ? '🔊 Pausar música' : '🎄 Música navideña';
-    }
-
-    function stopAudio() {
-      isPlaying = false;
-      if (noteTimer) {
-        clearTimeout(noteTimer);
-        noteTimer = null;
-      }
-      if (audioEl) {
-        try {
-          audioEl.pause();
-          audioEl.currentTime = 0;
-        } catch (_) {
-          // Ignorar error de pausa
-        }
-      }
-      if (audioCtx && audioCtx.state === 'running') {
-        try {
-          audioCtx.suspend();
-        } catch (_) {
-          // Ignorar
-        }
-      }
-      updateBtnState();
-    }
-
-    function playNextNote() {
-      if (!isPlaying || !audioCtx) return;
-      const item = MELODY[noteIdx % MELODY.length];
-      noteIdx += 1;
-      const freq = item[0];
-      const dur = item[1];
-      const now = audioCtx.currentTime;
-
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(freq, now);
-
-      gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.exponentialRampToValueAtTime(0.045, now + 0.03);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + Math.max(0.14, dur * 0.92));
-
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start(now);
-      osc.stop(now + dur);
-
-      noteTimer = setTimeout(playNextNote, Math.round(dur * 1000));
-    }
-
-    function startMusicBoxFallback() {
-      const Ctx = window.AudioContext || window.webkitAudioContext;
-      if (!Ctx) {
-        stopAudio();
+      if (!mp3Available) {
+        btn.hidden = true;
         return;
       }
-      if (!audioCtx) {
-        audioCtx = new Ctx();
-      }
-      if (audioCtx.state === 'suspended') {
-        audioCtx.resume();
-      }
-      noteIdx = 0;
-      isPlaying = true;
-      updateBtnState();
-      playNextNote();
+      btn.hidden = false;
+      btn.classList.toggle('is-playing', isPlaying);
+      btn.setAttribute('aria-pressed', isPlaying ? 'true' : 'false');
+      btn.textContent = isPlaying ? '🔊 Silenciar música' : '🔇 Activar música';
     }
 
-    async function startAudio() {
-      isPlaying = true;
-      updateBtnState();
-
+    async function tryStartAudio() {
+      if (!mp3Available || userMuted || isPlaying) return;
       try {
-        if (!audioEl) {
-          audioEl = new Audio(MP3_PATH);
-          audioEl.loop = true;
-          audioEl.volume = 0.28;
-          audioEl.preload = 'none';
-        }
         await audioEl.play();
+        isPlaying = true;
+        updateBtnState();
       } catch (_) {
-        audioEl = null;
-        startMusicBoxFallback();
+        // Navegador bloquea autoplay hasta el primer toque o clic del visitante
       }
     }
 
-    btn.addEventListener('click', () => {
+    function onFirstInteraction() {
+      tryStartAudio();
+    }
+
+    audioEl.addEventListener('canplaythrough', () => {
+      if (mp3Available) return;
+      mp3Available = true;
+      updateBtnState();
+      tryStartAudio();
+      document.addEventListener('pointerdown', onFirstInteraction, { once: true });
+      document.addEventListener('keydown', onFirstInteraction, { once: true });
+    }, { once: true });
+
+    audioEl.addEventListener('error', () => {
+      mp3Available = false;
+      isPlaying = false;
+      btn.hidden = true;
+    }, { once: true });
+
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!mp3Available) return;
       if (isPlaying) {
-        stopAudio();
+        userMuted = true;
+        audioEl.pause();
+        isPlaying = false;
       } else {
-        startAudio();
+        userMuted = false;
+        audioEl.play().then(() => {
+          isPlaying = true;
+          updateBtnState();
+        }).catch(() => {});
       }
+      updateBtnState();
     });
   }
 

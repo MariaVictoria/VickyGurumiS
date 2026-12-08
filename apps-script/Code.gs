@@ -75,13 +75,43 @@ function redondearArriba100_(valor) {
   return Math.ceil(Math.round(n * 100) / 10000) * 100;
 }
 
-function obtenerTramoDescuento_(cantConDesc) {
-  for (let i = 0; i < TRAMOS_DESCUENTO.length; i++) {
-    if (cantConDesc >= TRAMOS_DESCUENTO[i].min) {
-      return TRAMOS_DESCUENTO[i];
+function obtenerTramoDescuento_(cantConDesc, tramos) {
+  const lista = (Array.isArray(tramos) && tramos.length) ? tramos : TRAMOS_DESCUENTO;
+  for (let i = 0; i < lista.length; i++) {
+    if (cantConDesc >= lista[i].min) {
+      return lista[i];
     }
   }
   return { min: 1, pct: 0, key: 'base' };
+}
+
+function leerEscalasDescuento_(ss) {
+  const keysOrdenadas = ['off5', 'off8', 'off11', 'off13', 'off15', 'off22', 'off30'];
+  try {
+    const hojaCalc = ss ? ss.getSheetByName('Calculadora de Precios') : null;
+    if (!hojaCalc || hojaCalc.getLastRow() < 22) {
+      return TRAMOS_DESCUENTO.slice();
+    }
+    const vals = hojaCalc.getRange(16, 13, 7, 2).getValues();
+    const salida = [];
+    for (let i = 0; i < vals.length; i++) {
+      const minCant = Math.floor(parsearNumero_(vals[i][0]));
+      const rawPct = parsearNumero_(vals[i][1]);
+      const pctInt = rawPct > 0 && rawPct <= 1 ? Math.round(rawPct * 100) : Math.round(rawPct);
+      if (minCant > 0 && pctInt > 0) {
+        salida.push({
+          min: minCant,
+          pct: pctInt,
+          key: keysOrdenadas[i] || ('off' + pctInt),
+        });
+      }
+    }
+    if (!salida.length) return TRAMOS_DESCUENTO.slice();
+    salida.sort(function (a, b) { return b.min - a.min; });
+    return salida;
+  } catch (_) {
+    return TRAMOS_DESCUENTO.slice();
+  }
 }
 
 function jsonResponse_(payload) {
@@ -651,8 +681,9 @@ function guardarPedido(datos) {
         if (item.aplicaDescuento) totalConDescuento += cant;
       }
 
-      // Recalcular totales reales del lado del servidor con los precios actuales de Precios Web (escala 3..20+ u.)
-      const tier = obtenerTramoDescuento_(totalConDescuento);
+      // Recalcular totales reales del lado del servidor con los precios actuales de Precios Web y escala de Calculadora
+      const escalasActivas = leerEscalasDescuento_(ss);
+      const tier = obtenerTramoDescuento_(totalConDescuento, escalasActivas);
       tierPedido = tier;
       const tierKey = tier.key;
       let totalRecalculado = 0;
@@ -1095,10 +1126,11 @@ function obtenerOCrearHojaPacks_(ss) {
   const colsEsperadas = ['codigo', 'titulo', 'etiqueta', 'descripcion', 'items', 'precio_fijo', 'activo'];
   if (!hoja) {
     hoja = ss.insertSheet(PACKS_SHEET_NAME);
+    const maxPctLabel = (leerEscalasDescuento_(ss)[0] || { pct: 30 }).pct + '% OFF aplicado';
     const filasIniciales = [
       colsEsperadas,
-      ['pack_surtido', 'Pack Surtido (x20)', '30% OFF aplicado', 'Equilibrado para regalar, compartir o tener variedad: 5 Pequeños + 5 Medianos + 5 Grandes + 5 Gigantes.', 'P:5, M:5, G:5, GG:5', '', 'SI'],
-      ['pack_variado', 'Pack Variado (x20)', '30% OFF aplicado', 'Más juguetes chicos y medianos para el día a día: 8 Pequeños + 6 Medianos + 4 Grandes + 2 Gigantes.', 'P:8, M:6, G:4, GG:2', '', 'SI'],
+      ['pack_surtido', 'Pack Surtido (x20)', maxPctLabel, 'Equilibrado para regalar, compartir o tener variedad: 5 Pequeños + 5 Medianos + 5 Grandes + 5 Gigantes.', 'P:5, M:5, G:5, GG:5', '', 'SI'],
+      ['pack_variado', 'Pack Variado (x20)', maxPctLabel, 'Más juguetes chicos y medianos para el día a día: 8 Pequeños + 6 Medianos + 4 Grandes + 2 Gigantes.', 'P:8, M:6, G:4, GG:2', '', 'SI'],
     ];
     hoja.getRange(1, 1, filasIniciales.length, colsEsperadas.length).setValues(filasIniciales);
     hoja.setFrozenRows(1);
@@ -1728,10 +1760,11 @@ function sincronizarFormulasPreciosYPacks_(ss) {
     }
   }
   if (!filasPacks) {
+    const maxPctSync = (leerEscalasDescuento_(ss)[0] || { pct: 30 }).pct + '% OFF aplicado';
     filasPacks = [
       colsPacks,
-      ['pack_surtido', 'Mix Parejo (x20)', '30% OFF aplicado', '5 de cada tamaño (equilibrado: 5 Pequeños + 5 Medianos + 5 Grandes + 5 Gigantes).', 'P:5, M:5, G:5, GG:5', '', 'SI'],
-      ['pack_variado', 'Mix Comercial (x20)', '30% OFF aplicado', 'Mayor rotación (8 Pequeños + 6 Medianos + 4 Grandes + 2 Gigantes).', 'P:8, M:6, G:4, GG:2', '', 'SI'],
+      ['pack_surtido', 'Mix Parejo (x20)', maxPctSync, '5 de cada tamaño (equilibrado: 5 Pequeños + 5 Medianos + 5 Grandes + 5 Gigantes).', 'P:5, M:5, G:5, GG:5', '', 'SI'],
+      ['pack_variado', 'Mix Comercial (x20)', maxPctSync, 'Mayor rotación (8 Pequeños + 6 Medianos + 4 Grandes + 2 Gigantes).', 'P:8, M:6, G:4, GG:2', '', 'SI'],
     ];
   }
   for (let rIdx = 0; rIdx < packsRandomPrevios.length; rIdx++) {
@@ -2693,6 +2726,7 @@ function doGet() {
     const packs = leerPacksActivos_(ss);
     const fotosClientes = leerFotosClientesAprobadas_(ss);
     const cfg = leerConfigTienda_(ss);
+    const escalasDescuento = leerEscalasDescuento_(ss);
     const jsonStr = JSON.stringify({
       status: 'ok',
       mensaje: 'API Vicky GurumiS & Trapillo activa. Usar POST para registrar pedidos.',
@@ -2708,6 +2742,7 @@ function doGet() {
         demoraDiasHabiles: cfg.demoraDiasHabiles,
         mensajeDemora: cfg.mensajeDemora,
         videoComunidadUrl: cfg.videoComunidadUrl,
+        escalasDescuento: escalasDescuento,
       },
       precios: detalle.objeto,
     });

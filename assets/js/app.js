@@ -228,7 +228,7 @@
     actualizarBannerUltimoPedido();
   }
 
-  const TRAMOS_DESCUENTO = [
+  let tramosDescuento = [
     { min: 20, pct: 30, key: 'off30' },
     { min: 15, pct: 22, key: 'off22' },
     { min: 10, pct: 15, key: 'off15' },
@@ -237,6 +237,23 @@
     { min: 5, pct: 8, key: 'off8' },
     { min: 3, pct: 5, key: 'off5' },
   ];
+
+  function obtenerTramoMaximo() {
+    return tramosDescuento[0] || { min: 20, pct: 30, key: 'off30' };
+  }
+
+  function obtenerTramoMinimo() {
+    return tramosDescuento[tramosDescuento.length - 1] || { min: 3, pct: 5, key: 'off5' };
+  }
+
+  function actualizarTextosPromos() {
+    const topEl = document.getElementById('topPromoText');
+    if (topEl) {
+      const minT = obtenerTramoMinimo();
+      const maxT = obtenerTramoMaximo();
+      topEl.textContent = `¡Super Descuentos automáticos desde ${minT.min} unidades (${minT.pct}% hasta ${maxT.pct}% OFF en ${maxT.min}+ u.)!`;
+    }
+  }
 
   function precioTramoItem(item, tier) {
     const unitBase = Number(item.base) || 0;
@@ -247,19 +264,19 @@
   }
 
   function obtenerTier(totalConDescuento) {
-    for (let i = 0; i < TRAMOS_DESCUENTO.length; i++) {
-      if (totalConDescuento >= TRAMOS_DESCUENTO[i].min) {
-        const prev = i > 0 ? TRAMOS_DESCUENTO[i - 1] : null;
+    for (let i = 0; i < tramosDescuento.length; i++) {
+      if (totalConDescuento >= tramosDescuento[i].min) {
+        const prev = i > 0 ? tramosDescuento[i - 1] : null;
         return {
-          min: TRAMOS_DESCUENTO[i].min,
-          pct: TRAMOS_DESCUENTO[i].pct,
-          key: TRAMOS_DESCUENTO[i].key,
+          min: tramosDescuento[i].min,
+          pct: tramosDescuento[i].pct,
+          key: tramosDescuento[i].key,
           nextMin: prev ? prev.min : null,
           nextPct: prev ? prev.pct : null,
         };
       }
     }
-    const primero = TRAMOS_DESCUENTO[TRAMOS_DESCUENTO.length - 1];
+    const primero = obtenerTramoMinimo();
     return {
       min: 1,
       pct: 0,
@@ -716,8 +733,8 @@
     if (cartCount) cartCount.textContent = String(totalItems);
     if (cartTotal) cartTotal.textContent = formatARS(totalGeneral);
     if (cartTierHint) {
-      if (tier.pct === 30) {
-        cartTierHint.textContent = `30% OFF aplicado · Ahorrás ${formatARS(ahorro)}`;
+      if (!tier.nextMin && tier.pct > 0) {
+        cartTierHint.textContent = `${tier.pct}% OFF aplicado · Ahorrás ${formatARS(ahorro)}`;
       } else if (tier.pct > 0 && tier.nextMin) {
         cartTierHint.textContent = `${tier.pct}% OFF activo · Sumá ${tier.nextMin - totalConDescuento} u. para ${tier.nextPct}% OFF`;
       } else if (totalConDescuento > 0 && tier.nextMin) {
@@ -726,6 +743,8 @@
         cartTierHint.textContent = 'Total Estimado';
       }
     }
+
+    actualizarTextosPromos();
 
     const submitBtn = document.getElementById('submitBtn');
     if (submitBtn) submitBtn.disabled = totalItems === 0;
@@ -877,14 +896,15 @@
     if (savingsVal && info.ahorro > 0) savingsVal.textContent = `−${formatARS(info.ahorro)}`;
 
     if (discountHint) {
-      if (info.tier.pct === 30) {
-        discountHint.textContent = `🎉 ¡30% OFF aplicado! Estás ahorrando ${formatARS(info.ahorro)}.`;
+      const maxT = obtenerTramoMaximo();
+      if (!info.tier.nextMin && info.tier.pct > 0) {
+        discountHint.textContent = `🎉 ¡${info.tier.pct}% OFF aplicado! Estás ahorrando ${formatARS(info.ahorro)}.`;
       } else if (info.tier.pct > 0 && info.tier.nextMin) {
         discountHint.textContent = `✨ ${info.tier.pct}% OFF activo · Sumá ${info.tier.nextMin - info.totalConDescuento} u. para ${info.tier.nextPct}% OFF.`;
       } else if (info.totalConDescuento > 0 && info.tier.nextMin) {
         discountHint.textContent = `Sumá ${info.tier.nextMin - info.totalConDescuento} u. más para activar ${info.tier.nextPct}% OFF.`;
       } else {
-        discountHint.textContent = 'Sumá productos para activar descuentos por cantidad (hasta 30% OFF).';
+        discountHint.textContent = `Sumá productos para activar descuentos por cantidad (hasta ${maxT.pct}% OFF).`;
       }
     }
 
@@ -1085,9 +1105,11 @@
   function describirModalidad(info) {
     const packCoincide = encontrarPackCoincidente();
     if (packCoincide) return packCoincide.titulo;
-    if (info.tier.pct === 30) return 'Surtido 30% OFF (20+ u.)';
+    if (!info.tier.nextMin && info.tier.pct > 0) return `Surtido ${info.tier.pct}% OFF (${info.tier.min}+ u.)`;
     if (info.tier.pct > 0) return `Escala ${info.tier.pct}% OFF (${info.tier.min}+ u.)`;
-    return 'Por unidad (1-2 u.)';
+    const minT = obtenerTramoMinimo();
+    const hastaPorUnidad = Math.max(1, (Number(minT.min) || 3) - 1);
+    return `Por unidad (1-${hastaPorUnidad} u.)`;
   }
 
   function construirResumenMascotas(payload, info, pedidoId, datosPago) {
@@ -2326,6 +2348,19 @@
 
   function aplicarConfigTienda(cfg) {
     if (!cfg || typeof cfg !== 'object') return;
+    if (Array.isArray(cfg.escalasDescuento) && cfg.escalasDescuento.length > 0) {
+      const limpias = cfg.escalasDescuento
+        .map((t) => ({
+          min: Math.max(1, Math.floor(Number(t.min) || 0)),
+          pct: Math.max(1, Math.min(95, Math.round(Number(t.pct) || 0))),
+          key: String(t.key || '').trim() || 'base',
+        }))
+        .filter((t) => t.min > 0 && t.pct > 0)
+        .sort((a, b) => b.min - a.min);
+      if (limpias.length > 0) {
+        tramosDescuento = limpias;
+      }
+    }
     const dias = Math.max(7, Math.floor(Number(cfg.demoraDiasHabiles) || 7));
     configTienda = {
       demoraDiasHabiles: dias,
@@ -2341,6 +2376,7 @@
     if (lblTop) lblTop.textContent = txtDias;
     if (lblSidebar) lblSidebar.textContent = txtDias;
     if (lblModal) lblModal.textContent = txtDias;
+    actualizarTextosPromos();
     renderVideoDestacadoComunidad();
   }
 
@@ -2519,6 +2555,7 @@
     initLightbox();
     wireEvents();
     actualizarBannerUltimoPedido();
+    actualizarTextosPromos();
     actualizarUI();
     cargarCatalogoDesdeSheet();
   });

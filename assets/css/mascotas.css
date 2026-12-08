@@ -2508,6 +2508,10 @@ body.theme-navidad .festive-music-btn {
   display: inline-flex;
 }
 
+body.theme-navidad .festive-music-btn[hidden] {
+  display: none;
+}
+
 .festive-music-btn:hover {
   border-color: var(--accent-sage);
   transform: translateY(-2px);

@@ -48,14 +48,14 @@
     href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap"
     rel="stylesheet">
   <script src="https://unpkg.com/lucide@latest"></script>
-  <link rel="stylesheet" href="assets/css/mascotas.css?v=18">
+  <link rel="stylesheet" href="assets/css/mascotas.css?v=19">
 </head>
 
 <body class="theme-navidad">
 
   <div class="top-promo">
     <i data-lucide="sparkles" class="icon-rose-sm"></i>
-    <span>¡Super Descuentos automáticos desde 3 unidades (5% hasta 40% OFF en 20+ u.)!</span>
+    <span id="topPromoText">¡Super Descuentos automáticos por cantidad!</span>
   </div>
 
   <header class="store-header">
@@ -369,7 +369,7 @@
       </div>
     </div>
     <div id="sidebarDiscountHint" class="cart-sidebar-discount">
-      Sumá productos para activar descuentos por cantidad (hasta 30% OFF).
+      Sumá productos para activar descuentos por cantidad.
     </div>
     <div id="sidebarItemsList" class="cart-sidebar-items"></div>
     <div class="cart-sidebar-footer">
@@ -499,10 +499,10 @@
 
   <canvas id="snowCanvas" class="snow-canvas" aria-hidden="true"></canvas>
   <button id="christmasMusicBtn" type="button" class="festive-music-btn" aria-pressed="false"
-    aria-label="Activar o pausar música navideña">🎄 Música navideña</button>
+    aria-label="Silenciar o activar música navideña" hidden>🔊 Silenciar música</button>
 
-  <script src="assets/js/app.js?v=19"></script>
-  <script src="assets/js/navidad.js?v=1"></script>
+  <script src="assets/js/app.js?v=20"></script>
+  <script src="assets/js/navidad.js?v=2"></script>
 </body>
 
 </html>
