@@ -375,7 +375,12 @@ body {
 .badge-weight.is-low {
   background: var(--brand-rose-light);
   color: var(--brand-rose-hover);
-  border-color: var(--brand-rose);
+  border: 1.5px solid var(--brand-rose);
+  font-size: 13.5px;
+  font-weight: 800;
+  padding: 7px 14px;
+  letter-spacing: 0.2px;
+  box-shadow: 0 4px 12px rgba(208, 95, 116, 0.28);
 }
 
 .badge-weight.is-out {

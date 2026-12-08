@@ -528,16 +528,9 @@
         stockEl.textContent = 'Sin stock';
         stockEl.classList.add('is-out');
         stockEl.hidden = false;
-      } else if (s !== null && s !== undefined) {
-        if (s === 1) {
-          stockEl.textContent = '¡Última unidad!';
-          stockEl.classList.add('is-low');
-        } else if (s <= 5) {
-          stockEl.textContent = `¡Últimas ${s} u.!`;
-          stockEl.classList.add('is-low');
-        } else {
-          stockEl.textContent = `Stock: ${s} u.`;
-        }
+      } else if (s !== null && s !== undefined && s >= 1 && s <= 5) {
+        stockEl.textContent = s === 1 ? '¡Última unidad!' : `¡Últimas ${s} unidades!`;
+        stockEl.classList.add('is-low');
         stockEl.hidden = false;
       } else {
         stockEl.textContent = '';
