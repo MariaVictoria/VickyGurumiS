@@ -1127,6 +1127,312 @@ body.cart-visible {
   transform: scale(1.25);
 }
 
+/* T10: Barra de Filtros y Ordenamiento */
+.catalog-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 18px 0 8px;
+  padding: 12px 16px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+}
+
+.catalog-filters[hidden] {
+  display: none;
+}
+
+.filters-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-muted);
+  margin-right: 4px;
+}
+
+.filter-pill {
+  background: var(--bg-subtle);
+  color: var(--text-dark);
+  border: 1px solid var(--border-soft);
+  border-radius: 9999px;
+  padding: 7px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.filter-pill:hover {
+  border-color: var(--brand-rose);
+  background: var(--brand-rose-light);
+}
+
+.filter-pill.is-active {
+  background: var(--brand-rose);
+  color: var(--bg-surface);
+  border-color: var(--brand-rose);
+  box-shadow: var(--shadow-sm);
+}
+
+/* T11: Pack Random / Ruleta Sorpresa */
+.pack-random-card {
+  margin-top: 22px;
+  background: linear-gradient(135deg, var(--brand-rose-light) 0%, var(--bg-surface) 55%, var(--accent-sage-light) 100%);
+  border: 1.5px solid var(--border-soft);
+  border-radius: var(--radius-md);
+  padding: 20px 22px;
+  box-shadow: var(--shadow-sm);
+}
+
+.pack-random-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.pack-random-head h4 {
+  font-family: 'Playfair Display', serif;
+  font-size: 20px;
+  color: var(--text-dark);
+  margin-bottom: 4px;
+}
+
+.pack-random-head p {
+  font-size: 13.5px;
+  color: var(--text-muted);
+  max-width: 540px;
+}
+
+.roulette-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.roulette-sizes {
+  display: inline-flex;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-soft);
+  border-radius: 9999px;
+  padding: 3px;
+  gap: 4px;
+}
+
+.roulette-size-btn {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  border-radius: 9999px;
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.roulette-size-btn.is-active {
+  background: var(--accent-sage);
+  color: var(--bg-surface);
+}
+
+.roulette-stage {
+  margin-top: 16px;
+  background: var(--bg-surface);
+  border: 1.5px dashed var(--brand-rose);
+  border-radius: var(--radius-sm);
+  padding: 16px 18px;
+  transition: var(--transition);
+}
+
+.roulette-stage[hidden] {
+  display: none;
+}
+
+.roulette-stage.is-spinning {
+  opacity: 0.78;
+  transform: scale(0.99);
+}
+
+.roulette-stage-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+.roulette-combo-title {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--text-dark);
+}
+
+.roulette-combo-price {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--accent-sage);
+}
+
+.roulette-items-list {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.roulette-items-list li {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-soft);
+  border-radius: 9999px;
+  padding: 4px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-dark);
+}
+
+.roulette-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: flex-end;
+}
+
+/* T12: Comunidad Vicky GurumiS */
+.community-block {
+  margin-top: 24px;
+}
+
+.community-social-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.community-social-btn {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.community-form-card {
+  background: var(--bg-surface);
+  border: 1.5px solid var(--border-soft);
+  border-radius: var(--radius-md);
+  padding: 20px;
+  margin-bottom: 20px;
+  box-shadow: var(--shadow-sm);
+}
+
+.community-form-card[hidden] {
+  display: none;
+}
+
+.community-form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.community-moderation-note {
+  font-size: 12.5px;
+  color: var(--accent-sage);
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+
+.community-status-msg {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 10px;
+  background: var(--accent-sage-light);
+  color: var(--accent-sage);
+  border: 1px solid var(--accent-sage);
+}
+
+.community-status-msg.is-error {
+  background: var(--brand-rose-light);
+  color: var(--brand-rose-hover);
+  border-color: var(--brand-rose);
+}
+
+.community-status-msg[hidden] {
+  display: none;
+}
+
+.community-form-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.community-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 16px;
+}
+
+.community-empty {
+  grid-column: 1 / -1;
+  background: var(--bg-surface);
+  border: 1px dashed var(--border-soft);
+  border-radius: var(--radius-md);
+  padding: 20px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.community-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+  transition: var(--transition);
+}
+
+.community-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-md);
+  border-color: var(--brand-rose);
+}
+
+.community-card img {
+  width: 100%;
+  height: 190px;
+  object-fit: cover;
+  display: block;
+  cursor: zoom-in;
+}
+
+.community-card-body {
+  padding: 12px 14px;
+}
+
+.community-card-author {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-dark);
+  margin-bottom: 3px;
+}
+
+.community-card-note {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
 @media (max-width: 768px) {
   .container { padding: 0 16px; }
   .hero { padding: 30px 0 16px; }
@@ -1140,4 +1446,5 @@ body.cart-visible {
   }
   .btn-checkout { padding: 10px 14px; font-size: 13px; }
   .success-secondary-row { grid-template-columns: 1fr; }
+  .community-form-grid { grid-template-columns: 1fr; }
 }

@@ -12,16 +12,16 @@
   <meta name="robots" content="index, follow">
   <link rel="canonical" href="https://mariavictoria.github.io/VickyGurumiS/">
   <link rel="icon" href="favicon.ico?v=2" sizes="any">
-  <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32x32.png?v=2">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32x32.png?v=2">
   <link rel="shortcut icon" href="favicon.ico?v=2">
-  <link rel="apple-touch-icon" sizes="180x180" href="img/apple-touch-icon.png?v=2">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png?v=2">
 
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Vicky GurumiS">
   <meta property="og:title" content="Vicky GurumiS — Accesorios y Juguetes para Mascotas en Trapillo">
   <meta property="og:description" content="Juguetes y pelotas tejidos en trapillo para mascotas, resistentes y lavables. Armá tu pedido desde 1 unidad con ahorro progresivo.">
   <meta property="og:url" content="https://mariavictoria.github.io/VickyGurumiS/">
-  <meta property="og:image" content="https://mariavictoria.github.io/VickyGurumiS/img/logo.png">
+  <meta property="og:image" content="https://mariavictoria.github.io/VickyGurumiS/assets/img/logo.png">
   <meta property="og:locale" content="es_AR">
   <meta name="twitter:card" content="summary_large_image">
 
@@ -31,7 +31,7 @@
     "@type": "Store",
     "name": "Vicky GurumiS",
     "url": "https://mariavictoria.github.io/VickyGurumiS/",
-    "image": "https://mariavictoria.github.io/VickyGurumiS/img/logo.png",
+    "image": "https://mariavictoria.github.io/VickyGurumiS/assets/img/logo.png",
     "telephone": "+54-9-351-218-2548",
     "sameAs": [
       "https://www.instagram.com/vicky_gurumis/"
@@ -43,7 +43,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
   <script src="https://unpkg.com/lucide@latest"></script>
-  <link rel="stylesheet" href="assets/css/mascotas.css?v=6">
+  <link rel="stylesheet" href="assets/css/mascotas.css?v=7">
 </head>
 
 <body>
@@ -57,7 +57,7 @@
     <div class="container header-inner">
       <a href="index.html" class="brand">
         <div class="brand-avatar">
-          <img src="img/logo.png" alt="Vicky GurumiS" class="brand-avatar-img">
+          <img src="assets/img/logo.png" alt="Vicky GurumiS" class="brand-avatar-img">
         </div>
         <div class="brand-title">
           <span class="brand-name">Vicky GurumiS</span>
@@ -90,6 +90,15 @@
       <p class="catalog-state-msg">Cargando catálogo, precios y stock actualizados desde nuestra planilla...</p>
     </div>
 
+    <div id="catalogFilters" class="catalog-filters" role="group" aria-label="Ordenar productos" hidden>
+      <span class="filters-label">Ordenar por:</span>
+      <button type="button" class="filter-pill is-active" data-sort="az">Alfabético A–Z</button>
+      <button type="button" class="filter-pill" data-sort="precio_asc">Menor precio</button>
+      <button type="button" class="filter-pill" data-sort="precio_desc">Mayor precio</button>
+      <button type="button" class="filter-pill" data-sort="novedades">Novedades</button>
+      <button type="button" class="filter-pill" data-sort="mas_vendidos">Más vendidos</button>
+    </div>
+
     <div id="catalogoDinamico"></div>
 
     <section id="packsSection" class="packs-block" aria-labelledby="packsTitulo" hidden>
@@ -100,13 +109,101 @@
         <span>Precargalos directo en tu carrito con descuento mayorista</span>
       </div>
       <div id="packsDinamicos" class="packs-section"></div>
+
+      <article id="packRandomBox" class="pack-random-card">
+        <div class="pack-random-head">
+          <div>
+            <h4>🎲 ¡Armame un pack sorpresa!</h4>
+            <p>Giramos la ruleta combinando los tamaños con stock real para vos y guardamos tu mix en la tienda.</p>
+          </div>
+          <div class="roulette-controls">
+            <div class="roulette-sizes" role="group" aria-label="Cantidad de unidades del pack sorpresa">
+              <button type="button" class="roulette-size-btn" data-units="5">5 u.</button>
+              <button type="button" class="roulette-size-btn is-active" data-units="10">10 u.</button>
+              <button type="button" class="roulette-size-btn" data-units="20">20 u.</button>
+            </div>
+            <button id="spinPackBtn" type="button" class="pack-btn">
+              <i data-lucide="shuffle" class="icon-sm"></i>
+              <span>Girar ruleta</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="rouletteStage" class="roulette-stage" hidden>
+          <div class="roulette-stage-head">
+            <span id="rouletteTitle" class="roulette-combo-title">Combo Sorpresa</span>
+            <span id="roulettePrice" class="roulette-combo-price">$0</span>
+          </div>
+          <ul id="rouletteItemsList" class="roulette-items-list"></ul>
+          <div class="roulette-actions">
+            <button id="respinPackBtn" type="button" class="btn-outline" hidden>🎲 Girar de nuevo</button>
+            <button id="confirmRandomPackBtn" type="button" class="pack-btn" hidden>
+              <i data-lucide="check-circle" class="icon-sm"></i>
+              <span>Elegir y agregar al carrito</span>
+            </button>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <section id="comunidadSection" class="community-block" aria-labelledby="comunidadTitulo">
+      <div class="section-title">
+        <h3 id="comunidadTitulo">
+          <i data-lucide="heart" class="icon-rose"></i> La comunidad Vicky GurumiS 🐾
+        </h3>
+        <span>¡Compartinos una foto de tu mascota con sus juguetes tejidos!</span>
+      </div>
+
+      <div class="community-social-row">
+        <a href="https://www.instagram.com/vicky_gurumis/" target="_blank" rel="noopener" class="btn-outline community-social-btn">
+          📸 Etiquetanos en @vicky_gurumis
+        </a>
+        <a href="https://www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Fmariavictoria.github.io%2FVickyGurumiS%2F" target="_blank" rel="noopener" class="btn-outline community-social-btn">
+          💙 Compartir en Facebook
+        </a>
+        <button id="toggleFotoClienteBtn" type="button" class="pack-btn">
+          <i data-lucide="camera" class="icon-sm"></i>
+          <span>Subir foto de mi mascota</span>
+        </button>
+      </div>
+
+      <form id="fotoClienteForm" class="community-form-card" hidden>
+        <div class="community-form-grid">
+          <div class="input-group">
+            <label for="fcNombre">Tu nombre *</label>
+            <input id="fcNombre" name="nombre" type="text" required maxlength="60" placeholder="Ej: Lucía Gómez">
+          </div>
+          <div class="input-group">
+            <label for="fcMascota">Nombre de tu mascota (Opcional)</label>
+            <input id="fcMascota" name="mascota" type="text" maxlength="50" placeholder="Ej: Toby">
+          </div>
+        </div>
+        <div class="input-group">
+          <label for="fcComentario">Contanos cómo la pasa con su juguete (Opcional)</label>
+          <input id="fcComentario" name="comentario" type="text" maxlength="180" placeholder="Ej: ¡No suelta su pelota de trapillo!">
+        </div>
+        <div class="input-group">
+          <label for="fcArchivo">Foto de tu mascota *</label>
+          <input id="fcArchivo" name="archivo" type="file" accept="image/jpeg,image/png,image/webp" required>
+        </div>
+        <input type="text" id="fcWebsiteHp" name="website" autocomplete="off" tabindex="-1" aria-hidden="true" class="hp-field">
+        <p class="community-moderation-note">✨ Tu foto aparecerá en la galería apenas Vicky la apruebe.</p>
+        <p id="fcStatusMsg" class="community-status-msg" role="status" hidden></p>
+        <div class="community-form-actions">
+          <button id="fcSubmitBtn" type="submit" class="pack-btn">Enviar foto</button>
+        </div>
+      </form>
+
+      <div id="comunidadGaleria" class="community-grid">
+        <p class="community-empty">Todavía no hay fotos publicadas. ¡Sé el primero en compartir la foto de tu mascota!</p>
+      </div>
     </section>
   </main>
 
   <footer id="contactoFooter" class="store-footer">
     <div class="container footer-inner">
       <div class="footer-brand">
-        <img src="img/logo.png" class="footer-logo" alt="Vicky GurumiS">
+        <img src="assets/img/logo.png" class="footer-logo" alt="Vicky GurumiS">
         <div>
           <h3>Vicky GurumiS</h3>
           <p>Tejidos hechos con amor</p>
@@ -205,7 +302,7 @@
     <p id="lightboxCaption"></p>
   </div>
 
-  <script src="assets/js/app.js?v=6"></script>
+  <script src="assets/js/app.js?v=7"></script>
 </body>
 
 </html>

@@ -29,12 +29,15 @@ const PRECIOS_SHEET_NAME = 'Precios Web';
 const PACKS_SHEET_NAME = 'Packs Web';
 const STOCK_MAESTRO_SHEET_NAME = 'Stock_Maestro';
 const MATERIA_PRIMA_SHEET_NAME = 'Materia_Prima';
+const FOTOS_CLIENTES_SHEET_NAME = 'Fotos_Clientes';
 
 const DRIVE_DB_FOLDER_NAME = 'VickyGurumiS_BaseDatos';
 const DRIVE_FOTOS_FOLDER_NAME = 'fotos_catalogo';
+const DRIVE_FOTOS_CLIENTES_FOLDER_NAME = 'fotos_clientes';
 const DRIVE_DB_JSON_NAME = 'base_datos_pedidos.json';
 const DRIVE_DB_CSV_NAME = 'base_datos_pedidos.csv';
 const DRIVE_CATALOGO_JSON_NAME = 'catalogo_backup.json';
+const MAX_PACKS_RANDOM_ACTIVOS = 12;
 
 const TRAMOS_DESCUENTO = [
   { min: 20, pct: 30, key: 'off30' },
@@ -548,6 +551,7 @@ function obtenerOCrearHojaPrecios_(ss) {
     'stock', 'foto_url', 'activo',
     'precio_5_off', 'precio_8_off', 'precio_11_off', 'precio_13_off', 'precio_22_off',
     'foto_url_2', 'foto_url_3', 'foto_url_4', 'foto_url_5', 'foto_url_6',
+    'fecha_alta', 'vendidos',
   ];
   if (!hoja) {
     hoja = ss.insertSheet(PRECIOS_SHEET_NAME);
@@ -687,6 +691,11 @@ function leerPreciosDetalle_(ss) {
     const hasStock = esStockNumerico_(rawStockCell);
     const stock = hasStock ? Math.max(0, Math.floor(parsearNumero_(rawStockCell))) : null;
     const activo = cols.activo ? esVerdadero_(row[cols.activo - 1], true) : true;
+    const fechaAltaRaw = cols.fecha_alta ? row[cols.fecha_alta - 1] : '';
+    const fechaAlta = fechaAltaRaw instanceof Date
+      ? Utilities.formatDate(fechaAltaRaw, ss.getSpreadsheetTimeZone(), 'yyyy-MM-dd')
+      : String(fechaAltaRaw || '').trim();
+    const vendidos = cols.vendidos ? Math.max(0, Math.floor(parsearNumero_(row[cols.vendidos - 1]))) : 0;
 
     const defaultDesc = codigo === 'P' || codigo === 'M' || codigo === 'G' || codigo === 'GG' || raw15 > 0 || raw30 > 0;
     const aplicaDescuento = cols.aplica_descuento ? esVerdadero_(row[cols.aplica_descuento - 1], defaultDesc) : defaultDesc;
@@ -741,6 +750,9 @@ function leerPreciosDetalle_(ss) {
         stock: stock,
         fotoUrl: fotoPrincipal,
         fotoUrls: fotoUrls,
+        fechaAlta: fechaAlta,
+        vendidos: vendidos,
+        ordenOriginal: i,
         activo: activo,
       };
       objeto[codigo] = entryObj;
@@ -926,28 +938,47 @@ function importarImagenesCeldasCatalogo_(hoja, catRows, desdeIdx, hastaIdx, colC
         if (!cod || !celda || typeof celda !== 'object' || typeof celda.getContentUrl !== 'function') continue;
         try {
           let blob = null;
+          let ultimoStatus = '';
           const contentUrl = celda.getContentUrl();
           if (contentUrl) {
             const resp = UrlFetchApp.fetch(contentUrl, {
               headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },
               muteHttpExceptions: true,
             });
-            if (resp.getResponseCode() === 200) blob = resp.getBlob();
+            if (resp.getResponseCode() === 200) {
+              blob = resp.getBlob();
+            } else {
+              ultimoStatus = 'HTTP ' + resp.getResponseCode();
+              const respSinAuth = UrlFetchApp.fetch(contentUrl, { muteHttpExceptions: true });
+              if (respSinAuth.getResponseCode() === 200) {
+                blob = respSinAuth.getBlob();
+              } else {
+                ultimoStatus = 'HTTP ' + respSinAuth.getResponseCode();
+              }
+            }
           }
           if (!blob) {
             const urlOrigen = typeof celda.getUrl === 'function' ? String(celda.getUrl() || '') : '';
             if (/^https?:\/\//i.test(urlOrigen)) {
               const resp2 = UrlFetchApp.fetch(urlOrigen, { muteHttpExceptions: true });
-              if (resp2.getResponseCode() === 200) blob = resp2.getBlob();
+              if (resp2.getResponseCode() === 200) {
+                blob = resp2.getBlob();
+              } else if (!ultimoStatus) {
+                ultimoStatus = 'HTTP ' + resp2.getResponseCode();
+              }
             }
           }
           if (!blob) {
-            salida.resumen.errores.push(cod + ' (slot ' + slot + '): no se pudo leer la imagen');
+            salida.resumen.errores.push(cod + ' (slot ' + slot + '): no se pudo leer la imagen' + (ultimoStatus ? ' (' + ultimoStatus + ')' : ''));
             continue;
           }
           registrarImagen(cod, slot, blob);
         } catch (errImg) {
-          salida.resumen.errores.push(cod + ' (slot ' + slot + '): ' + (errImg && errImg.message ? errImg.message : String(errImg)));
+          const msgErr = errImg && errImg.message ? errImg.message : String(errImg);
+          const hint = msgErr.indexOf('script.external_request') !== -1
+            ? ' -> En Apps Script elegí la función "autorizarPermisosFotos" y hacé clic en Ejecutar > Revisar permisos.'
+            : '';
+          salida.resumen.errores.push(cod + ' (slot ' + slot + '): ' + msgErr + hint);
         }
       }
     }
@@ -1010,6 +1041,7 @@ function sincronizarFormulasPreciosYPacks_(ss) {
     'stock', 'foto_url', 'activo',
     'precio_5_off', 'precio_8_off', 'precio_11_off', 'precio_13_off', 'precio_22_off',
     'foto_url_2', 'foto_url_3', 'foto_url_4', 'foto_url_5', 'foto_url_6',
+    'fecha_alta', 'vendidos',
   ];
 
   // Preservar fotos ya cargadas (slots 1..6) y filas personalizadas agregadas en Precios Web
@@ -1126,6 +1158,8 @@ function sincronizarFormulasPreciosYPacks_(ss) {
     const colFoto4     = findCatCol(['foto_url_4']) || null;
     const colFoto5     = findCatCol(['foto_url_5']) || null;
     const colFoto6     = findCatCol(['foto_url_6']) || null;
+    const colFechaAlta = findCatCol(['fecha_alta', 'fecha']) || null;
+    const colVendidos  = findCatCol(['vendidos', 'ventas']) || null;
 
     const fotoCols = [colFoto1, colFoto2, colFoto3, colFoto4, colFoto5, colFoto6];
     const imagenesCeldas = importarImagenesCeldasCatalogo_(
@@ -1202,6 +1236,8 @@ function sincronizarFormulasPreciosYPacks_(ss) {
         resolveFotoSlot(cod, nombreFila, r, filaExcel, 4, colFoto4),
         resolveFotoSlot(cod, nombreFila, r, filaExcel, 5, colFoto5),
         resolveFotoSlot(cod, nombreFila, r, filaExcel, 6, colFoto6),
+        f(colFechaAlta),
+        f(colVendidos),
       ]);
     }
 
@@ -1260,7 +1296,7 @@ function sincronizarFormulasPreciosYPacks_(ss) {
       const p15 = (hojaPrecio || hojaCatalogo) ? '' : Math.round((fallbackBase * 0.85) / 50) * 50;
       const stk = hojaStock ? `='Stock e Inventario'!G${filaStk}` : fallbackStk;
       const act = hojaCatalogo ? `='Catálogo Visual'!G${filaCat}` : 'SI';
-      return [cod, cat, etq, prod, desc, pBase, p15, p30, 'SI', stk, fotosPrevias[cod] || '', act, '', '', '', '', '', '', '', '', '', ''];
+      return [cod, cat, etq, prod, desc, pBase, p15, p30, 'SI', stk, fotosPrevias[cod] || '', act, '', '', '', '', '', '', '', '', '', '', '', ''];
     };
 
     todasPrecios = [
@@ -1286,12 +1322,34 @@ function sincronizarFormulasPreciosYPacks_(ss) {
   hojaPrecios.setFrozenRows(1);
 
   const hojaPacks = obtenerOCrearHojaPacks_(ss);
+  const packsRandomPrevios = [];
+  if (hojaPacks.getLastRow() >= 2) {
+    const colsPkPrev = mapearColumnasPrecios_(hojaPacks);
+    const valsPkPrev = hojaPacks.getRange(2, 1, hojaPacks.getLastRow() - 1, Math.max(1, hojaPacks.getLastColumn())).getValues();
+    for (let i = 0; i < valsPkPrev.length; i++) {
+      const rp = valsPkPrev[i];
+      const codPkPrev = colsPkPrev.codigo ? String(rp[colsPkPrev.codigo - 1] || '').trim() : '';
+      if (codPkPrev.indexOf('pack_random_') !== 0) continue;
+      packsRandomPrevios.push([
+        codPkPrev,
+        colsPkPrev.titulo ? rp[colsPkPrev.titulo - 1] : '',
+        colsPkPrev.etiqueta ? rp[colsPkPrev.etiqueta - 1] : '',
+        colsPkPrev.descripcion ? rp[colsPkPrev.descripcion - 1] : '',
+        colsPkPrev.items ? rp[colsPkPrev.items - 1] : '',
+        colsPkPrev.precio_fijo ? rp[colsPkPrev.precio_fijo - 1] : '',
+        colsPkPrev.activo ? rp[colsPkPrev.activo - 1] : 'SI',
+      ]);
+    }
+  }
   if (!filasPacks) {
     filasPacks = [
       colsPacks,
       ['pack_surtido', 'Mix Parejo (x20)', '30% OFF aplicado', '5 de cada tamaño (equilibrado: 5 Pequeños + 5 Medianos + 5 Grandes + 5 Gigantes).', 'P:5, M:5, G:5, GG:5', '', 'SI'],
       ['pack_variado', 'Mix Comercial (x20)', '30% OFF aplicado', 'Mayor rotación (8 Pequeños + 6 Medianos + 4 Grandes + 2 Gigantes).', 'P:8, M:6, G:4, GG:2', '', 'SI'],
     ];
+  }
+  for (let rIdx = 0; rIdx < packsRandomPrevios.length; rIdx++) {
+    filasPacks.push(packsRandomPrevios[rIdx]);
   }
   hojaPacks.clearContents();
   hojaPacks.getRange(1, 1, filasPacks.length, colsPacks.length).setValues(filasPacks);
@@ -1324,6 +1382,12 @@ function sincronizarPreciosConExcel() {
   const res = sincronizarFormulasPreciosYPacks_(ss);
   Logger.log(JSON.stringify(res));
   return res;
+}
+
+function autorizarPermisosFotos() {
+  // Fuerza la solicitud explícita del scope script.external_request fuera de try/catch
+  UrlFetchApp.fetch('https://www.google.com/generate_204', { muteHttpExceptions: true });
+  return probarConexionYCrearDB();
 }
 
 function probarConexionYCrearDB() {
@@ -1368,6 +1432,7 @@ function probarConexionYCrearDB() {
     origenPrecios: origenPrecios,
     productosActivos: detalle.catalogo.length,
     packsActivos: packs.length,
+    alertaPocosPacks: packs.length < 5,
     resumenPrecios: resumenPrecios,
     resumenPacks: resumenPacks,
     filasVinculadasPreciosWeb: sync ? sync.filasPrecios : null,
@@ -1669,6 +1734,7 @@ function adminPullDatos_(datos) {
     catalogo: detalle.catalogo,
     todosProductos: todosProductos,
     packs: packs,
+    alertaPocosPacks: packs.length < 5,
     pedidos: pedidos,
   };
 }
@@ -1894,6 +1960,232 @@ function adminActualizarEstadoPedido_(datos) {
   return { result: 'success', actualizado: actualizado, pedidoId: pedidoId, estado: nuevoEstado };
 }
 
+function obtenerOCrearHojaFotosClientes_(ss) {
+  return obtenerOCrearHoja_(ss, FOTOS_CLIENTES_SHEET_NAME, [
+    'id',
+    'fecha',
+    'nombre',
+    'mascota',
+    'comentario',
+    'url_foto',
+    'aprobada',
+  ]);
+}
+
+function obtenerOCrearCarpetaFotosClientes_() {
+  const dbFolder = obtenerOCrearCarpetaDrive_();
+  const sub = dbFolder.getFoldersByName(DRIVE_FOTOS_CLIENTES_FOLDER_NAME);
+  if (sub.hasNext()) return sub.next();
+  return dbFolder.createFolder(DRIVE_FOTOS_CLIENTES_FOLDER_NAME);
+}
+
+function leerFotosClientesAprobadas_(ss) {
+  const hoja = ss.getSheetByName(FOTOS_CLIENTES_SHEET_NAME);
+  if (!hoja || hoja.getLastRow() < 2) return [];
+  const cols = mapearColumnasPrecios_(hoja);
+  const lastRow = hoja.getLastRow();
+  const lastCol = Math.max(1, hoja.getLastColumn());
+  const vals = hoja.getRange(2, 1, lastRow - 1, lastCol).getValues();
+  const out = [];
+  for (let i = 0; i < vals.length; i++) {
+    const row = vals[i];
+    const aprobada = cols.aprobada ? esVerdadero_(row[cols.aprobada - 1], false) : false;
+    if (!aprobada) continue;
+    const urlFoto = cols.url_foto ? String(row[cols.url_foto - 1] || '').trim() : '';
+    if (!/^https?:\/\//i.test(urlFoto)) continue;
+    out.push({
+      id: cols.id ? String(row[cols.id - 1] || '').trim() : ('FC-' + (i + 2)),
+      fecha: cols.fecha ? String(row[cols.fecha - 1] || '').trim() : '',
+      nombre: cols.nombre ? String(row[cols.nombre - 1] || '').trim() : 'Cliente',
+      mascota: cols.mascota ? String(row[cols.mascota - 1] || '').trim() : '',
+      comentario: cols.comentario ? String(row[cols.comentario - 1] || '').trim() : '',
+      urlFoto: urlFoto,
+    });
+  }
+  return out.reverse();
+}
+
+function guardarPackRandom_(datos) {
+  if (datos.website && String(datos.website).trim() !== '') {
+    return { result: 'error', error: 'Solicitud inválida.' };
+  }
+  const titulo = String(datos.titulo || '').trim().slice(0, 60) || 'Pack Sorpresa 🎲';
+  const itemsIn = datos.items && typeof datos.items === 'object' ? datos.items : {};
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const ss = abrirSpreadsheet_();
+    const detalle = leerPreciosDetalle_(ss);
+    const itemsLimpios = {};
+    const partesDesc = [];
+    const partesStr = [];
+    let totalUnits = 0;
+
+    const codsOrdenados = Object.keys(itemsIn).sort();
+    for (let i = 0; i < codsOrdenados.length; i++) {
+      const cod = String(codsOrdenados[i] || '').trim();
+      const qty = Math.max(0, Math.floor(Number(itemsIn[cod]) || 0));
+      const prod = detalle.objeto[cod];
+      if (!prod || !prod.activo || qty <= 0) continue;
+      if (prod.stock !== null && qty > prod.stock) {
+        return { result: 'error', error: 'Stock insuficiente para ' + prod.producto + '.' };
+      }
+      itemsLimpios[cod] = qty;
+      totalUnits += qty;
+      partesStr.push(cod + ':' + qty);
+      partesDesc.push(qty + ' ' + prod.producto);
+    }
+
+    if (totalUnits < 3 || totalUnits > 40) {
+      return { result: 'error', error: 'El pack sorpresa debe tener entre 3 y 40 unidades.' };
+    }
+
+    const firmaNueva = JSON.stringify(itemsLimpios);
+    const packsExistentes = leerPacksActivos_(ss);
+    for (let i = 0; i < packsExistentes.length; i++) {
+      const ex = packsExistentes[i];
+      const normEx = {};
+      Object.keys(ex.items || {}).sort().forEach(function (k) {
+        normEx[k] = Number(ex.items[k]) || 0;
+      });
+      if (JSON.stringify(normEx) === firmaNueva) {
+        return {
+          result: 'success',
+          reutilizado: true,
+          pack: ex,
+          packs: packsExistentes,
+          alertaPocosPacks: packsExistentes.length < 5,
+        };
+      }
+    }
+
+    const hojaPacks = obtenerOCrearHojaPacks_(ss);
+    const colsPk = mapearColumnasPrecios_(hojaPacks);
+    const tz = ss.getSpreadsheetTimeZone();
+    const fechaTag = Utilities.formatDate(new Date(), tz, 'yyyyMMdd');
+    const sufijo = Math.floor(1000 + Math.random() * 9000);
+    const codigo = 'pack_random_' + fechaTag + '_' + sufijo;
+    const descripcion = 'Armado por ruleta: ' + partesDesc.join(' + ') + '.';
+    const itemsText = partesStr.join(', ');
+
+    // Mantener como máximo MAX_PACKS_RANDOM_ACTIVOS packs random activos desactivando los más antiguos si excede
+    if (hojaPacks.getLastRow() >= 2 && colsPk.codigo && colsPk.activo) {
+      const valsPk = hojaPacks.getRange(2, 1, hojaPacks.getLastRow() - 1, Math.max(1, hojaPacks.getLastColumn())).getValues();
+      const filasRandomActivas = [];
+      for (let i = 0; i < valsPk.length; i++) {
+        const cPk = String(valsPk[i][colsPk.codigo - 1] || '').trim();
+        const aPk = esVerdadero_(valsPk[i][colsPk.activo - 1], true);
+        if (cPk.indexOf('pack_random_') === 0 && aPk) {
+          filasRandomActivas.push(i + 2);
+        }
+      }
+      while (filasRandomActivas.length >= MAX_PACKS_RANDOM_ACTIVOS) {
+        const filaVieja = filasRandomActivas.shift();
+        hojaPacks.getRange(filaVieja, colsPk.activo).setValue('NO');
+      }
+    }
+
+    const nuevaFila = new Array(Math.max(7, hojaPacks.getLastColumn())).fill('');
+    if (colsPk.codigo) nuevaFila[colsPk.codigo - 1] = codigo;
+    if (colsPk.titulo) nuevaFila[colsPk.titulo - 1] = titulo + ' (x' + totalUnits + ')';
+    if (colsPk.etiqueta) nuevaFila[colsPk.etiqueta - 1] = 'Pack Sorpresa 🎲';
+    if (colsPk.descripcion) nuevaFila[colsPk.descripcion - 1] = descripcion;
+    if (colsPk.items) nuevaFila[colsPk.items - 1] = itemsText;
+    if (colsPk.precio_fijo) nuevaFila[colsPk.precio_fijo - 1] = '';
+    if (colsPk.activo) nuevaFila[colsPk.activo - 1] = 'SI';
+
+    hojaPacks.appendRow(nuevaFila);
+    const packsActualizados = leerPacksActivos_(ss);
+    const packCreado = packsActualizados.filter(function (pk) { return pk.codigo === codigo; })[0] || {
+      codigo: codigo,
+      titulo: titulo + ' (x' + totalUnits + ')',
+      etiqueta: 'Pack Sorpresa 🎲',
+      descripcion: descripcion,
+      items: itemsLimpios,
+      precioFijo: null,
+    };
+
+    return {
+      result: 'success',
+      reutilizado: false,
+      pack: packCreado,
+      packs: packsActualizados,
+      alertaPocosPacks: packsActualizados.length < 5,
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function subirFotoCliente_(datos) {
+  if (datos.website && String(datos.website).trim() !== '') {
+    return { result: 'error', error: 'Solicitud inválida.' };
+  }
+  const nombre = String(datos.nombre || '').trim().slice(0, 60);
+  const mascota = String(datos.mascota || '').trim().slice(0, 50);
+  const comentario = String(datos.comentario || '').trim().slice(0, 180);
+  const base64 = String(datos.base64 || '').trim();
+  const mimeType = String(datos.mimeType || 'image/jpeg').trim().toLowerCase();
+
+  if (!nombre || !base64) {
+    return { result: 'error', error: 'Completá tu nombre y elegí una foto de tu mascota.' };
+  }
+  const extMap = { 'image/jpeg': '.jpg', 'image/jpg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' };
+  const ext = extMap[mimeType];
+  if (!ext) {
+    return { result: 'error', error: 'Formato no válido. Usá JPG, PNG o WEBP.' };
+  }
+
+  const bytes = Utilities.base64Decode(base64);
+  if (bytes.length > 2.5 * 1024 * 1024) {
+    return { result: 'error', error: 'La foto supera el máximo de 2,5 MB.' };
+  }
+
+  const ss = abrirSpreadsheet_();
+  const tz = ss.getSpreadsheetTimeZone();
+  const fechaIso = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm');
+  const idFoto = 'FC-' + Utilities.formatDate(new Date(), tz, 'yyyyMMdd-HHmmss') + '-' + Math.floor(100 + Math.random() * 900);
+
+  const carpeta = obtenerOCrearCarpetaFotosClientes_();
+  const blob = Utilities.newBlob(bytes, mimeType, idFoto + ext);
+  const archivo = carpeta.createFile(blob);
+  archivo.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  const urlFoto = 'https://lh3.googleusercontent.com/d/' + archivo.getId();
+
+  const hoja = obtenerOCrearHojaFotosClientes_(ss);
+  hoja.appendRow([idFoto, fechaIso, nombre, mascota, comentario, urlFoto, 'NO']);
+
+  return {
+    result: 'success',
+    id: idFoto,
+    mensaje: '¡Gracias! Recibimos tu foto; se publicará apenas Vicky la apruebe.',
+  };
+}
+
+function adminModerarFotoCliente_(datos) {
+  const auth = validarAdminToken_(datos.adminToken);
+  if (!auth.ok) return { result: 'error', error: auth.error };
+
+  const idFoto = String(datos.id || '').trim();
+  const aprobar = datos.aprobada === true || String(datos.aprobada || '').toUpperCase() === 'SI';
+  if (!idFoto) return { result: 'error', error: 'Falta el id de la foto.' };
+
+  const ss = abrirSpreadsheet_();
+  const hoja = obtenerOCrearHojaFotosClientes_(ss);
+  const cols = mapearColumnasPrecios_(hoja);
+  if (cols.id && cols.aprobada && hoja.getLastRow() >= 2) {
+    const vals = hoja.getRange(2, cols.id, hoja.getLastRow() - 1, 1).getValues();
+    for (let i = 0; i < vals.length; i++) {
+      if (String(vals[i][0] || '').trim() === idFoto) {
+        hoja.getRange(i + 2, cols.aprobada).setValue(aprobar ? 'SI' : 'NO');
+        return { result: 'success', id: idFoto, aprobada: aprobar };
+      }
+    }
+  }
+  return { result: 'error', error: 'No se encontró la foto indicada.' };
+}
+
 function doPost(e) {
   try {
     if (!e || !e.postData || !e.postData.contents) {
@@ -1922,6 +2214,15 @@ function doPost(e) {
     if (action === 'admin_save_pack') {
       return jsonResponse_(adminGuardarPack_(datos));
     }
+    if (action === 'guardar_pack_random') {
+      return jsonResponse_(guardarPackRandom_(datos));
+    }
+    if (action === 'subir_foto_cliente') {
+      return jsonResponse_(subirFotoCliente_(datos));
+    }
+    if (action === 'admin_moderar_foto_cliente') {
+      return jsonResponse_(adminModerarFotoCliente_(datos));
+    }
     const res = guardarPedido(datos);
     return jsonResponse_(res);
   } catch (err) {
@@ -1936,6 +2237,7 @@ function doGet() {
     const carpeta = obtenerOCrearCarpetaDrive_();
     const detalle = leerPreciosDetalle_(ss);
     const packs = leerPacksActivos_(ss);
+    const fotosClientes = leerFotosClientesAprobadas_(ss);
     return jsonResponse_({
       status: 'ok',
       mensaje: 'API Vicky GurumiS & Trapillo activa. Usar POST para registrar pedidos.',
@@ -1945,6 +2247,8 @@ function doGet() {
       driveFolder: carpeta.getName(),
       catalogo: detalle.catalogo,
       packs: packs,
+      alertaPocosPacks: packs.length < 5,
+      fotosClientes: fotosClientes,
       precios: detalle.objeto,
     });
   } catch (err) {

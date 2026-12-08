@@ -1,6 +1,6 @@
 {
   "status": "ok",
-  "generadoEn": "2026-12-08T06:05:47.760311+00:00",
+  "generadoEn": "2026-12-08T06:39:20.243991+00:00",
   "catalogo": [
     {
       "codigo": "P",
@@ -19,6 +19,7 @@
       "aplicaDescuento": true,
       "stock": 22,
       "fotoUrl": "",
+      "fotoUrls": [],
       "activo": true
     },
     {
@@ -38,6 +39,7 @@
       "aplicaDescuento": true,
       "stock": 24,
       "fotoUrl": "",
+      "fotoUrls": [],
       "activo": true
     },
     {
@@ -57,6 +59,7 @@
       "aplicaDescuento": true,
       "stock": 13,
       "fotoUrl": "",
+      "fotoUrls": [],
       "activo": true
     },
     {
@@ -76,6 +79,7 @@
       "aplicaDescuento": true,
       "stock": 10,
       "fotoUrl": "",
+      "fotoUrls": [],
       "activo": true
     },
     {
@@ -95,6 +99,7 @@
       "aplicaDescuento": true,
       "stock": 12,
       "fotoUrl": "",
+      "fotoUrls": [],
       "activo": true
     },
     {
@@ -114,6 +119,7 @@
       "aplicaDescuento": true,
       "stock": 8,
       "fotoUrl": "",
+      "fotoUrls": [],
       "activo": true
     },
     {
@@ -133,6 +139,7 @@
       "aplicaDescuento": true,
       "stock": 0,
       "fotoUrl": "",
+      "fotoUrls": [],
       "activo": true
     }
   ],

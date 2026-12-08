@@ -39,6 +39,11 @@
   let catalogo = [];
   let catalogoByCode = {};
   let packs = [];
+  let fotosClientes = [];
+  let currentSort = 'az';
+  let randomTargetUnits = 10;
+  let pendingRandomPack = null;
+  let rouletteTimer = null;
   const cantidades = {};
   let packSeleccionado = '';
   let ultimoResumenMascotas = '';
@@ -87,7 +92,7 @@
     if (foto && (/^(https?:|img\/|assets\/)/i).test(foto)) {
       return optimizarUrlFoto(foto);
     }
-    return `img/mascotas/${imgSlug(item.codigo)}.jpg`;
+    return `assets/img/mascotas/${imgSlug(item.codigo)}.jpg`;
   }
 
   function buildWhatsAppUrl(texto) {
@@ -243,19 +248,48 @@
     };
   }
 
+  function ordenarCatalogo(items) {
+    const lista = items.slice();
+    if (currentSort === 'precio_asc') {
+      return lista.sort((a, b) => (Number(a.base) || 0) - (Number(b.base) || 0));
+    }
+    if (currentSort === 'precio_desc') {
+      return lista.sort((a, b) => (Number(b.base) || 0) - (Number(a.base) || 0));
+    }
+    if (currentSort === 'mas_vendidos') {
+      return lista.sort((a, b) => {
+        const diff = (Number(b.vendidos) || 0) - (Number(a.vendidos) || 0);
+        if (diff !== 0) return diff;
+        return String(a.producto || '').localeCompare(String(b.producto || ''), 'es', { sensitivity: 'base' });
+      });
+    }
+    if (currentSort === 'novedades') {
+      return lista.sort((a, b) => {
+        const fa = String(a.fechaAlta || '');
+        const fb = String(b.fechaAlta || '');
+        if (fa && fb && fa !== fb) return fb.localeCompare(fa);
+        if (fa !== fb) return fb ? 1 : -1;
+        return (Number(b.ordenOriginal) || 0) - (Number(a.ordenOriginal) || 0);
+      });
+    }
+    return lista.sort((a, b) => {
+      return String(a.producto || '').localeCompare(String(b.producto || ''), 'es', { sensitivity: 'base' });
+    });
+  }
+
   function renderCatalogo() {
     const container = document.getElementById('catalogoDinamico');
+    const filtersBar = document.getElementById('catalogFilters');
     if (!container) return;
 
     if (!catalogo.length) {
       container.innerHTML = '';
+      if (filtersBar) filtersBar.hidden = true;
       return;
     }
 
-    // Ordenar todos los productos A→Z por nombre (T7)
-    const items = catalogo.slice().sort((a, b) => {
-      return String(a.producto || '').localeCompare(String(b.producto || ''), 'es', { sensitivity: 'base' });
-    });
+    if (filtersBar) filtersBar.hidden = false;
+    const items = ordenarCatalogo(catalogo);
 
     // Nombre de sección único (tomar la primera categoría no vacía, o genérico)
     const nombreSeccion = items[0].categoria || 'Catálogo';
@@ -279,7 +313,7 @@
         .filter((f) => f && (/^(https?:|img\/|assets\/)/i).test(f))
         .map((f) => optimizarUrlFoto(f));
 
-      const primarySrc = escapeHtml(fotosValidas.length ? fotosValidas[0] : `img/mascotas/${imgSlug(code)}.jpg`);
+      const primarySrc = escapeHtml(fotosValidas.length ? fotosValidas[0] : `assets/img/mascotas/${imgSlug(code)}.jpg`);
 
       // Carrusel: si hay más de 1 foto, renderizar slides, flechas y puntos (sin style= inline)
       let imgHtml;
@@ -424,13 +458,18 @@
     const grid = document.getElementById('packsDinamicos');
     if (!section || !grid) return;
 
-    if (!packs.length) {
+    if (!packs.length && !catalogo.length) {
       section.hidden = true;
       grid.innerHTML = '';
       return;
     }
 
     section.hidden = false;
+    if (!packs.length) {
+      grid.innerHTML = '';
+      refreshIcons();
+      return;
+    }
     grid.innerHTML = packs
       .map((pack) => {
         const codeEsc = escapeHtml(pack.codigo);
@@ -785,7 +824,299 @@
     });
   }
 
+  const RANDOM_PACK_NAMES = [
+    'Combo Patas Felices ✨',
+    'El Pack del Día 🎉',
+    'Mix Sorpresa Trapillo 🐾',
+    'Combo Fiesta Mascotera 🌟',
+    'Sorpresa Vicky 💕',
+  ];
+
+  function generarPackAleatorio(totalUnidades) {
+    const elegibles = catalogo.filter((item) => {
+      if (!item || item.activo === false) return false;
+      return maxPermitidoPara(item.codigo) > 0;
+    });
+    if (!elegibles.length) return null;
+
+    const asignado = {};
+    let restante = Math.max(3, Number(totalUnidades) || 10);
+    let totalReal = 0;
+
+    let guard = 0;
+    while (restante > 0 && guard < 400) {
+      guard++;
+      const candidatos = elegibles.filter((it) => {
+        const ya = Number(asignado[it.codigo]) || 0;
+        return ya < maxPermitidoPara(it.codigo);
+      });
+      if (!candidatos.length) break;
+      const elegido = candidatos[Math.floor(Math.random() * candidatos.length)];
+      asignado[elegido.codigo] = (Number(asignado[elegido.codigo]) || 0) + 1;
+      restante--;
+      totalReal++;
+    }
+    if (totalReal < 3) return null;
+
+    const titulo = RANDOM_PACK_NAMES[Math.floor(Math.random() * RANDOM_PACK_NAMES.length)];
+    const tier = obtenerTier(totalReal);
+    let totalEstimado = 0;
+    Object.keys(asignado).forEach((cod) => {
+      const it = catalogoByCode[cod];
+      if (it) totalEstimado += asignado[cod] * precioTramoItem(it, tier);
+    });
+
+    return {
+      titulo: titulo,
+      totalUnidades: totalReal,
+      items: asignado,
+      totalEstimado: totalEstimado,
+    };
+  }
+
+  function mostrarComboEnRuleta(combo, spinning) {
+    const stage = document.getElementById('rouletteStage');
+    const titleEl = document.getElementById('rouletteTitle');
+    const priceEl = document.getElementById('roulettePrice');
+    const listEl = document.getElementById('rouletteItemsList');
+    const respinBtn = document.getElementById('respinPackBtn');
+    const confirmBtn = document.getElementById('confirmRandomPackBtn');
+    if (!stage || !combo) return;
+
+    stage.hidden = false;
+    stage.classList.toggle('is-spinning', Boolean(spinning));
+    if (titleEl) titleEl.textContent = `${combo.titulo} (${combo.totalUnidades} u.)`;
+    if (priceEl) priceEl.textContent = formatARS(combo.totalEstimado);
+    if (listEl) {
+      listEl.innerHTML = Object.keys(combo.items)
+        .map((cod) => {
+          const it = catalogoByCode[cod];
+          const nombre = it ? it.producto : cod;
+          return `<li>${combo.items[cod]}x ${escapeHtml(nombre)}</li>`;
+        })
+        .join('');
+    }
+    if (respinBtn) respinBtn.hidden = Boolean(spinning);
+    if (confirmBtn) confirmBtn.hidden = Boolean(spinning);
+  }
+
+  function girarRuletaPack() {
+    if (rouletteTimer) clearInterval(rouletteTimer);
+    const demo = generarPackAleatorio(randomTargetUnits);
+    if (!demo) {
+      showPackToast('No hay suficiente stock disponible para armar un pack sorpresa.');
+      return;
+    }
+
+    let ticks = 0;
+    const totalTicks = 9;
+    mostrarComboEnRuleta(demo, true);
+    rouletteTimer = setInterval(() => {
+      ticks++;
+      const paso = generarPackAleatorio(randomTargetUnits);
+      if (ticks >= totalTicks) {
+        clearInterval(rouletteTimer);
+        rouletteTimer = null;
+        pendingRandomPack = paso || demo;
+        mostrarComboEnRuleta(pendingRandomPack, false);
+        refreshIcons();
+      } else if (paso) {
+        mostrarComboEnRuleta(paso, true);
+      }
+    }, 90);
+  }
+
+  async function confirmarPackSorpresa() {
+    if (!pendingRandomPack) return;
+    const combo = pendingRandomPack;
+    packSeleccionado = combo.titulo;
+
+    Object.keys(cantidades).forEach((k) => {
+      cantidades[k] = 0;
+    });
+    Object.keys(combo.items).forEach((cod) => {
+      cantidades[cod] = Math.min(combo.items[cod], maxPermitidoPara(cod));
+    });
+    actualizarUI();
+    showPackToast(`🎉 ¡${combo.titulo} agregado a tu carrito!`);
+
+    const confirmBtn = document.getElementById('confirmRandomPackBtn');
+    if (confirmBtn) confirmBtn.disabled = true;
+    try {
+      const resp = await enviarBackend({
+        action: 'guardar_pack_random',
+        titulo: combo.titulo,
+        items: combo.items,
+        website: '',
+      });
+      if (resp && Array.isArray(resp.packs)) {
+        packs = resp.packs;
+        if (resp.pack && resp.pack.titulo) {
+          packSeleccionado = resp.pack.titulo;
+        }
+        renderPacks();
+      }
+    } catch (_) {
+      // Si falla la persistencia remota, el mix ya quedó cargado en el carrito
+    } finally {
+      if (confirmBtn) confirmBtn.disabled = false;
+    }
+  }
+
+  function renderComunidad() {
+    const galeria = document.getElementById('comunidadGaleria');
+    if (!galeria) return;
+
+    if (!Array.isArray(fotosClientes) || !fotosClientes.length) {
+      galeria.innerHTML = '<p class="community-empty">Todavía no hay fotos publicadas. ¡Sé el primero en compartir la foto de tu mascota!</p>';
+      return;
+    }
+
+    galeria.innerHTML = fotosClientes
+      .map((f) => {
+        const url = optimizarUrlFoto(String(f.urlFoto || '').trim());
+        const titulo = f.mascota ? `${f.nombre} y ${f.mascota}` : f.nombre;
+        const caption = [titulo, f.comentario].filter(Boolean).join(' — ');
+        return `
+          <article class="community-card">
+            <img src="${escapeHtml(url)}" alt="${escapeHtml(caption || 'Mascota Vicky GurumiS')}" class="js-lightbox-img">
+            <div class="community-card-body">
+              <div class="community-card-author">${escapeHtml(titulo || 'Cliente feliz')}</div>
+              ${f.comentario ? `<p class="community-card-note">${escapeHtml(f.comentario)}</p>` : ''}
+            </div>
+          </article>
+        `;
+      })
+      .join('');
+  }
+
+  function comprimirImagenCliente(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('No se pudo leer la imagen.'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('Archivo de imagen inválido.'));
+        img.onload = () => {
+          const maxDim = 900;
+          let w = img.width;
+          let h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w >= h) {
+              h = Math.round((h * maxDim) / w);
+              w = maxDim;
+            } else {
+              w = Math.round((w * maxDim) / h);
+              h = maxDim;
+            }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+          const base64 = dataUrl.split(',')[1] || '';
+          resolve({ base64: base64, mimeType: 'image/jpeg' });
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
   function wireEvents() {
+    const filtersBar = document.getElementById('catalogFilters');
+    if (filtersBar) {
+      filtersBar.addEventListener('click', (e) => {
+        const btn = e.target.closest('.filter-pill');
+        if (!btn) return;
+        const sortMode = btn.getAttribute('data-sort') || 'az';
+        if (sortMode === currentSort) return;
+        currentSort = sortMode;
+        filtersBar.querySelectorAll('.filter-pill').forEach((p) => {
+          p.classList.toggle('is-active', p === btn);
+        });
+        renderCatalogo();
+        actualizarUI();
+      });
+    }
+
+    const randomBox = document.getElementById('packRandomBox');
+    if (randomBox) {
+      randomBox.addEventListener('click', (e) => {
+        const sizeBtn = e.target.closest('.roulette-size-btn');
+        if (!sizeBtn) return;
+        randomTargetUnits = Number(sizeBtn.getAttribute('data-units')) || 10;
+        randomBox.querySelectorAll('.roulette-size-btn').forEach((b) => {
+          b.classList.toggle('is-active', b === sizeBtn);
+        });
+      });
+    }
+
+    const spinBtn = document.getElementById('spinPackBtn');
+    if (spinBtn) spinBtn.addEventListener('click', girarRuletaPack);
+    const respinBtn = document.getElementById('respinPackBtn');
+    if (respinBtn) respinBtn.addEventListener('click', girarRuletaPack);
+    const confirmRandomBtn = document.getElementById('confirmRandomPackBtn');
+    if (confirmRandomBtn) confirmRandomBtn.addEventListener('click', confirmarPackSorpresa);
+
+    const toggleFotoBtn = document.getElementById('toggleFotoClienteBtn');
+    const fotoForm = document.getElementById('fotoClienteForm');
+    if (toggleFotoBtn && fotoForm) {
+      toggleFotoBtn.addEventListener('click', () => {
+        fotoForm.hidden = !fotoForm.hidden;
+      });
+    }
+
+    if (fotoForm) {
+      fotoForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const hp = (document.getElementById('fcWebsiteHp')?.value || '').trim();
+        if (hp !== '') return;
+
+        const statusEl = document.getElementById('fcStatusMsg');
+        const submitFc = document.getElementById('fcSubmitBtn');
+        const setFcStatus = (txt, isErr) => {
+          if (!statusEl) return;
+          statusEl.textContent = txt;
+          statusEl.classList.toggle('is-error', Boolean(isErr));
+          statusEl.hidden = !txt;
+        };
+
+        const nombre = (document.getElementById('fcNombre')?.value || '').trim();
+        const mascota = (document.getElementById('fcMascota')?.value || '').trim();
+        const comentario = (document.getElementById('fcComentario')?.value || '').trim();
+        const fileInput = document.getElementById('fcArchivo');
+        const file = fileInput && fileInput.files ? fileInput.files[0] : null;
+
+        if (!nombre || !file) {
+          setFcStatus('Completá tu nombre y elegí una foto de tu mascota.', true);
+          return;
+        }
+
+        if (submitFc) submitFc.disabled = true;
+        setFcStatus('Subiendo foto...', false);
+        try {
+          const comp = await comprimirImagenCliente(file);
+          const resp = await enviarBackend({
+            action: 'subir_foto_cliente',
+            nombre: nombre,
+            mascota: mascota,
+            comentario: comentario,
+            base64: comp.base64,
+            mimeType: comp.mimeType,
+            website: hp,
+          });
+          fotoForm.reset();
+          setFcStatus(resp.mensaje || '¡Gracias! Recibimos tu foto; se publicará apenas Vicky la apruebe.', false);
+        } catch (errFc) {
+          setFcStatus((errFc && errFc.message) || 'No pudimos subir la foto en este momento.', true);
+        } finally {
+          if (submitFc) submitFc.disabled = false;
+        }
+      });
+    }
     const catContainer = document.getElementById('catalogoDinamico');
     if (catContainer) {
       catContainer.addEventListener('click', (e) => {
@@ -993,7 +1324,7 @@
     }
   }
 
-  function aplicarCatalogo(nuevoCatalogo, nuevosPacks) {
+  function aplicarCatalogo(nuevoCatalogo, nuevosPacks, nuevasFotosClientes) {
     catalogo = Array.isArray(nuevoCatalogo) ? nuevoCatalogo : [];
     catalogoByCode = {};
     catalogo.forEach((item) => {
@@ -1003,6 +1334,10 @@
     });
     if (Array.isArray(nuevosPacks)) {
       packs = nuevosPacks;
+    }
+    if (Array.isArray(nuevasFotosClientes)) {
+      fotosClientes = nuevasFotosClientes;
+      renderComunidad();
     }
     renderCatalogo();
     renderPacks();
@@ -1067,7 +1402,7 @@
     const remoteData = await fetchJsonConTimeout(CONFIG.APPS_SCRIPT_WEBHOOK_URL + '?action=catalogo', 10000);
     if (remoteData && remoteData.status === 'ok' && Array.isArray(remoteData.catalogo) && remoteData.catalogo.length > 0) {
       mostrarEstadoCatalogo('ok', '');
-      aplicarCatalogo(remoteData.catalogo, remoteData.packs || []);
+      aplicarCatalogo(remoteData.catalogo, remoteData.packs || [], remoteData.fotosClientes || []);
       return;
     }
 
@@ -1076,7 +1411,7 @@
     const localData = await fetchJsonConTimeout(`assets/data/catalogo.json?v=${versionMinuto}`, 4000);
     if (localData && localData.status === 'ok' && Array.isArray(localData.catalogo) && localData.catalogo.length > 0) {
       mostrarEstadoCatalogo('ok', '');
-      aplicarCatalogo(localData.catalogo, localData.packs || []);
+      aplicarCatalogo(localData.catalogo, localData.packs || [], localData.fotosClientes || []);
       return;
     }
 

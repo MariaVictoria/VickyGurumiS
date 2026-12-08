@@ -1,0 +1,201 @@
+/* ==========================================================================
+   Vicky GurumiS — Estilos específicos de Amigurumis & Hilados (home.html)
+   Usa las variables de assets/css/mascotas.css (cero blanco clínico)
+   ========================================================================== */
+
+.home-main {
+  padding-bottom: 16px;
+}
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin: 18px 0 14px;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 22px;
+  border-radius: 9999px;
+  background: var(--brand-rose);
+  color: var(--bg-surface);
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  border: 1px solid var(--brand-rose);
+  box-shadow: var(--shadow-sm);
+  transition: var(--transition);
+}
+
+.btn:hover {
+  background: var(--brand-rose-hover);
+  border-color: var(--brand-rose-hover);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+}
+
+.btn-secondary {
+  background: var(--accent-sage);
+  border-color: var(--accent-sage);
+  color: var(--bg-surface);
+}
+
+.btn-secondary:hover {
+  background: #3F705A;
+  border-color: #3F705A;
+}
+
+.hero-quote {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--accent-sage);
+}
+
+.section {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 28px 0;
+  text-align: center;
+}
+
+.section h2 {
+  font-family: 'Playfair Display', serif;
+  font-size: 28px;
+  color: var(--text-dark);
+  margin-bottom: 6px;
+}
+
+.section > p {
+  font-size: 15px;
+  color: var(--text-muted);
+  margin-bottom: 20px;
+}
+
+.gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 20px;
+  margin-top: 16px;
+}
+
+.item {
+  background: var(--bg-surface);
+  border: 1.5px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  box-shadow: var(--shadow-sm);
+  transition: var(--transition);
+}
+
+.item:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--shadow-md);
+  border-color: var(--brand-rose);
+}
+
+.item img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-subtle);
+  cursor: zoom-in;
+  display: block;
+}
+
+.item p {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-dark);
+  margin: 0;
+  flex-grow: 1;
+}
+
+.item .btn {
+  width: 100%;
+  padding: 10px 16px;
+}
+
+.colors {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  margin: 12px 0 22px;
+}
+
+.color {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 2px solid var(--border-soft);
+  box-shadow: var(--shadow-sm);
+}
+
+.swatch-rosa { background: #F9D9DF; }
+.swatch-lavanda { background: #E9DDF2; }
+.swatch-cielo { background: #D7E5F5; }
+.swatch-crema { background: #F5E6D3; }
+
+.about {
+  max-width: 620px;
+  margin: 0 auto;
+  font-size: 16px;
+  line-height: 1.65;
+  color: var(--text-muted);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md);
+  padding: 22px 24px;
+  box-shadow: var(--shadow-sm);
+}
+
+#modal {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  padding: 24px;
+  background: rgba(39, 33, 30, 0.85);
+  backdrop-filter: blur(4px);
+  align-items: center;
+  justify-content: center;
+  cursor: zoom-out;
+}
+
+#modal.is-open {
+  display: flex;
+}
+
+#modal img {
+  max-width: 92vw;
+  max-height: 86vh;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  padding: 6px;
+  border: 1px solid var(--border-soft);
+  box-shadow: var(--shadow-lg);
+}
+
+@media (max-width: 640px) {
+  .section {
+    padding: 20px 0;
+  }
+
+  .section h2 {
+    font-size: 24px;
+  }
+
+  .gallery {
+    grid-template-columns: 1fr;
+  }
+}
