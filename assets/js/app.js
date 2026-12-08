@@ -879,36 +879,59 @@
     }
   }
 
-  async function cargarCatalogoDesdeSheet() {
-    mostrarEstadoCatalogo('loading', 'Cargando catálogo, precios y stock actualizados desde nuestra planilla...');
+  async function fetchJsonConTimeout(url, timeoutMs) {
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
     try {
-      const res = await fetch(CONFIG.APPS_SCRIPT_WEBHOOK_URL + '?action=catalogo', {
+      const res = await fetch(url, {
         method: 'GET',
         cache: 'no-store',
+        signal: controller ? controller.signal : undefined,
       });
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      const data = await res.json();
-      if (!data || data.status !== 'ok' || !Array.isArray(data.catalogo)) {
-        mostrarEstadoCatalogo(
-          'error',
-          'Todavía falta actualizar el script de Google Sheets con la última versión para mostrar tu catálogo en vivo.'
-        );
+      if (!res.ok) return null;
+      return await res.json();
+    } catch (_) {
+      return null;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  async function cargarCatalogoDesdeSheet() {
+    mostrarEstadoCatalogo('loading', 'Cargando catálogo, precios y stock actualizados desde nuestra planilla...');
+
+    // 1. Carga instantánea desde el archivo generado por el Panel Python (si existe en el sitio)
+    let cargaLocalOk = false;
+    const versionMinuto = Math.floor(Date.now() / 60000);
+    const localData = await fetchJsonConTimeout(`assets/data/catalogo.json?v=${versionMinuto}`, 4000);
+    if (localData && localData.status === 'ok' && Array.isArray(localData.catalogo) && localData.catalogo.length > 0) {
+      mostrarEstadoCatalogo('ok', '');
+      aplicarCatalogo(localData.catalogo, localData.packs || []);
+      cargaLocalOk = true;
+    }
+
+    // 2. Actualización en vivo desde Google Sheets / Apps Script (máximo 8 segundos)
+    const remoteData = await fetchJsonConTimeout(CONFIG.APPS_SCRIPT_WEBHOOK_URL + '?action=catalogo', 8000);
+    if (remoteData && remoteData.status === 'ok' && Array.isArray(remoteData.catalogo)) {
+      if (remoteData.catalogo.length > 0) {
+        mostrarEstadoCatalogo('ok', '');
+        aplicarCatalogo(remoteData.catalogo, remoteData.packs || []);
         return;
       }
-      if (data.catalogo.length === 0) {
-        aplicarCatalogo([], data.packs || []);
+      if (!cargaLocalOk) {
+        aplicarCatalogo([], remoteData.packs || []);
         mostrarEstadoCatalogo(
           'error',
           'No hay productos activos cargados en la pestaña "Precios Web" del Excel en este momento.'
         );
         return;
       }
-      mostrarEstadoCatalogo('ok', '');
-      aplicarCatalogo(data.catalogo, data.packs || []);
-    } catch (_) {
+    }
+
+    if (!cargaLocalOk) {
       mostrarEstadoCatalogo(
         'error',
-        'No pudimos conectar con Google Sheets para traer precios y stock actualizados.'
+        'No pudimos conectar con la lista de precios en vivo. Intentá reintentar o consultanos por WhatsApp.'
       );
     }
   }
