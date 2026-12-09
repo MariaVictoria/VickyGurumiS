@@ -172,7 +172,7 @@
     let isPlaying = false;
     let audioFailed = false;
 
-    const GESTURE_EVENTS = ['click', 'touchend', 'keydown'];
+    const GESTURE_EVENTS = ['click', 'touchend', 'touchstart', 'keydown', 'scroll', 'pointermove'];
 
     function updateBtnState() {
       if (audioFailed) {
@@ -185,19 +185,22 @@
       btn.classList.toggle('is-playing', isPlaying && !muted);
       btn.classList.toggle('is-waiting', waitingUnlock);
       btn.setAttribute('aria-pressed', (isPlaying && !muted) ? 'true' : 'false');
-      btn.textContent = (muted || waitingUnlock) ? '🔇' : '🔊';
-    }
-
-    function detachFirstInteraction() {
-      GESTURE_EVENTS.forEach((evt) => {
-        document.removeEventListener(evt, onFirstInteraction, true);
-      });
+      btn.textContent = userMuted ? '🔇' : (waitingUnlock ? '🎵' : '🔊');
     }
 
     function attachFirstInteraction() {
       GESTURE_EVENTS.forEach((evt) => {
-        const opts = evt === 'click' ? { capture: true } : { capture: true, passive: true };
+        const passive = evt === 'scroll' || evt === 'pointermove' || evt === 'touchstart';
+        const opts = passive ? { capture: true, passive: true } : { capture: true };
         document.addEventListener(evt, onFirstInteraction, opts);
+      });
+    }
+
+    function detachFirstInteraction() {
+      GESTURE_EVENTS.forEach((evt) => {
+        const passive = evt === 'scroll' || evt === 'pointermove' || evt === 'touchstart';
+        const opts = passive ? { capture: true, passive: true } : { capture: true };
+        document.removeEventListener(evt, onFirstInteraction, opts);
       });
     }
 
