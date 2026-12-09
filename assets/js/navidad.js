@@ -20,7 +20,7 @@
     const slowFactor = reducedMotion ? 0.55 : 1;
 
     const flakes = [];
-    const COUNT = 54;
+    const COUNT = 28;
     let width = 0;
     let height = 0;
     let animId = null;
