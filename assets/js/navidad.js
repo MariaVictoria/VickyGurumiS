@@ -162,7 +162,11 @@
     audioEl.volume = savedVol;
     audioEl.preload = 'auto';
     audioEl.muted = false;
+    audioEl.hidden = true;
     audioEl.setAttribute('playsinline', '');
+    if (document.body) {
+      document.body.appendChild(audioEl);
+    }
 
     let userMuted = false;
     let isPlaying = false;
@@ -181,7 +185,7 @@
       btn.classList.toggle('is-playing', isPlaying && !muted);
       btn.classList.toggle('is-waiting', waitingUnlock);
       btn.setAttribute('aria-pressed', (isPlaying && !muted) ? 'true' : 'false');
-      btn.textContent = muted ? '🔇' : '🔊';
+      btn.textContent = (muted || waitingUnlock) ? '🔇' : '🔊';
     }
 
     function detachFirstInteraction() {
@@ -192,12 +196,14 @@
 
     function attachFirstInteraction() {
       GESTURE_EVENTS.forEach((evt) => {
-        document.addEventListener(evt, onFirstInteraction, { capture: true, passive: true });
+        const opts = evt === 'click' ? { capture: true } : { capture: true, passive: true };
+        document.addEventListener(evt, onFirstInteraction, opts);
       });
     }
 
     function tryStartAudio() {
       if (audioFailed || userMuted || isPlaying || audioEl.volume === 0) return;
+      if (!audioEl.paused && !audioEl.ended) return;
       try {
         const p = audioEl.play();
         if (p && typeof p.then === 'function') {
