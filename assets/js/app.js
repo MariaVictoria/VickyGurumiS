@@ -250,7 +250,7 @@
   function actualizarTextosPromos() {
     const topEl = document.getElementById('topPromoText');
     if (topEl) {
-      topEl.textContent = '¡Super Descuentos automáticos! (desde 5% hasta 40% OFF en 20+ u. y premios sorpresa en tu carrito en cada compra)';
+      topEl.textContent = '¡Super Descuentos automáticos! (desde 5% hasta 40% OFF en 20+ u.) y Premios Sorpresa en tu carrito en cada compra !!! ';
     }
   }
 
