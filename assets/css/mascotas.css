@@ -2642,3 +2642,147 @@ body.theme-navidad .festive-audio-ctrl[hidden] {
   border-radius: var(--radius-sm);
   text-align: center;
 }
+
+/* ==========================================================================
+   Ruleta de Premio Navideña (post-confirmación de pedido)
+   ========================================================================== */
+.prize-roulette-wrap {
+  margin: 18px 0 10px;
+  background: linear-gradient(135deg, #FFF0F3 0%, #FFF8E7 100%);
+  border: 2px dashed #C93B4B;
+  border-radius: var(--radius-lg);
+  padding: 20px 18px 18px;
+  text-align: center;
+}
+
+.prize-roulette-wrap[hidden] { display: none; }
+
+.prize-roulette-kicker {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: #C93B4B;
+  margin-bottom: 4px;
+}
+
+.prize-roulette-title {
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--text-dark);
+  margin: 2px 0 4px;
+}
+
+.prize-roulette-lead {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin-bottom: 14px;
+}
+
+.prize-roulette-wheel-wrap {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.prize-roulette-pointer {
+  font-size: 18px;
+  color: #C93B4B;
+  line-height: 1;
+  margin-bottom: 2px;
+  display: block;
+}
+
+.prize-roulette-wheel-svg {
+  width: 120px;
+  height: 120px;
+  transition: transform 0.05s linear;
+}
+
+.prize-roulette-wheel-svg.is-spinning {
+  /* JS controla la rotación directamente */
+}
+
+.prize-roulette-spin-btn {
+  background: #C93B4B;
+  color: #FAF7F2;
+  border: none;
+  border-radius: 9999px;
+  padding: 12px 28px;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: var(--transition);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  box-shadow: 0 4px 16px rgba(201, 59, 75, 0.35);
+}
+
+.prize-roulette-spin-btn:hover:not(:disabled) {
+  background: #A82D3B;
+  transform: scale(1.04);
+}
+
+.prize-roulette-spin-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.prize-result {
+  margin-top: 16px;
+  background: #FAF7F2;
+  border: 1.5px solid #EADBCE;
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  text-align: left;
+  animation: prizeReveal 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.prize-result[hidden] { display: none; }
+
+@keyframes prizeReveal {
+  from { opacity: 0; transform: scale(0.88); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+.prize-result-icon {
+  font-size: 32px;
+  flex-shrink: 0;
+  line-height: 1;
+}
+
+.prize-result-body strong {
+  display: block;
+  font-size: 15px;
+  color: var(--text-dark);
+  margin-bottom: 3px;
+}
+
+.prize-result-body p {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  margin: 0;
+}
+
+.prize-result-code {
+  display: block;
+  margin-top: 8px;
+  background: #FFF0F3;
+  border: 1px dashed #C93B4B;
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 13px;
+  font-weight: 800;
+  color: #C93B4B;
+  letter-spacing: 0.5px;
+  word-break: break-all;
+}
+
+.prize-result-code[hidden] { display: none; }

@@ -474,6 +474,36 @@
             está listo antes de los días estimados, te avisamos!</p>
         </div>
         <pre id="orderReceipt" class="order-receipt"></pre>
+
+        <!-- 🎲 RULETA DE PREMIO NAVIDEÑA -->
+        <div id="prizeRouletteWrap" class="prize-roulette-wrap" hidden>
+          <div class="prize-roulette-header">
+            <span class="prize-roulette-kicker">🎄 ¡REGALO SORPRESA!</span>
+            <h4 class="prize-roulette-title">🎲 Girá tu ruleta de premio</h4>
+            <p class="prize-roulette-lead">Cada pedido tiene su sorpresa. ¡Girá y descubrí qué te lleva tu mascota!</p>
+          </div>
+          <div class="prize-roulette-wheel-wrap" aria-hidden="true">
+            <span class="prize-roulette-pointer">▼</span>
+            <svg id="prizeRouletteWheelSvg" class="prize-roulette-wheel-svg" viewBox="0 0 120 120">
+              <circle cx="60" cy="60" r="54" fill="none" stroke="#C93B4B" stroke-width="3" />
+              <circle cx="60" cy="60" r="14" fill="#FAF7F2" stroke="#C93B4B" stroke-width="2.5" />
+              <text x="60" y="65" text-anchor="middle" font-size="13">🎁</text>
+            </svg>
+          </div>
+          <button id="spinPrizeBtn" type="button" class="prize-roulette-spin-btn">
+            <span>🎄 ¡Girar ruleta!</span>
+          </button>
+          <div id="prizeResult" class="prize-result" hidden>
+            <div id="prizeResultIcon" class="prize-result-icon"></div>
+            <div class="prize-result-body">
+              <strong id="prizeResultTitle"></strong>
+              <p id="prizeResultDesc"></p>
+              <code id="prizeResultCode" class="prize-result-code" hidden></code>
+            </div>
+          </div>
+        </div>
+        <!-- /RULETA DE PREMIO -->
+
         <div class="success-actions">
           <a id="whatsappOrderBtn" href="#" target="_blank" rel="noopener" class="btn-checkout btn-checkout-full">
             <i data-lucide="message-circle" class="icon-sm"></i>

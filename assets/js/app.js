@@ -250,10 +250,7 @@
   function actualizarTextosPromos() {
     const topEl = document.getElementById('topPromoText');
     if (topEl) {
-      if (!escalasCargadasDesdeSheet && catalogo.length === 0) return;
-      const minT = obtenerTramoMinimo();
-      const maxT = obtenerTramoMaximo();
-      topEl.textContent = `¡Super Descuentos automáticos desde ${minT.min} unidades (${minT.pct}% hasta ${maxT.pct}% OFF en ${maxT.min}+ u.)!`;
+      topEl.textContent = '¡Super Descuentos automáticos! (desde 5% hasta 40% OFF en 20+ u. y premios sorpresa en tu carrito en cada compra)';
     }
   }
 
@@ -2205,6 +2202,11 @@
             emailNota,
             resp.datosPago || null
           );
+
+          // Mostrar ruleta de premio navideña
+          if (typeof window.vgMostrarRuletaPremio === 'function') {
+            window.vgMostrarRuletaPremio(info.totalGeneral, info.tier.pct, resp.pedidoId || '');
+          }
         } catch (err) {
           setLoading(false);
           if (err && err.isBusinessError) {
@@ -2444,5 +2446,266 @@
     actualizarTextosPromos();
     actualizarUI();
     cargarCatalogoDesdeSheet();
+    initPrizeRoulette();
   });
+
+  /* ==========================================================================
+     Ruleta de Premio Navideña
+     Función completamente independiente — no modifica ninguna lógica existente.
+     Se llama desde mostrarExitoMascotas() via window.vgMostrarRuletaPremio()
+     ========================================================================== */
+  function initPrizeRoulette() {
+
+    // Tablas de sectores por nivel
+    // type: 'pct' = descuento sobre este pedido | 'coupon' = cupón futuro | 'toy' = juguete P | 'respin' | 'none'
+    const NIVELES = {
+      1: [ // < $8.000
+        { id: 'off5_hoy',  emoji: '🎉', label: '5% OFF este pedido',          prob: 0.11, type: 'pct',    val: 0.05, cap: 400   },
+        { id: 'cup5',      emoji: '🏷️', label: 'Cupón 5% próx. compra',       prob: 0.33, type: 'coupon', val: 0.05, cap: 2000  },
+        { id: 'cup8',      emoji: '🏷️', label: 'Cupón 8% próx. compra',       prob: 0.22, type: 'coupon', val: 0.08, cap: 2000  },
+        { id: 'cup10ref',  emoji: '🏷️', label: 'Cupón 10% para un referido',  prob: 0.22, type: 'coupon', val: 0.10, cap: 2500  },
+        { id: 'respin',    emoji: '🔄', label: 'Tirá de nuevo',                prob: 0.12, type: 'respin'                        },
+      ],
+      2: [ // $8.000 – $24.999
+        { id: 'off5_hoy',  emoji: '🎉', label: '5% OFF este pedido',          prob: 0.17, type: 'pct',    val: 0.05, cap: 1500  },
+        { id: 'off7_hoy',  emoji: '🎊', label: '7% OFF este pedido',          prob: 0.11, type: 'pct',    val: 0.07, cap: 2000  },
+        { id: 'cup5',      emoji: '🏷️', label: 'Cupón 5% próx. compra',       prob: 0.23, type: 'coupon', val: 0.05, cap: 2000  },
+        { id: 'cup8',      emoji: '🏷️', label: 'Cupón 8% próx. compra',       prob: 0.17, type: 'coupon', val: 0.08, cap: 2000  },
+        { id: 'cup10ref',  emoji: '🏷️', label: 'Cupón 10% para un referido',  prob: 0.15, type: 'coupon', val: 0.10, cap: 2500  },
+        { id: 'nada',      emoji: '🐾', label: '¡Seguí participando!',        prob: 0.06, type: 'none'                           },
+        { id: 'respin',    emoji: '🔄', label: 'Tirá de nuevo',                prob: 0.11, type: 'respin'                        },
+      ],
+      3: [ // $25.000+ minorista (tier.pct === 0)
+        { id: 'off5_hoy',  emoji: '🎉', label: '5% OFF este pedido',          prob: 0.09, type: 'pct',    val: 0.05, cap: 1500  },
+        { id: 'off7_hoy',  emoji: '🎊', label: '7% OFF este pedido',          prob: 0.06, type: 'pct',    val: 0.07, cap: 2000  },
+        { id: 'off10_hoy', emoji: '🎁', label: '10% OFF este pedido',         prob: 0.04, type: 'pct',    val: 0.10, cap: 2500  },
+        { id: 'toyP',      emoji: '🎀', label: '¡Juguete P de regalo!',       prob: 0.15, type: 'toy'                           },
+        { id: 'cup5',      emoji: '🏷️', label: 'Cupón 5% próx. compra',       prob: 0.24, type: 'coupon', val: 0.05, cap: 2000  },
+        { id: 'cup8',      emoji: '🏷️', label: 'Cupón 8% próx. compra',       prob: 0.18, type: 'coupon', val: 0.08, cap: 2000  },
+        { id: 'cup10ref',  emoji: '🏷️', label: 'Cupón 10% para un referido',  prob: 0.14, type: 'coupon', val: 0.10, cap: 2500  },
+        { id: 'respin',    emoji: '🔄', label: 'Tirá de nuevo',                prob: 0.10, type: 'respin'                        },
+      ],
+      4: [ // $25.000+ mayorista (tier.pct > 0) — sin % OFF este pedido
+        { id: 'toyP',      emoji: '🎀', label: '¡Juguete P de regalo!',       prob: 0.15, type: 'toy'                           },
+        { id: 'cup5',      emoji: '🏷️', label: 'Cupón 5% próx. compra',       prob: 0.33, type: 'coupon', val: 0.05, cap: 2000  },
+        { id: 'cup8',      emoji: '🏷️', label: 'Cupón 8% próx. compra',       prob: 0.24, type: 'coupon', val: 0.08, cap: 2000  },
+        { id: 'cup10ref',  emoji: '🏷️', label: 'Cupón 10% para un referido',  prob: 0.18, type: 'coupon', val: 0.10, cap: 2500  },
+        { id: 'respin',    emoji: '🔄', label: 'Tirá de nuevo',                prob: 0.10, type: 'respin'                        },
+      ],
+    };
+
+    // Colores de sectores para el SVG de la rueda
+    const SECTOR_COLORS = ['#C93B4B','#F4C77B','#4E876E','#C9B2D9','#E27387','#FAD4A0','#A82D3B','#EBF4F0','#D05F74'];
+
+    function elegirNivel(totalGeneral, tierPct) {
+      if (totalGeneral >= 25000) return tierPct > 0 ? 4 : 3;
+      if (totalGeneral >= 8000) return 2;
+      return 1;
+    }
+
+    function tablaSinRespin(sectores) {
+      const sin = sectores.filter((s) => s.type !== 'respin');
+      const suma = sin.reduce((a, s) => a + s.prob, 0);
+      return sin.map((s) => Object.assign({}, s, { prob: s.prob / suma }));
+    }
+
+    function girarRandom(sectores) {
+      const r = Math.random();
+      let acum = 0;
+      for (const s of sectores) {
+        acum += s.prob;
+        if (r < acum) return s;
+      }
+      return sectores[sectores.length - 1];
+    }
+
+    function generarCodigoCupon(pedidoId, sectorId) {
+      const tag = sectorId.replace(/_/g, '').toUpperCase().slice(0, 8);
+      const pid = String(pedidoId || '').replace(/[^A-Z0-9]/gi, '').slice(-8).toUpperCase();
+      return 'VG-' + (pid || Date.now().toString(36).toUpperCase()) + '-' + tag;
+    }
+
+    function describirPremio(sector, totalGeneral, pedidoId) {
+      const descuento = sector.type === 'pct'
+        ? Math.min(Math.round(totalGeneral * sector.val), sector.cap || 99999)
+        : null;
+
+      const expDias = sector.exp || 45;
+      const fecha = new Date();
+      fecha.setDate(fecha.getDate() + expDias);
+      const expFmt = fecha.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+
+      switch (sector.type) {
+        case 'pct':
+          return {
+            titulo: `${sector.label} — te ahorrás $${descuento.toLocaleString('es-AR')}`,
+            desc: `Vicky te aplica este descuento al recibir tu comprobante. ¡Ya está incluido en tu pedido!`,
+            codigo: null,
+          };
+        case 'toy':
+          return {
+            titulo: '🎀 ¡Ganaste un juguete P de regalo!',
+            desc: 'Vicky sumará un juguete Pequeño al preparar tu pedido. ¡Sorpresa para tu mascota!',
+            codigo: null,
+          };
+        case 'coupon': {
+          const codigo = generarCodigoCupon(pedidoId, sector.id);
+          return {
+            titulo: sector.label,
+            desc: `Válido para tu próxima compra (mín. $8.000, no acumulable con descuentos por cantidad, vence ${expFmt}). Presentalo por WhatsApp al hacer tu próximo pedido.`,
+            codigo: codigo,
+          };
+        }
+        case 'none':
+          return {
+            titulo: '🐾 ¡Seguí participando!',
+            desc: 'Esta vez no salió premio, ¡pero la suerte está de tu lado en el próximo pedido!',
+            codigo: null,
+          };
+        default:
+          return { titulo: '', desc: '', codigo: null };
+      }
+    }
+
+    function dibujarRueda(svgEl, sectores) {
+      const cx = 60, cy = 60, r = 54;
+      // Limpiar todo menos el círculo exterior y el centro
+      while (svgEl.firstChild) svgEl.removeChild(svgEl.firstChild);
+
+      const sinRespin = sectores.filter((s) => s.type !== 'respin');
+      const total = sinRespin.reduce((a, s) => a + s.prob, 0);
+      let ang = -Math.PI / 2;
+
+      sinRespin.forEach((s, i) => {
+        const slice = (s.prob / total) * 2 * Math.PI;
+        const x1 = cx + r * Math.cos(ang);
+        const y1 = cy + r * Math.sin(ang);
+        const x2 = cx + r * Math.cos(ang + slice);
+        const y2 = cy + r * Math.sin(ang + slice);
+        const large = slice > Math.PI ? 1 : 0;
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        path.setAttribute('d', `M${cx},${cy} L${x1},${y1} A${r},${r} 0 ${large},1 ${x2},${y2} Z`);
+        path.setAttribute('fill', SECTOR_COLORS[i % SECTOR_COLORS.length]);
+        svgEl.appendChild(path);
+
+        // Emoji en el centro del sector
+        const midAng = ang + slice / 2;
+        const tr = r * 0.65;
+        const tx = cx + tr * Math.cos(midAng);
+        const ty = cy + tr * Math.sin(midAng);
+        const txt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        txt.setAttribute('x', String(tx));
+        txt.setAttribute('y', String(ty + 5));
+        txt.setAttribute('text-anchor', 'middle');
+        txt.setAttribute('font-size', '10');
+        txt.textContent = s.emoji || '⭐';
+        svgEl.appendChild(txt);
+
+        ang += slice;
+      });
+
+      // Borde exterior
+      const circ = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      circ.setAttribute('cx', '60'); circ.setAttribute('cy', '60'); circ.setAttribute('r', '54');
+      circ.setAttribute('fill', 'none'); circ.setAttribute('stroke', '#C93B4B'); circ.setAttribute('stroke-width', '3');
+      svgEl.appendChild(circ);
+
+      // Centro
+      const centro = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      centro.setAttribute('cx', '60'); centro.setAttribute('cy', '60'); centro.setAttribute('r', '12');
+      centro.setAttribute('fill', '#FAF7F2'); centro.setAttribute('stroke', '#C93B4B'); centro.setAttribute('stroke-width', '2');
+      svgEl.appendChild(centro);
+      const centroTxt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      centroTxt.setAttribute('x', '60'); centroTxt.setAttribute('y', '65');
+      centroTxt.setAttribute('text-anchor', 'middle'); centroTxt.setAttribute('font-size', '11');
+      centroTxt.textContent = '🎁';
+      svgEl.appendChild(centroTxt);
+    }
+
+    function animarRueda(svgEl, durMs, vueltasExtra, anguloFinal, cb) {
+      const inicio = performance.now();
+      const totalAngulo = vueltasExtra * 2 * Math.PI + anguloFinal;
+      let rotActual = 0;
+
+      function step(now) {
+        const t = Math.min((now - inicio) / durMs, 1);
+        // Ease out cubic
+        const ease = 1 - Math.pow(1 - t, 3);
+        rotActual = ease * totalAngulo;
+        svgEl.style.transform = `rotate(${rotActual * 180 / Math.PI}deg)`;
+        svgEl.style.transformOrigin = '60px 60px';
+        if (t < 1) {
+          requestAnimationFrame(step);
+        } else {
+          cb();
+        }
+      }
+      requestAnimationFrame(step);
+    }
+
+    // Exponer función para que mostrarExitoMascotas la llame
+    window.vgMostrarRuletaPremio = function(totalGeneral, tierPct, pedidoId) {
+      const wrap = document.getElementById('prizeRouletteWrap');
+      const spinBtn = document.getElementById('spinPrizeBtn');
+      const resultEl = document.getElementById('prizeResult');
+      const resultIcon = document.getElementById('prizeResultIcon');
+      const resultTitle = document.getElementById('prizeResultTitle');
+      const resultDesc = document.getElementById('prizeResultDesc');
+      const resultCode = document.getElementById('prizeResultCode');
+      const svgEl = document.getElementById('prizeRouletteWheelSvg');
+      if (!wrap || !spinBtn || !svgEl) return;
+
+      const nivel = elegirNivel(totalGeneral, tierPct);
+      const sectores = NIVELES[nivel];
+      let yaGiro = false;
+
+      dibujarRueda(svgEl, sectores);
+      if (resultEl) resultEl.hidden = true;
+      wrap.hidden = false;
+
+      spinBtn.addEventListener('click', function onSpin() {
+        if (yaGiro) return;
+        yaGiro = true;
+        spinBtn.disabled = true;
+
+        // Activar música si no está sonando
+        document.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+
+        // Elegir resultado
+        let resultado = girarRandom(sectores);
+        let esPrimerRespin = resultado.type === 'respin';
+        if (esPrimerRespin) {
+          resultado = girarRandom(tablaSinRespin(sectores));
+        }
+
+        // Calcular ángulo final apuntando al sector ganador
+        const sinRespin = sectores.filter((s) => s.type !== 'respin');
+        const totalProb = sinRespin.reduce((a, s) => a + s.prob, 0);
+        let angAcum = 0;
+        let angSector = 0;
+        for (const s of sinRespin) {
+          const slice = (s.prob / totalProb) * 2 * Math.PI;
+          if (s.id === resultado.id) {
+            angSector = angAcum + slice / 2;
+            break;
+          }
+          angAcum += slice;
+        }
+        // El puntero apunta a -PI/2 (arriba), compensar
+        const anguloFinal = (2 * Math.PI - angSector) - (-Math.PI / 2);
+
+        animarRueda(svgEl, 3200, 5, anguloFinal, () => {
+          const info = describirPremio(resultado, totalGeneral, pedidoId);
+          if (resultIcon) resultIcon.textContent = resultado.emoji || '🎁';
+          if (resultTitle) resultTitle.textContent = info.titulo;
+          if (resultDesc) resultDesc.textContent = info.desc;
+          if (resultCode) {
+            resultCode.textContent = info.codigo || '';
+            resultCode.hidden = !info.codigo;
+          }
+          if (resultEl) resultEl.hidden = false;
+        });
+      }, { once: true });
+    };
+  }
 })();
