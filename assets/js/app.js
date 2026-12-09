@@ -1019,6 +1019,7 @@
         <span class="summary-total-accent">${formatARS(info.totalGeneral)}</span>
       </div>
       ${savingHtml}
+      <div class="summary-shipping-note">🚚 Envío a cargo del comprador — se coordina directamente con la tienda.</div>
     `;
   }
 
@@ -1139,6 +1140,7 @@
       lineas.push(`• *Ahorro aplicado:* ${formatARS(info.ahorro)}`);
     }
     lineas.push(`• *Total estimado:* ${formatARS(info.totalGeneral)}`);
+    lineas.push(`• *Envío:* A cargo del comprador — se coordina directamente con la tienda.`);
     lineas.push(`• *Demora estimada:* ${demora} días hábiles (mínimo 7 días hábiles contados desde la imputación del pago; si está antes, ¡te avisamos!).`);
     const dp = datosPago && typeof datosPago === 'object' ? datosPago : null;
     if (dp && (dp.alias || dp.cbu || dp.titular || dp.entidad)) {

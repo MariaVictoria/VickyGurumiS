@@ -2628,3 +2628,17 @@ body.theme-navidad .festive-audio-ctrl[hidden] {
     width: 84px;
   }
 }
+
+/* Nota de envío — sidebar del carrito y modal de checkout */
+.sidebar-shipping-note,
+.summary-shipping-note {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  padding: 7px 10px;
+  margin-top: 8px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  text-align: center;
+}
