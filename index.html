@@ -160,7 +160,7 @@
         <div id="catalogoDinamico"></div>
       </div>
     </div>
-
+<!--
     <section id="packsSection" class="packs-block" aria-labelledby="packsTitulo" hidden>
       <div id="packsFijosWrap">
         <div class="section-title">
@@ -231,8 +231,7 @@
           </div>
         </div>
       </article>
-      FIN RULETA DE PACKS -->
-
+      FIN RULETA DE PACKS
       <div id="packsRandomSection" class="packs-random-winners" hidden>
         <div class="section-title">
           <h3>
@@ -273,7 +272,7 @@
         </button>
       </div>
     </div>
-
+  -->
     <section id="comunidadSection" class="community-block" aria-labelledby="comunidadTitulo">
       <div class="section-title">
         <h3 id="comunidadTitulo">
@@ -461,23 +460,8 @@
       </form>
 
       <div id="successScreen" class="success-panel" hidden>
-        <h4 id="successTitle">⏳ ¡Solicitud de pedido registrada!</h4>
-        <p id="successLead" class="success-lead">Revisá el resumen, realizá la transferencia y adjuntá el comprobante
-          por WhatsApp.</p>
-        <p id="successEmailNote" class="success-email-note" hidden></p>
-        <div id="paymentInfoBox" class="payment-info-box" hidden>
-          <div class="payment-info-head">
-            <strong>💳 Datos para depósito / transferencia</strong>
-            <button id="copyAliasBtn" type="button" class="btn-outline payment-copy-btn" hidden>📋 Copiar Alias</button>
-          </div>
-          <ul id="paymentDetailsList" class="payment-details-list"></ul>
-          <p class="payment-receipt-hint">📎 Enviá tu comprobante al WhatsApp <strong>+54 9 351 218-2548</strong>
-            (también te dejamos el botón directo de WhatsApp en tu email por si se cierra esta página). ¡Si tu pedido
-            está listo antes de los días estimados, te avisamos!</p>
-        </div>
-        <pre id="orderReceipt" class="order-receipt"></pre>
 
-        <!-- 🎲 RULETA DE PREMIO NAVIDEÑA -->
+        <!-- 🎲 RULETA DE PREMIO NAVIDEÑA — siempre primero -->
         <div id="prizeRouletteWrap" class="prize-roulette-wrap" hidden>
           <div class="prize-roulette-header">
             <span class="prize-roulette-kicker">🎄 ¡REGALO SORPRESA!</span>
@@ -506,6 +490,21 @@
         </div>
         <!-- /RULETA DE PREMIO -->
 
+        <h4 id="successTitle">⏳ ¡Solicitud de pedido registrada!</h4>
+        <p id="successLead" class="success-lead">Revisá el resumen, realizá la transferencia y adjuntá el comprobante
+          por WhatsApp.</p>
+        <p id="successEmailNote" class="success-email-note" hidden></p>
+        <div id="paymentInfoBox" class="payment-info-box" hidden>
+          <div class="payment-info-head">
+            <strong>💳 Datos para depósito / transferencia</strong>
+            <button id="copyAliasBtn" type="button" class="btn-outline payment-copy-btn" hidden>📋 Copiar Alias</button>
+          </div>
+          <ul id="paymentDetailsList" class="payment-details-list"></ul>
+          <p class="payment-receipt-hint">📎 Enviá tu comprobante al WhatsApp <strong>+54 9 351 218-2548</strong>
+            (también te dejamos el botón directo de WhatsApp en tu email por si se cierra esta página). ¡Si tu pedido
+            está listo antes de los días estimados, te avisamos!</p>
+        </div>
+        <pre id="orderReceipt" class="order-receipt"></pre>
         <div class="success-actions">
           <a id="whatsappOrderBtn" href="#" target="_blank" rel="noopener" class="btn-checkout btn-checkout-full">
             <i data-lucide="message-circle" class="icon-sm"></i>

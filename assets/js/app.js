@@ -1040,6 +1040,8 @@
     if (!modal) return;
     modal.classList.remove('is-open');
     modal.setAttribute('aria-hidden', 'true');
+    const modalCard = modal.querySelector('.modal-card');
+    if (modalCard) modalCard.classList.remove('is-success');
   }
 
   function sumarItemsAlCarrito(itemsMap, tituloPack) {
@@ -1205,7 +1207,10 @@
     if (formEl) formEl.hidden = true;
     if (successEl) successEl.hidden = false;
     const modalCard = document.querySelector('#checkoutModal .modal-card');
-    if (modalCard) modalCard.scrollTop = 0;
+    if (modalCard) {
+      modalCard.classList.add('is-success');
+      modalCard.scrollTop = 0;
+    }
     refreshIcons();
   }
 

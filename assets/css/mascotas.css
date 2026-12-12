@@ -964,6 +964,13 @@ body.theme-navidad .header-audio-slot {
   overflow-y: auto;
 }
 
+/* Cuando muestra la pantalla de éxito + ruleta: sin scroll, altura natural */
+.modal-card.is-success {
+  max-height: 95vh;
+  overflow-y: auto;
+  scroll-behavior: smooth;
+}
+
 .modal-header {
   display: flex;
   justify-content: space-between;
