@@ -2673,9 +2673,6 @@
         yaGiro = true;
         spinBtn.disabled = true;
 
-        // Activar música si no está sonando
-        document.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-
         // Elegir resultado
         let resultado = girarRandom(sectores);
         let esPrimerRespin = resultado.type === 'respin';
