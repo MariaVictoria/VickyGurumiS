@@ -3213,6 +3213,9 @@ function doPost(e) {
     if (action === 'admin_moderar_foto_cliente') {
       return jsonResponse_(adminModerarFotoCliente_(datos));
     }
+    if (action === 'registrar_premio_ruleta') {
+      return jsonResponse_(registrarPremioRuleta_(datos));
+    }
     const res = guardarPedido(datos);
     return jsonResponse_(res);
   } catch (err) {
@@ -3277,4 +3280,215 @@ function doGet() {
   } catch (err) {
     return jsonResponse_({ status: 'error', error: err.message || String(err) });
   }
+}
+
+/* ==========================================================================
+   Ruleta de Premio — registrar resultado post-giro
+   Recibe: pedidoId, premioLabel, premioTipo, codigoCupon, totalEstimado,
+           cliente, contacto, email, descuentoAplicado (monto en $)
+   Hace:
+     1. Busca el pedido en BaseDatos_Log y Pedidos Clientes por pedidoId
+     2. Escribe el premio en la columna "Premio Ruleta" de Pedidos Clientes
+     3. Envía UN solo email al cliente con: total → premio → importe final a depositar
+     4. Envía aviso interno a la tienda con el premio
+   ========================================================================== */
+function registrarPremioRuleta_(datos) {
+  const pedidoId     = String(datos.pedidoId     || '').trim();
+  const premioLabel  = String(datos.premioLabel  || '').trim();
+  const premioTipo   = String(datos.premioTipo   || '').trim();
+  const codigoCupon  = String(datos.codigoCupon  || '').trim();
+  const totalOrig    = Number(datos.totalEstimado) || 0;
+  const descuento    = Number(datos.descuentoAplicado) || 0;
+  const cliente      = String(datos.cliente      || '').trim();
+  const contacto     = String(datos.contacto     || '').trim();
+  const emailCliente = String(datos.email        || '').trim();
+
+  if (!pedidoId || !premioLabel) {
+    return { result: 'error', error: 'Faltan pedidoId o premioLabel.' };
+  }
+
+  const ss = abrirSpreadsheet_();
+  const cfg = leerConfigTienda_(ss);
+  const datosPago = construirDatosPagoPublicos_(cfg);
+
+  // 1. Escribir el premio en la hoja Pedidos Clientes
+  try {
+    const hojaPed = ss.getSheetByName(FALLBACK_SHEET_NAME);
+    if (hojaPed && hojaPed.getLastRow() >= 8) {
+      // Buscar la columna "Premio Ruleta" o crearla
+      const headerRow = hojaPed.getRange(7, 1, 1, hojaPed.getLastColumn()).getValues()[0];
+      let colPremio = -1;
+      for (let c = 0; c < headerRow.length; c++) {
+        if (String(headerRow[c] || '').trim().toLowerCase() === 'premio ruleta') {
+          colPremio = c + 1;
+          break;
+        }
+      }
+      if (colPremio === -1) {
+        colPremio = hojaPed.getLastColumn() + 1;
+        hojaPed.getRange(7, colPremio).setValue('Premio Ruleta');
+      }
+
+      // Buscar la fila del pedido por ID en BaseDatos_Log
+      const logSheet = ss.getSheetByName(DB_LOG_SHEET_NAME);
+      let filaEncontrada = -1;
+      if (logSheet && logSheet.getLastRow() >= 2) {
+        const logVals = logSheet.getRange(2, 1, logSheet.getLastRow() - 1, Math.min(9, logSheet.getLastColumn())).getValues();
+        for (let i = logVals.length - 1; i >= 0; i--) {
+          if (String(logVals[i][0] || '').trim() === pedidoId) {
+            filaEncontrada = Number(logVals[i][8]) || -1;
+            break;
+          }
+        }
+      }
+
+      if (filaEncontrada >= 8) {
+        const premioTexto = premioLabel + (codigoCupon ? (' | Código: ' + codigoCupon) : '');
+        hojaPed.getRange(filaEncontrada, colPremio).setValue(premioTexto);
+      }
+    }
+  } catch (errSheet) {
+    // No bloquear el envío de email si falla la escritura en Sheets
+  }
+
+  // 2. Preparar datos para el email
+  const totalFinal = Math.max(0, totalOrig - descuento);
+  const totalOrigFmt  = '$' + Math.round(totalOrig).toLocaleString('es-AR');
+  const descuentoFmt  = '$' + Math.round(descuento).toLocaleString('es-AR');
+  const totalFinalFmt = '$' + Math.round(totalFinal).toLocaleString('es-AR');
+
+  const esTipoCupon = premioTipo && premioTipo.indexOf('cup') !== -1;
+  const esTipoJuguete = premioTipo === 'toyP';
+  const esTipoDescuento = premioTipo && premioTipo.indexOf('off') !== -1 && !esTipoCupon;
+  const esSeguiParticipando = premioTipo === 'nada' || (!esTipoCupon && !esTipoJuguete && !esTipoDescuento);
+
+  const esc = function (s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  };
+
+  const waDigits = String(contacto || '').replace(/\D/g, '');
+  const waTiendaUrl = datosPago
+    ? 'https://wa.me/' + DEFAULT_TIENDA_WHATSAPP + '?text=' + encodeURIComponent(
+        '🐾 *Hola Vicky! Adjunto mi comprobante del pedido ' + pedidoId + '* 🎄\n' +
+        '• *Premio:* ' + premioLabel + (codigoCupon ? ('\n• *Código cupón:* ' + codigoCupon) : '') + '\n' +
+        '• *Importe a transferir:* ' + totalFinalFmt
+      )
+    : 'https://wa.me/' + DEFAULT_TIENDA_WHATSAPP;
+
+  // Bloque HTML del premio
+  const premioColorMap = {
+    'off5_hoy': '#27AE60', 'off7_hoy': '#2ECC71', 'off10_hoy': '#1ABC9C',
+    'toyP': '#C93B4B', 'cup5': '#E67E22', 'cup8': '#D35400', 'cup10ref': '#8E44AD',
+    'nada': '#95A5A6',
+  };
+  const premioColor = premioColorMap[premioTipo] || '#C93B4B';
+
+  let premioHtml =
+    '<div style="background:linear-gradient(135deg,#FFF0F3,#FFF8E7);border:2px dashed ' + premioColor + ';border-radius:12px;padding:14px 16px;margin:14px 0;text-align:center;">' +
+      '<p style="margin:0 0 4px;font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:1px;color:' + premioColor + ';">🎄 ¡Tu premio de la ruleta!</p>' +
+      '<p style="margin:0 0 6px;font-size:17px;font-weight:800;color:#27211E;">' + esc(premioLabel) + '</p>';
+
+  if (esTipoDescuento && descuento > 0) {
+    premioHtml +=
+      '<p style="margin:4px 0 0;font-size:13px;color:#6B625B;">Vicky te aplica este descuento de <strong>' + esc(descuentoFmt) + '</strong> al recibir tu comprobante.</p>';
+  } else if (esTipoJuguete) {
+    premioHtml +=
+      '<p style="margin:4px 0 0;font-size:13px;color:#6B625B;">¡Vicky sumará un juguete Pequeño al preparar tu pedido! 🐾</p>';
+  } else if (esTipoCupon && codigoCupon) {
+    premioHtml +=
+      '<p style="margin:4px 0 0;font-size:13px;color:#6B625B;">Guardá este código para tu próxima compra (mín. $8.000, no acumulable con descuentos por cantidad):</p>' +
+      '<p style="background:#FFF0F3;border:1px dashed ' + premioColor + ';border-radius:6px;padding:8px 12px;font-size:15px;font-weight:800;letter-spacing:0.5px;color:' + premioColor + ';margin:8px 0 0;">' + esc(codigoCupon) + '</p>';
+  } else if (esSeguiParticipando) {
+    premioHtml +=
+      '<p style="margin:4px 0 0;font-size:13px;color:#6B625B;">¡Gracias por participar! La suerte te espera en tu próximo pedido 🐾</p>';
+  }
+  premioHtml += '</div>';
+
+  // Bloque HTML de pago
+  let pagoHtml = '';
+  if (datosPago) {
+    const importeTransferir = esTipoDescuento && descuento > 0 ? totalFinalFmt : totalOrigFmt;
+    pagoHtml =
+      '<div style="background:#FCEEF1;border:1px solid #E27387;border-radius:10px;padding:12px 14px;margin:14px 0;">' +
+        '<p style="margin:0 0 6px;"><strong>💳 Datos para la transferencia:</strong></p>' +
+        (datosPago.alias ? '<p style="margin:0 0 4px;"><strong>Alias:</strong> ' + esc(datosPago.alias) + '</p>' : '') +
+        (datosPago.cbu   ? '<p style="margin:0 0 4px;"><strong>CBU / CVU:</strong> ' + esc(datosPago.cbu) + '</p>' : '') +
+        (datosPago.titular ? '<p style="margin:0 0 4px;"><strong>Titular:</strong> ' + esc(datosPago.titular) + '</p>' : '') +
+        (datosPago.entidad ? '<p style="margin:0 0 4px;"><strong>Entidad:</strong> ' + esc(datosPago.entidad) + '</p>' : '') +
+        '<p style="margin:6px 0 4px;font-size:16px;"><strong>Importe a transferir: ' + esc(importeTransferir) + '</strong></p>' +
+        (esTipoDescuento && descuento > 0
+          ? '<p style="margin:0 0 6px;font-size:12px;color:#6B625B;">(Precio original ' + esc(totalOrigFmt) + ' − descuento ruleta ' + esc(descuentoFmt) + ' = ' + esc(totalFinalFmt) + ')</p>'
+          : '') +
+        '<p style="margin:8px 0 0;"><a href="' + esc(waTiendaUrl) + '" style="display:inline-block;background:#25D366;color:#FFFFFF;font-weight:700;text-decoration:none;padding:11px 18px;border-radius:10px;">💬 Enviar comprobante por WhatsApp</a></p>' +
+      '</div>';
+  }
+
+  const htmlCliente =
+    '<div style="font-family:Arial,sans-serif;color:#27211E;max-width:560px;line-height:1.5;">' +
+      '<h2 style="color:#C93B4B;margin-bottom:4px;">🎄 ¡Resultado de tu Ruleta de Premio!</h2>' +
+      '<p style="margin-top:0;color:#6B625B;">Pedido <strong>#' + esc(pedidoId) + '</strong></p>' +
+      premioHtml +
+      pagoHtml +
+      '<p style="font-size:12px;color:#9C9189;margin-top:14px;">Dudas: WhatsApp <strong>' + esc(DEFAULT_TIENDA_WHATSAPP_DISPLAY) + '</strong></p>' +
+    '</div>';
+
+  const textoPremioTxt = esTipoDescuento && descuento > 0
+    ? 'PREMIO: ' + premioLabel + ' — Descuento: ' + descuentoFmt + ' | Importe a transferir: ' + totalFinalFmt
+    : esTipoCupon && codigoCupon
+    ? 'PREMIO: ' + premioLabel + ' | Código cupón: ' + codigoCupon
+    : esTipoJuguete
+    ? 'PREMIO: ¡Juguete P de regalo! Vicky lo suma al preparar el pedido.'
+    : 'PREMIO: ' + premioLabel;
+
+  // 3. Email al cliente
+  const resultado = { result: 'success', emailClienteEnviado: false, emailTiendaEnviado: false, sheetActualizado: true };
+  if (emailCliente && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(emailCliente)) {
+    try {
+      MailApp.sendEmail({
+        to: emailCliente,
+        subject: '🎄 Resultado de tu Ruleta de Premio — Pedido #' + pedidoId + ' — Vicky GurumiS',
+        body: [
+          '¡Hola ' + cliente + '!',
+          '',
+          textoPremioTxt,
+          '',
+          datosPago
+            ? ('Importe a transferir: ' + (esTipoDescuento && descuento > 0 ? totalFinalFmt : totalOrigFmt) + '\n• Alias: ' + (datosPago.alias || '') + '\n• CBU/CVU: ' + (datosPago.cbu || ''))
+            : '',
+          '',
+          '¡Gracias por elegir Vicky GurumiS! 💕',
+        ].filter(Boolean).join('\n'),
+        htmlBody: htmlCliente,
+        replyTo: cfg.emailTienda || DEFAULT_TIENDA_EMAIL,
+      });
+      resultado.emailClienteEnviado = true;
+    } catch (_) {}
+  }
+
+  // 4. Aviso a la tienda
+  const emailTienda = cfg.emailTienda || DEFAULT_TIENDA_EMAIL;
+  if (emailTienda && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(emailTienda)) {
+    try {
+      const waClientUrl = waDigits.length >= 8 ? ('https://wa.me/' + waDigits) : '';
+      MailApp.sendEmail({
+        to: emailTienda,
+        subject: '🎲 Premio Ruleta — Pedido #' + pedidoId + ' — ' + cliente,
+        body: [
+          '🎲 PREMIO RULETA — PEDIDO #' + pedidoId,
+          '• Cliente: ' + cliente,
+          '• WhatsApp: ' + contacto + (waClientUrl ? (' (' + waClientUrl + ')') : ''),
+          '• Email: ' + (emailCliente || 'No informado'),
+          '',
+          textoPremioTxt,
+          '',
+          'Total original: ' + totalOrigFmt,
+          esTipoDescuento && descuento > 0 ? ('Descuento aplicado: ' + descuentoFmt + ' → Importe final: ' + totalFinalFmt) : '',
+        ].filter(Boolean).join('\n'),
+        replyTo: emailCliente || undefined,
+      });
+      resultado.emailTiendaEnviado = true;
+    } catch (_) {}
+  }
+
+  return resultado;
 }

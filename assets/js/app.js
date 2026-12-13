@@ -2709,6 +2709,29 @@
             resultCode.hidden = !info.codigo;
           }
           if (resultEl) resultEl.hidden = false;
+
+          // POST al backend con el resultado
+          const descuentoAplicado = resultado.type === 'pct'
+            ? Math.min(Math.round(totalGeneral * resultado.val), resultado.cap || 99999)
+            : 0;
+          if (CONFIG.APPS_SCRIPT_WEBHOOK_URL) {
+            fetch(CONFIG.APPS_SCRIPT_WEBHOOK_URL, {
+              method: 'POST',
+              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+              body: JSON.stringify({
+                action: 'registrar_premio_ruleta',
+                pedidoId: pedidoId,
+                premioLabel: info.titulo.replace(/^[^\w\s🎉🎊🎁🎀🏷️🔄🐾]+\s*/, ''),
+                premioTipo: resultado.id,
+                codigoCupon: info.codigo || '',
+                totalEstimado: totalGeneral,
+                descuentoAplicado: descuentoAplicado,
+                cliente: document.getElementById('cliente')?.value?.trim() || '',
+                contacto: document.getElementById('contacto')?.value?.trim() || '',
+                email: document.getElementById('clienteEmail')?.value?.trim() || '',
+              }),
+            }).catch(() => {});
+          }
         });
       }, { once: true });
     };
