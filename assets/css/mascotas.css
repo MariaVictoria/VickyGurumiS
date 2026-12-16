@@ -473,6 +473,26 @@ body.theme-navidad .header-audio-slot {
   color: var(--text-muted);
 }
 
+.badge-weight.is-stock-ok {
+  background: #EBF4F0;
+  color: #2E6B52;
+  border: 1.5px solid #9DC8B5;
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 5px 10px;
+}
+
+.badge-weight.is-delay {
+  background: #FFF6E5;
+  color: #8A5300;
+  border: 1.5px solid #E5B95C;
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 5px 10px;
+  max-width: calc(100% - 24px);
+  text-align: right;
+}
+
 .img-footnote {
   font-size: 11px;
   color: var(--text-light);
@@ -944,8 +964,10 @@ body.theme-navidad .header-audio-slot {
   backdrop-filter: blur(4px);
   z-index: 60;
   display: none;
-  place-items: center;
-  padding: 20px;
+  align-items: start;
+  justify-items: center;
+  overflow-y: auto;
+  padding: 14px;
 }
 
 .modal-overlay.is-open {
@@ -956,6 +978,7 @@ body.theme-navidad .header-audio-slot {
   background: var(--bg-surface);
   width: 100%;
   max-width: 520px;
+  margin: auto 0;
   border-radius: var(--radius-lg);
   padding: 26px;
   box-shadow: var(--shadow-lg);
@@ -964,11 +987,12 @@ body.theme-navidad .header-audio-slot {
   overflow-y: auto;
 }
 
-/* Cuando muestra la pantalla de éxito + ruleta: sin scroll, altura natural */
+/* Cuando muestra la pantalla de éxito + ruleta: anclado arriba y sin scroll retrasado */
 .modal-card.is-success {
-  max-height: 95vh;
+  margin: 0;
+  max-height: calc(100vh - 28px);
+  padding: 18px 20px;
   overflow-y: auto;
-  scroll-behavior: smooth;
 }
 
 .modal-header {
@@ -1104,6 +1128,16 @@ body.theme-navidad .header-audio-slot {
   color: var(--text-dark);
   line-height: 1.45;
   margin-bottom: 12px;
+}
+
+.checkout-payment-notice.is-immediate {
+  background: #EBF4F0;
+  border-color: #9DC8B5;
+}
+
+.checkout-payment-notice.is-delay {
+  background: #FFF6E5;
+  border-color: #E5B95C;
 }
 
 .success-email-note {
@@ -2206,8 +2240,28 @@ body.theme-navidad .header-audio-slot {
   color: var(--text-dark);
 }
 
+.sidebar-delay-notice.is-immediate {
+  background: #EBF4F0;
+  border-color: #9DC8B5;
+  color: #214E3B;
+}
+
+.sidebar-delay-notice.is-delay {
+  background: #FFF6E5;
+  border-color: #E5B95C;
+  color: #6B4A00;
+}
+
 .sidebar-delay-notice strong {
   color: var(--brand-rose-hover);
+}
+
+.sidebar-delay-notice.is-immediate strong {
+  color: #1F5B42;
+}
+
+.sidebar-delay-notice.is-delay strong {
+  color: #8A5300;
 }
 
 /* Datos de pago tras confirmar pedido */
@@ -2654,11 +2708,11 @@ body.theme-navidad .festive-audio-ctrl[hidden] {
    Ruleta de Premio Navideña (post-confirmación de pedido)
    ========================================================================== */
 .prize-roulette-wrap {
-  margin: 18px 0 10px;
+  margin: 0 0 14px;
   background: linear-gradient(135deg, #FFF0F3 0%, #FFF8E7 100%);
   border: 2px dashed #C93B4B;
   border-radius: var(--radius-lg);
-  padding: 20px 18px 18px;
+  padding: 14px 16px;
   text-align: center;
 }
 
@@ -2684,7 +2738,7 @@ body.theme-navidad .festive-audio-ctrl[hidden] {
 .prize-roulette-lead {
   font-size: 13px;
   color: var(--text-muted);
-  margin-bottom: 14px;
+  margin-bottom: 10px;
 }
 
 .prize-roulette-wheel-wrap {
@@ -2692,7 +2746,7 @@ body.theme-navidad .festive-audio-ctrl[hidden] {
   display: inline-flex;
   flex-direction: column;
   align-items: center;
-  margin-bottom: 14px;
+  margin-bottom: 10px;
 }
 
 .prize-roulette-pointer {
@@ -2793,3 +2847,19 @@ body.theme-navidad .festive-audio-ctrl[hidden] {
 }
 
 .prize-result-code[hidden] { display: none; }
+
+@media (max-width: 640px) {
+  .modal-card.is-success {
+    padding: 14px;
+  }
+
+  .modal-card.is-success .modal-header {
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+  }
+
+  .prize-roulette-wheel-svg {
+    width: 104px;
+    height: 104px;
+  }
+}

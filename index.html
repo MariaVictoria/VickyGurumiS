@@ -49,7 +49,7 @@
     rel="stylesheet">
   <script src="https://unpkg.com/lucide@latest"></script>
   
-  <link rel="stylesheet" href="assets/css/mascotas.css?v=23">
+  <link rel="stylesheet" href="assets/css/mascotas.css?v=24">
 </head>
 
 <body class="theme-navidad">
@@ -344,9 +344,9 @@
 
     <div id="demoraNoticeBar" class="production-notice">
       <i data-lucide="clock" class="icon-rose-sm"></i>
-      <span>Elaboración artesanal a pedido: demora estimada actual de <strong id="demoraDiasLabel">7 días
-          hábiles</strong> (mínimo 7 días hábiles) contados desde la imputación del pago. Si tu pedido está listo
-        antes, ¡te avisamos!</span>
+      <span>Si hay stock disponible de los productos que elegís, <strong>¡no hay demora!</strong> Si algún producto
+        está sin stock inmediato o pedís más unidades que las disponibles, se elabora artesanalmente con una demora
+        estimada de <strong id="demoraDiasLabel">7 días hábiles</strong> contados desde la imputación del pago.</span>
     </div>
   </main>
 
@@ -405,8 +405,8 @@
       </div>
       <div class="sidebar-shipping-note">🚚 Envío a cargo del comprador — se coordina directamente con la tienda.</div>
       <div id="sidebarDelayNotice" class="sidebar-delay-notice">
-        ⏳ Elaboración artesanal a pedido: demora estimada actual de <strong id="sidebarDelayDays">7 días
-          hábiles</strong> (mínimo 7 días hábiles) desde la imputación del pago. Si está antes, ¡te avisamos!
+        ⏳ Si hay stock disponible, <strong>sin demora</strong>. Si es a pedido, demora estimada de <strong
+          id="sidebarDelayDays">7 días hábiles</strong> desde la imputación del pago.
       </div>
       <button id="sidebarCheckoutBtn" type="button" class="btn-checkout btn-checkout-full" disabled>
         <span>Finalizar Pedido</span>
@@ -433,12 +433,18 @@
         </div>
 
         <div class="input-group">
-          <label for="contacto">Tu WhatsApp (para enviarte el link de pago) *</label>
+          <label for="clienteDni">Tu DNI (obligatorio para cerrar el pedido) *</label>
+          <input id="clienteDni" name="dni" type="text" inputmode="numeric" required maxlength="14"
+            placeholder="Ej: 35123456">
+        </div>
+
+        <div class="input-group">
+          <label for="contacto">Tu Celular / WhatsApp (obligatorio) *</label>
           <input id="contacto" name="contacto" type="tel" required placeholder="Ej: 351 218 2548">
         </div>
 
         <div class="input-group">
-          <label for="clienteEmail">Tu Email (te enviamos copia del pedido) *</label>
+          <label for="clienteEmail">Tu Email (obligatorio — te enviamos copia del pedido) *</label>
           <input id="clienteEmail" name="email" type="email" required placeholder="Ej: sofia@gmail.com">
         </div>
 
@@ -451,9 +457,7 @@
         <div id="checkoutDelayNotice" class="checkout-payment-notice">
           <strong>💳 Cómo confirmamos tu pedido:</strong> al confirmar te enviamos copia a tu email y al nuestro (y ahí
           mismo ves los datos de transferencia / alias). Luego reenviás el pedido adjuntando el comprobante por
-          WhatsApp. <strong>Elaboración artesanal a pedido:</strong> demora estimada actual de <strong
-            id="checkoutDelayDays">7 días hábiles</strong> (mínimo 7 días hábiles) contados desde la imputación del
-          pago; si está antes, ¡te avisamos!
+          WhatsApp. <span id="checkoutDelayStateText">Si hay stock disponible, <strong>no hay demora</strong>; si algún producto es a pedido, la demora estimada es de <strong id="checkoutDelayDays">7 días hábiles</strong> contados desde la imputación del pago.</span>
         </div>
 
         <input type="text" id="websiteHp" name="website" autocomplete="off" tabindex="-1" aria-hidden="true"
@@ -552,7 +556,7 @@
 
   <canvas id="snowCanvas" class="snow-canvas" aria-hidden="true"></canvas>
 
-  <script src="assets/js/app.js?v=24"></script>
+  <script src="assets/js/app.js?v=25"></script>
   <script src="assets/js/navidad.js?v=9"></script>
 </body>
 

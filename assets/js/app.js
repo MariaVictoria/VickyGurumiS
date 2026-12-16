@@ -142,12 +142,85 @@
     errEl.hidden = true;
   }
 
+  function normalizarClaveTamano(txt) {
+    return String(txt || '')
+      .trim()
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '');
+  }
+
+  function esProductoNoEstandar(codNorm, nombreNorm, catNorm) {
+    return (
+      codNorm.indexOf('pelota') !== -1 ||
+      nombreNorm.indexOf('pelota') !== -1 ||
+      catNorm.indexOf('pelota') !== -1
+    );
+  }
+
+  function clasificarTamanoEstandar(codigo, item) {
+    const codNorm = normalizarClaveTamano(codigo);
+    const etqNorm = normalizarClaveTamano(item && item.etiqueta ? item.etiqueta : '');
+    const nombreNorm = normalizarClaveTamano(item && (item.producto || item.nombre) ? (item.producto || item.nombre) : '');
+    const catNorm = normalizarClaveTamano(item && item.categoria ? item.categoria : '');
+
+    if (esProductoNoEstandar(codNorm, nombreNorm, catNorm)) {
+      return null;
+    }
+
+    if (/^(p|xs|s|chico|chica|pequeno|pequena|tamano[\s_-]*p|talle[\s_-]*p)$/.test(codNorm)) return 'P';
+    if (/^(m|mediano|mediana|tamano[\s_-]*m|talle[\s_-]*m)$/.test(codNorm)) return 'M';
+    if (/^(gg|xl|xxl|gigante|tamano[\s_-]*gg|talle[\s_-]*gg|tamano[\s_-]*xl)$/.test(codNorm)) return 'GG';
+    if (/^(g|l|grande|tamano[\s_-]*g|talle[\s_-]*g|tamano[\s_-]*l)$/.test(codNorm)) return 'G';
+
+    if (etqNorm) {
+      if (/\b(gg|xxl|xl|gigante)\b/.test(etqNorm)) return 'GG';
+      if (/\b(p|xs|pequeno|pequena|chico|chica)\b/.test(etqNorm) || /(?:tamano|talle)\s*p\b/.test(etqNorm)) return 'P';
+      if (/\b(m|mediano|mediana)\b/.test(etqNorm) || /(?:tamano|talle)\s*m\b/.test(etqNorm)) return 'M';
+      if (/\b(g|l|grande)\b/.test(etqNorm) || /(?:tamano|talle)\s*g\b/.test(etqNorm)) return 'G';
+    }
+
+    if (/^(gigante|tamano[\s_-]*gg|gg|xl|xxl)(?:\b|\s|\(|-|_)/.test(nombreNorm)) return 'GG';
+    if (/^(pequeno|pequena|chico|chica|tamano[\s_-]*p|xs)(?:\b|\s|\(|-|_)/.test(nombreNorm)) return 'P';
+    if (/^(mediano|mediana|tamano[\s_-]*m)(?:\b|\s|\(|-|_)/.test(nombreNorm)) return 'M';
+    if (/^(grande|tamano[\s_-]*g)(?:\b|\s|\(|-|_)/.test(nombreNorm)) return 'G';
+
+    return null;
+  }
+
+  function formatearNombreCompletoProducto(codigo, item) {
+    const nombreRaw = String((item && (item.producto || item.nombre)) || codigo || '').trim();
+    const catRaw = String((item && item.categoria) || '').trim();
+    const etqRaw = String((item && item.etiqueta) || '').trim();
+    const nombreNorm = normalizarClaveTamano(nombreRaw);
+    const catNorm = normalizarClaveTamano(catRaw);
+    const codNorm = normalizarClaveTamano(codigo);
+
+    let baseNombre = nombreRaw || String(codigo || '');
+    const esCatGenerica = !catNorm || /^(elegi|catalogo|productos|general)\b/.test(catNorm);
+    if (!esCatGenerica && nombreNorm.indexOf(catNorm) === -1) {
+      baseNombre = `${catRaw} — ${baseNombre}`;
+    }
+
+    const soloSubtituloTamano = /^(pequeno|pequena|chico|chica|mediano|mediana|grande|gigante)\b/.test(nombreNorm);
+    const esCodSoloTamano = /^(p|m|g|gg|xs|s|l|xl|xxl)$/.test(codNorm);
+    if (soloSubtituloTamano && codNorm && !esCodSoloTamano && nombreNorm.indexOf(codNorm) === -1) {
+      const codLegible = String(codigo || '').replace(/[_-]+/g, ' ').trim();
+      if (codLegible) {
+        baseNombre = `${codLegible} — ${baseNombre}`;
+      }
+    } else if (etqRaw) {
+      const etqNorm = normalizarClaveTamano(etqRaw);
+      if (etqNorm && normalizarClaveTamano(baseNombre).indexOf(etqNorm) === -1) {
+        baseNombre = `${baseNombre} [${etqRaw}]`;
+      }
+    }
+    return baseNombre;
+  }
+
   function maxPermitidoPara(codigo) {
     const item = catalogoByCode[codigo];
-    if (!item || !item.activo) return 0;
-    if (item.stock !== null && item.stock !== undefined) {
-      return Math.min(LIMITES.MAX_PER_ITEM, Math.max(0, Number(item.stock) || 0));
-    }
+    if (!item || item.activo === false) return 0;
     return LIMITES.MAX_PER_ITEM;
   }
 
@@ -298,7 +371,14 @@
     const tier = obtenerTier(totalConDescuento);
     let subtotalBase = 0;
     let subtotalFinal = 0;
-    let montoSinDescuento = 0;
+    let montoAdicional = 0;
+    let cantP = 0;
+    let cantM = 0;
+    let cantG = 0;
+    let cantGG = 0;
+    const adicionalesLista = [];
+    const itemsConDemora = [];
+    let tieneDemora = false;
     let tieneProductosConDescuento = false;
 
     catalogo.forEach((item) => {
@@ -308,11 +388,30 @@
 
       const unitBase = Number(item.base) || 0;
       const unitFinal = precioTramoItem(item, tier);
+      const sub = c * unitFinal;
 
       subtotalBase += c * unitBase;
-      subtotalFinal += c * unitFinal;
-      if (!item.aplicaDescuento) {
-        montoSinDescuento += c * unitBase;
+      subtotalFinal += sub;
+
+      const nombreCompleto = formatearNombreCompletoProducto(item.codigo, item);
+      const tamano = clasificarTamanoEstandar(item.codigo, item);
+      if (tamano === 'P') cantP += c;
+      else if (tamano === 'M') cantM += c;
+      else if (tamano === 'G') cantG += c;
+      else if (tamano === 'GG') cantGG += c;
+      else {
+        montoAdicional += sub;
+        adicionalesLista.push(`${c}x ${nombreCompleto}`);
+      }
+
+      const sinStockInmediato = item.stock === null || item.stock === undefined || c > Number(item.stock);
+      if (sinStockInmediato) {
+        tieneDemora = true;
+        itemsConDemora.push(
+          Number(item.stock) > 0
+            ? `${nombreCompleto} (pedís ${c} u., hay ${Number(item.stock)} en stock)`
+            : `${nombreCompleto} (a pedido)`
+        );
       }
     });
 
@@ -323,7 +422,14 @@
       tier,
       tieneProductosConDescuento,
       ahorro: Math.max(0, subtotalBase - subtotalFinal),
-      montoAdicional: montoSinDescuento,
+      cantP,
+      cantM,
+      cantG,
+      cantGG,
+      adicionalesLista,
+      montoAdicional,
+      tieneDemora,
+      itemsConDemora,
       totalGeneral: subtotalFinal,
     };
   }
@@ -363,11 +469,11 @@
     if (!container) return;
 
     const disponibles = catalogo.filter(
-      (item) => item && item.activo !== false && (item.stock === null || item.stock === undefined || Number(item.stock) > 0)
+      (item) => item && item.activo !== false
     );
 
     if (!disponibles.length) {
-      container.innerHTML = '<p class="community-empty">No hay productos con stock disponible en este momento.</p>';
+      container.innerHTML = '<p class="community-empty">No hay productos disponibles en este momento.</p>';
       if (filtersBar) filtersBar.hidden = true;
       return;
     }
@@ -670,24 +776,76 @@
     const cardEl = document.getElementById('card-' + code);
     const s = item.stock;
     const activo = item.activo !== false;
+    const qty = Number(cantidades[code]) || 0;
+    const dias = Math.max(7, Number(configTienda.demoraDiasHabiles) || 7);
 
     if (stockEl) {
-      stockEl.classList.remove('is-low', 'is-out');
-      if (!activo || s === 0) {
-        stockEl.textContent = 'Sin stock';
+      stockEl.classList.remove('is-low', 'is-out', 'is-stock-ok', 'is-delay');
+      if (!activo) {
+        stockEl.textContent = 'No disponible';
         stockEl.classList.add('is-out');
         stockEl.hidden = false;
-      } else if (s !== null && s !== undefined && s >= 1 && s <= 5) {
-        stockEl.textContent = s === 1 ? '¡Última unidad!' : `¡Últimas ${s} unidades!`;
-        stockEl.classList.add('is-low');
+      } else if (s !== null && s !== undefined && Number(s) > 0) {
+        const stockNum = Number(s);
+        if (qty > stockNum) {
+          stockEl.textContent = `⏳ Supera stock (${stockNum} disp.) · Demora ${dias} días hábiles`;
+          stockEl.classList.add('is-delay');
+        } else if (stockNum <= 5) {
+          stockEl.textContent = `✅ En stock (${stockNum} disp.) · Sin demora`;
+          stockEl.classList.add('is-stock-ok');
+        } else {
+          stockEl.textContent = '✅ En stock · Sin demora';
+          stockEl.classList.add('is-stock-ok');
+        }
         stockEl.hidden = false;
       } else {
-        stockEl.textContent = '';
-        stockEl.hidden = true;
+        stockEl.textContent = `⏳ A pedido · Demora ${dias} días hábiles`;
+        stockEl.classList.add('is-delay');
+        stockEl.hidden = false;
       }
     }
     if (cardEl) {
-      cardEl.classList.toggle('is-out-of-stock', !activo || s === 0);
+      cardEl.classList.toggle('is-out-of-stock', !activo);
+    }
+  }
+
+  function actualizarAvisosDemoraCarrito(info) {
+    const dias = Math.max(7, Number(configTienda.demoraDiasHabiles) || 7);
+    const txtDias = `${dias} días hábiles`;
+    const sidebarNotice = document.getElementById('sidebarDelayNotice');
+    const checkoutNotice = document.getElementById('checkoutDelayNotice');
+    const checkoutState = document.getElementById('checkoutDelayStateText');
+
+    const tieneItems = Boolean(info && info.totalItems > 0);
+    const sinDemora = tieneItems && !info.tieneDemora;
+    const conDemora = tieneItems && info.tieneDemora;
+
+    if (sidebarNotice) {
+      sidebarNotice.classList.remove('is-immediate', 'is-delay');
+      if (sinDemora) {
+        sidebarNotice.classList.add('is-immediate');
+        sidebarNotice.innerHTML = '✅ <strong>Stock disponible:</strong> ¡tu pedido <strong>no tiene demora</strong> de elaboración! Se coordina entrega apenas se acredite el pago.';
+      } else if (conDemora) {
+        sidebarNotice.classList.add('is-delay');
+        sidebarNotice.innerHTML = `⏳ <strong>Elaboración artesanal a pedido:</strong> hay productos sin stock inmediato, por lo que tiene una demora estimada de <strong id="sidebarDelayDays">${txtDias}</strong> desde la imputación del pago.`;
+      } else {
+        sidebarNotice.innerHTML = `⏳ Si hay stock disponible, <strong>sin demora</strong>. Si es a pedido, demora estimada de <strong id="sidebarDelayDays">${txtDias}</strong> desde la imputación del pago.`;
+      }
+    }
+
+    if (checkoutNotice) {
+      checkoutNotice.classList.remove('is-immediate', 'is-delay');
+      if (sinDemora) checkoutNotice.classList.add('is-immediate');
+      else if (conDemora) checkoutNotice.classList.add('is-delay');
+    }
+    if (checkoutState) {
+      if (sinDemora) {
+        checkoutState.innerHTML = '<strong>✅ Stock disponible:</strong> todos tus productos tienen stock inmediato, por lo que <strong>no hay demora</strong> de elaboración.';
+      } else if (conDemora) {
+        checkoutState.innerHTML = `<strong>⏳ Elaboración artesanal a pedido:</strong> al incluir productos sin stock inmediato, la demora estimada es de <strong id="checkoutDelayDays">${txtDias}</strong> contados desde la imputación del pago; si está antes, ¡te avisamos!`;
+      } else {
+        checkoutState.innerHTML = `Si hay stock disponible, <strong>no hay demora</strong>; si algún producto es a pedido, la demora estimada es de <strong id="checkoutDelayDays">${txtDias}</strong> contados desde la imputación del pago.`;
+      }
     }
   }
 
@@ -749,6 +907,7 @@
     if (submitBtn) submitBtn.disabled = totalItems === 0;
 
     renderCartSidebar(info);
+    actualizarAvisosDemoraCarrito(info);
     actualizarBotonesRuleta();
 
     if (info.tier && info.tier.pct > lastCelebratedTierPct) {
@@ -1018,20 +1177,31 @@
       ${savingHtml}
       <div class="summary-shipping-note">🚚 Envío a cargo del comprador — se coordina directamente con la tienda.</div>
     `;
+    actualizarAvisosDemoraCarrito(info);
   }
 
   function openCheckoutModal() {
     const modal = document.getElementById('checkoutModal');
     const formEl = document.getElementById('orderForm');
     const successEl = document.getElementById('successScreen');
+    const titleEl = document.getElementById('checkoutTitle');
+    const rouletteWrap = document.getElementById('prizeRouletteWrap');
     if (!modal) return;
 
     limpiarErrorFormulario();
+    if (titleEl) titleEl.textContent = 'Confirmar Pedido';
+    if (rouletteWrap) rouletteWrap.hidden = true;
     if (formEl) formEl.hidden = false;
     if (successEl) successEl.hidden = true;
     renderModalSummary();
     modal.classList.add('is-open');
     modal.setAttribute('aria-hidden', 'false');
+    modal.scrollTop = 0;
+    const modalCard = modal.querySelector('.modal-card');
+    if (modalCard) {
+      modalCard.classList.remove('is-success');
+      modalCard.scrollTop = 0;
+    }
     refreshIcons();
   }
 
@@ -1117,9 +1287,13 @@
   function construirResumenMascotas(payload, info, pedidoId, datosPago) {
     const headId = pedidoId ? ` (${pedidoId})` : '';
     const demora = Math.max(7, Number(configTienda.demoraDiasHabiles) || 7);
+    const tieneDemora = payload && payload.tieneDemora !== undefined
+      ? Boolean(payload.tieneDemora)
+      : Boolean(info && info.tieneDemora);
     const lineas = [
       `🐾 *NUEVO PEDIDO — VICKY GURUMIS MASCOTAS${headId}*`,
       `• *Cliente:* ${payload.cliente}`,
+      payload.dni ? `• *DNI:* ${payload.dni}` : '',
       `• *WhatsApp:* ${payload.contacto}`,
       payload.email ? `• *Email:* ${payload.email}` : '',
       `• *Modalidad:* ${payload.tipoCombo}`,
@@ -1128,7 +1302,8 @@
     catalogo.forEach((item) => {
       const c = Number(cantidades[item.codigo]) || 0;
       if (c > 0) {
-        lineas.push(`• *${item.producto}:* ${c} u.`);
+        const nombreCompleto = formatearNombreCompletoProducto(item.codigo, item);
+        lineas.push(`• *${nombreCompleto}:* ${c} u.`);
       }
     });
 
@@ -1140,7 +1315,11 @@
     }
     lineas.push(`• *Total estimado:* ${formatARS(info.totalGeneral)}`);
     lineas.push(`• *Envío:* A cargo del comprador — se coordina directamente con la tienda.`);
-    lineas.push(`• *Demora estimada:* ${demora} días hábiles (mínimo 7 días hábiles contados desde la imputación del pago; si está antes, ¡te avisamos!).`);
+    if (tieneDemora) {
+      lineas.push(`• *Demora estimada:* ${demora} días hábiles (mínimo 7 días hábiles contados desde la imputación del pago; si está antes, ¡te avisamos!).`);
+    } else {
+      lineas.push(`• *Disponibilidad:* ✅ Stock disponible — sin demora de elaboración (coordinamos entrega/envío apenas se acredite el pago).`);
+    }
     const dp = datosPago && typeof datosPago === 'object' ? datosPago : null;
     if (dp && (dp.alias || dp.cbu || dp.titular || dp.entidad)) {
       lineas.push('');
@@ -1191,10 +1370,14 @@
     const successEl = document.getElementById('successScreen');
     const receiptEl = document.getElementById('orderReceipt');
     const titleEl = document.getElementById('successTitle');
+    const modalHeaderTitle = document.getElementById('checkoutTitle');
+    const rouletteWrap = document.getElementById('prizeRouletteWrap');
     const leadEl = document.getElementById('successLead');
     const emailNoteEl = document.getElementById('successEmailNote');
     const waBtn = document.getElementById('whatsappOrderBtn');
 
+    if (modalHeaderTitle) modalHeaderTitle.textContent = '🎄 ¡Pedido registrado!';
+    if (rouletteWrap) rouletteWrap.hidden = true;
     if (titleEl && titulo) titleEl.textContent = titulo;
     if (leadEl && bajada) leadEl.textContent = bajada;
     if (emailNoteEl) {
@@ -1206,7 +1389,9 @@
     if (waBtn) waBtn.setAttribute('href', buildWhatsAppUrl(resumenTexto));
     if (formEl) formEl.hidden = true;
     if (successEl) successEl.hidden = false;
+    const modalOverlay = document.getElementById('checkoutModal');
     const modalCard = document.querySelector('#checkoutModal .modal-card');
+    if (modalOverlay) modalOverlay.scrollTop = 0;
     if (modalCard) {
       modalCard.classList.add('is-success');
       modalCard.scrollTop = 0;
@@ -2086,15 +2271,16 @@
           return;
         }
 
-        const excesoStock = catalogo.some((item) => (Number(cantidades[item.codigo]) || 0) > maxPermitidoPara(item.codigo));
-        if (excesoStock) {
-          mostrarErrorFormulario('Alguna cantidad supera el stock disponible actual. Revisá tu carrito.');
-          return;
-        }
-
         const cliente = (document.getElementById('cliente')?.value || '').trim();
         if (cliente.length < 3 || !(/[a-zA-ZáéíóúÁÉÍÓÚñÑ]{2,}/.test(cliente))) {
           mostrarErrorFormulario('Ingresá un nombre o tienda válido (al menos 3 letras).');
+          return;
+        }
+
+        const dniRaw = (document.getElementById('clienteDni')?.value || '').trim();
+        const dniDigitos = dniRaw.replace(/\D/g, '');
+        if (dniDigitos.length < 7 || dniDigitos.length > 11) {
+          mostrarErrorFormulario('Ingresá un DNI válido (7 a 8 dígitos, o CUIT/CUIL de 11 dígitos) para cerrar el pedido.');
           return;
         }
 
@@ -2102,7 +2288,7 @@
         const digitosContacto = contacto.replace(/\D/g, '');
         const esTelefono = digitosContacto.length >= 8 && digitosContacto.length <= 15;
         if (!esTelefono) {
-          mostrarErrorFormulario('Ingresá tu número de WhatsApp (entre 8 y 15 dígitos) para enviarte el link de pago.');
+          mostrarErrorFormulario('Ingresá tu número de celular / WhatsApp (entre 8 y 15 dígitos) para cerrar el pedido.');
           return;
         }
 
@@ -2126,23 +2312,35 @@
         const itemsPedidos = [];
         catalogo.forEach((item) => {
           const c = Number(cantidades[item.codigo]) || 0;
-          if (c > 0) itemsPedidos.push({ codigo: item.codigo, cantidad: c });
+          if (c > 0) {
+            itemsPedidos.push({
+              codigo: item.codigo,
+              producto: item.producto,
+              etiqueta: item.etiqueta || '',
+              categoria: item.categoria || '',
+              cantidad: c,
+            });
+          }
         });
 
         const otroTxt = (document.getElementById('otrosProductos')?.value || '').trim();
+        const adicionalesPartes = info.adicionalesLista ? info.adicionalesLista.slice() : [];
+        if (otroTxt) adicionalesPartes.push(`Nota: ${otroTxt}`);
         const payload = {
           origen: 'mascotas_trapillo',
           cliente: cliente,
+          dni: dniDigitos,
           contacto: contacto,
           email: clienteEmail,
           tipoCombo: describirModalidad(info),
           items: itemsPedidos,
-          cantP: Number(cantidades.P) || 0,
-          cantM: Number(cantidades.M) || 0,
-          cantG: Number(cantidades.G) || 0,
-          cantGG: Number(cantidades.GG) || 0,
-          adicionalesTexto: otroTxt ? `Nota: ${otroTxt}` : 'Ninguno',
+          cantP: info.cantP,
+          cantM: info.cantM,
+          cantG: info.cantG,
+          cantGG: info.cantGG,
+          adicionalesTexto: adicionalesPartes.length ? adicionalesPartes.join(' | ') : 'Ninguno',
           montoAdicional: info.montoAdicional,
+          tieneDemora: info.tieneDemora,
           totalEstimado: info.totalGeneral,
           websiteHp: websiteHp,
         };
@@ -2162,8 +2360,9 @@
             // Sin localStorage
           }
 
+          const tieneDemoraEfectiva = resp.tieneDemora !== undefined ? Boolean(resp.tieneDemora) : info.tieneDemora;
           const resumen = construirResumenMascotas(
-            Object.assign({}, payload, { notaUsuario: otroTxt }),
+            Object.assign({}, payload, { notaUsuario: otroTxt, tieneDemora: tieneDemoraEfectiva }),
             info,
             resp.pedidoId,
             resp.datosPago || null
@@ -2188,7 +2387,10 @@
             : `Tocá el botón verde para enviar tu pedido y adjuntar el comprobante por WhatsApp al +54 9 351 218-2548.`;
 
           const tituloExito = '⏳ ¡Solicitud de pedido registrada (Pendiente de pago)!';
-          const bajadaExito = `Tu solicitud${resp.pedidoId ? ` #${resp.pedidoId}` : ''} quedó en estado Pendiente de pago. Apenas nos envíes el comprobante y acreditemos tu transferencia, te enviamos la confirmación oficial con tu factura y comienzan a correr los ${Math.max(7, Number(configTienda.demoraDiasHabiles) || 7)} días hábiles.`;
+          const diasDemora = Math.max(7, Number(configTienda.demoraDiasHabiles) || 7);
+          const bajadaExito = tieneDemoraEfectiva
+            ? `Tu solicitud${resp.pedidoId ? ` #${resp.pedidoId}` : ''} quedó en estado Pendiente de pago. Incluye productos a pedido (demora estimada: ${diasDemora} días hábiles desde la imputación del pago). Apenas nos envíes el comprobante y acreditemos tu transferencia, te enviamos la confirmación oficial con tu factura.`
+            : `Tu solicitud${resp.pedidoId ? ` #${resp.pedidoId}` : ''} quedó en estado Pendiente de pago. ¡Todo tu pedido tiene stock disponible (sin demora de elaboración)! Apenas nos envíes el comprobante y acreditemos tu transferencia, coordinamos la entrega/envío y te enviamos tu factura.`;
 
           guardarUltimoPedidoConfirmado({
             pedidoId: resp.pedidoId || '',
@@ -2210,7 +2412,12 @@
 
           // Mostrar ruleta de premio navideña
           if (typeof window.vgMostrarRuletaPremio === 'function') {
-            window.vgMostrarRuletaPremio(info.totalGeneral, info.tier.pct, resp.pedidoId || '');
+            window.vgMostrarRuletaPremio(info.totalGeneral, info.tier.pct, resp.pedidoId || '', {
+              cliente: cliente,
+              contacto: contacto,
+              email: clienteEmail,
+              dni: dniDigitos,
+            });
           }
         } catch (err) {
           setLoading(false);
@@ -2270,6 +2477,7 @@
     if (lblSidebar) lblSidebar.textContent = txtDias;
     if (lblModal) lblModal.textContent = txtDias;
     actualizarTextosPromos();
+    actualizarAvisosDemoraCarrito(calcularTotales());
     renderVideoDestacadoComunidad();
   }
 
@@ -2649,7 +2857,7 @@
     }
 
     // Exponer función para que mostrarExitoMascotas la llame
-    window.vgMostrarRuletaPremio = function(totalGeneral, tierPct, pedidoId) {
+    window.vgMostrarRuletaPremio = function(totalGeneral, tierPct, pedidoId, clienteDatos) {
       const wrap = document.getElementById('prizeRouletteWrap');
       const spinBtn = document.getElementById('spinPrizeBtn');
       const resultEl = document.getElementById('prizeResult');
@@ -2665,10 +2873,27 @@
       let yaGiro = false;
 
       dibujarRueda(svgEl, sectores);
+      svgEl.style.transform = '';
+      spinBtn.disabled = false;
       if (resultEl) resultEl.hidden = true;
       wrap.hidden = false;
 
-      spinBtn.addEventListener('click', function onSpin() {
+      requestAnimationFrame(() => {
+        const overlay = document.getElementById('checkoutModal');
+        const modalCard = overlay ? overlay.querySelector('.modal-card') : null;
+        if (overlay) overlay.scrollTop = 0;
+        if (modalCard) modalCard.scrollTop = 0;
+        if (typeof wrap.scrollIntoView === 'function') {
+          wrap.scrollIntoView({ block: 'start', behavior: 'auto' });
+        }
+      });
+
+      const datosContacto = clienteDatos && typeof clienteDatos === 'object' ? clienteDatos : {};
+      const cliNombre = String(datosContacto.cliente || document.getElementById('cliente')?.value || '').trim();
+      const cliContacto = String(datosContacto.contacto || document.getElementById('contacto')?.value || '').trim();
+      const cliEmail = String(datosContacto.email || document.getElementById('clienteEmail')?.value || '').trim();
+
+      spinBtn.onclick = function onSpin() {
         if (yaGiro) return;
         yaGiro = true;
         spinBtn.disabled = true;
@@ -2723,14 +2948,14 @@
                 codigoCupon: info.codigo || '',
                 totalEstimado: totalGeneral,
                 descuentoAplicado: descuentoAplicado,
-                cliente: document.getElementById('cliente')?.value?.trim() || '',
-                contacto: document.getElementById('contacto')?.value?.trim() || '',
-                email: document.getElementById('clienteEmail')?.value?.trim() || '',
+                cliente: cliNombre,
+                contacto: cliContacto,
+                email: cliEmail,
               }),
             }).catch(() => {});
           }
         });
-      }, { once: true });
+      };
     };
   }
 })();

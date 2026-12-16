@@ -421,23 +421,30 @@ function enviarEmailsPedido_(registro, detalleItems, configTienda) {
       : 'Cuentan desde la imputación del pago. Si tu pedido está listo antes, ¡te avisamos!';
     const datosPago = construirDatosPagoPublicos_(configTienda);
     const lineasProd = (detalleItems || []).map(function (it) {
-      return '• ' + it.cantidad + 'x ' + it.nombre + ': $' + Math.round(it.subtotal).toLocaleString('es-AR');
+      return '• ' + it.cantidad + 'x ' + (it.nombreCompleto || it.nombre) + ': $' + Math.round(it.subtotal).toLocaleString('es-AR');
     });
+    const sinDemora = registro.tieneDemora === false;
+    const demoraTxt = sinDemora
+      ? 'Stock disponible — Sin demora de elaboración (se coordina entrega/envío apenas se acredite el pago).'
+      : ('Elaboración artesanal a pedido: ' + demora + ' días hábiles (mínimo 7 días hábiles) contados desde la imputación del pago; si está antes, ¡te avisamos!');
     const totalFmt = '$' + Math.round(Number(registro.totalEstimado) || 0).toLocaleString('es-AR');
     const waLineas = [
       '🐾 *NUEVO PEDIDO — VICKY GURUMIS MASCOTAS (' + registro.pedidoId + ')*',
       '• *Cliente:* ' + registro.cliente,
+      registro.dni ? ('• *DNI:* ' + registro.dni) : '',
       '• *WhatsApp:* ' + registro.contacto,
       registro.email ? ('• *Email:* ' + registro.email) : '',
       '• *Modalidad:* ' + registro.tipoCombo,
     ].concat(
       (detalleItems || []).map(function (it) {
-        return '• *' + it.nombre + ':* ' + it.cantidad + ' u. ($' + Math.round(it.subtotal).toLocaleString('es-AR') + ')';
+        return '• *' + (it.nombreCompleto || it.nombre) + ':* ' + it.cantidad + ' u. ($' + Math.round(it.subtotal).toLocaleString('es-AR') + ')';
       })
     ).concat([
-      registro.adicionalesTexto && registro.adicionalesTexto !== 'Ninguno' ? ('• *Notas:* ' + registro.adicionalesTexto) : '',
+      registro.adicionalesTexto && registro.adicionalesTexto !== 'Ninguno' ? ('• *Notas / Adicionales:* ' + registro.adicionalesTexto) : '',
       '• *Total estimado:* ' + totalFmt,
-      '• *Demora estimada:* ' + demora + ' días hábiles (mínimo 7 días hábiles contados desde la imputación del pago; si está antes, ¡te avisamos!).',
+      sinDemora
+        ? '• *Disponibilidad:* ✅ Stock disponible (sin demora de elaboración).'
+        : ('• *Demora estimada:* ' + demora + ' días hábiles (mínimo 7 días hábiles contados desde la imputación del pago; si está antes, ¡te avisamos!).'),
     ]);
     if (datosPago) {
       waLineas.push('');
@@ -474,18 +481,19 @@ function enviarEmailsPedido_(registro, detalleItems, configTienda) {
       '',
       'DATOS DEL CLIENTE Y PEDIDO:',
       '• Cliente: ' + registro.cliente,
+      registro.dni ? ('• DNI: ' + registro.dni) : '',
       '• WhatsApp: ' + registro.contacto,
       registro.email ? ('• Email: ' + registro.email) : '',
       '• Modalidad: ' + registro.tipoCombo,
       lineasProd.length ? lineasProd.join('\n') : ('• ' + registro.tipoCombo),
-      registro.adicionalesTexto && registro.adicionalesTexto !== 'Ninguno' ? ('• Notas: ' + registro.adicionalesTexto) : '',
+      registro.adicionalesTexto && registro.adicionalesTexto !== 'Ninguno' ? ('• Notas / Adicionales: ' + registro.adicionalesTexto) : '',
       '• Total estimado: ' + totalFmt,
       '',
     ].concat(lineasPagoTxt).concat([
       '',
-      'DEMORA ESTIMADA:',
-      '• Elaboración artesanal a pedido: ' + demora + ' días hábiles (mínimo 7 días hábiles) una vez abonado e impactado el pago.',
-      '• ' + msgDemora,
+      'DISPONIBILIDAD Y DEMORA:',
+      '• ' + demoraTxt,
+      sinDemora ? '' : ('• ' + msgDemora),
       '',
       '¡Gracias por elegir tejidos artesanales hechos con amor! 💕',
       'Vicky GurumiS',
@@ -498,7 +506,7 @@ function enviarEmailsPedido_(registro, detalleItems, configTienda) {
         .replace(/>/g, '&gt;');
     };
     const itemsHtml = (detalleItems || []).map(function (it) {
-      return '<li><strong>' + it.cantidad + 'x ' + esc(it.nombre) + '</strong> — $' + Math.round(it.subtotal).toLocaleString('es-AR') + '</li>';
+      return '<li><strong>' + it.cantidad + 'x ' + esc(it.nombreCompleto || it.nombre) + '</strong> — $' + Math.round(it.subtotal).toLocaleString('es-AR') + '</li>';
     }).join('');
     let pagoHtml = '';
     if (datosPago) {
@@ -532,6 +540,7 @@ function enviarEmailsPedido_(registro, detalleItems, configTienda) {
         '</div>' +
         '<div style="background:#FAF7F2;border:1px solid #EADBCE;border-radius:10px;padding:10px 14px;margin:12px 0;">' +
           '<p style="margin:0 0 4px;"><strong>Cliente:</strong> ' + esc(registro.cliente) + '</p>' +
+          (registro.dni ? '<p style="margin:0 0 4px;"><strong>DNI:</strong> ' + esc(registro.dni) + '</p>' : '') +
           '<p style="margin:0 0 4px;"><strong>WhatsApp:</strong> ' + esc(registro.contacto) + '</p>' +
           (registro.email ? '<p style="margin:0 0 4px;"><strong>Email:</strong> ' + esc(registro.email) + '</p>' : '') +
           '<p style="margin:0 0 4px;"><strong>Modalidad:</strong> ' + esc(registro.tipoCombo) + '</p>' +
@@ -541,8 +550,10 @@ function enviarEmailsPedido_(registro, detalleItems, configTienda) {
         '<p><strong>Total estimado:</strong> ' + esc(totalFmt) + '</p>' +
         pagoHtml +
         '<div style="background:#EBF4F0;border:1px solid #C5DDD1;border-radius:10px;padding:12px 14px;margin:14px 0;">' +
-          '<p style="margin:0 0 4px;"><strong>⏳ Elaboración artesanal a pedido:</strong> demora estimada actual de <strong>' + demora + ' días hábiles</strong> (mínimo 7 días hábiles) una vez abonado e impactado el pago.</p>' +
-          '<p style="margin:0;">' + esc(msgDemora) + '</p>' +
+          (sinDemora
+            ? '<p style="margin:0;"><strong>✅ Stock disponible:</strong> tu pedido <strong>no tiene demora de elaboración</strong>. Apenas acreditemos el pago coordinamos la entrega o envío.</p>'
+            : ('<p style="margin:0 0 4px;"><strong>⏳ Elaboración artesanal a pedido:</strong> demora estimada actual de <strong>' + demora + ' días hábiles</strong> (mínimo 7 días hábiles) una vez abonado e impactado el pago.</p>' +
+               '<p style="margin:0;">' + esc(msgDemora) + '</p>')) +
         '</div>' +
       '</div>';
 
@@ -569,15 +580,18 @@ function enviarEmailsPedido_(registro, detalleItems, configTienda) {
         '🛒 NUEVO PEDIDO WEB #' + registro.pedidoId,
         '',
         '• Cliente: ' + registro.cliente,
+        registro.dni ? ('• DNI: ' + registro.dni) : '',
         '• WhatsApp / Tel: ' + registro.contacto + (waClientLink ? (' (' + waClientLink + ')') : ''),
         '• Email cliente: ' + (registro.email || 'No informado'),
         '• Modalidad: ' + registro.tipoCombo,
-        registro.adicionalesTexto && registro.adicionalesTexto !== 'Ninguno' ? ('• Notas: ' + registro.adicionalesTexto) : '',
+        registro.adicionalesTexto && registro.adicionalesTexto !== 'Ninguno' ? ('• Notas / Adicionales: ' + registro.adicionalesTexto) : '',
         '',
         'DETALLE:',
         lineasProd.length ? lineasProd.join('\n') : ('• ' + registro.tipoCombo),
         '• TOTAL ESTIMADO: ' + totalFmt,
-        '• Demora informada al cliente: ' + demora + ' días hábiles (mínimo 7 días hábiles tras impacto del pago).',
+        sinDemora
+          ? '• Disponibilidad informada al cliente: ✅ Stock disponible (sin demora de elaboración).'
+          : ('• Demora informada al cliente: ' + demora + ' días hábiles (mínimo 7 días hábiles tras impacto del pago).'),
       ].filter(function (l) { return l !== ''; }).join('\n');
 
       try {
@@ -623,6 +637,7 @@ function buscarRegistroPedidoEnLog_(ss, filaNum, clienteNombre, nuevoEstado) {
     logRow: 0,
     pedidoId: 'FILA-' + filaNum,
     email: '',
+    dni: '',
     contacto: '',
     tipoCombo: '',
     totalEstimado: 0,
@@ -631,6 +646,8 @@ function buscarRegistroPedidoEnLog_(ss, filaNum, clienteNombre, nuevoEstado) {
     cantM: 0,
     cantG: 0,
     cantGG: 0,
+    tieneDemora: true,
+    items: null,
   };
   try {
     const logSheet = ss.getSheetByName(DB_LOG_SHEET_NAME);
@@ -662,12 +679,15 @@ function buscarRegistroPedidoEnLog_(ss, filaNum, clienteNombre, nuevoEstado) {
       const parsed = JSON.parse(String(r[10] || '{}'));
       if (parsed && typeof parsed === 'object') {
         info.email = String(parsed.email || '').trim();
+        info.dni = String(parsed.dni || '').trim();
         info.tipoCombo = String(parsed.tipoCombo || '').trim();
         info.adicionalesTexto = String(parsed.adicionalesTexto || '').trim();
         info.cantP = Number(parsed.cantP) || 0;
         info.cantM = Number(parsed.cantM) || 0;
         info.cantG = Number(parsed.cantG) || 0;
         info.cantGG = Number(parsed.cantGG) || 0;
+        if (parsed.tieneDemora === false) info.tieneDemora = false;
+        if (Array.isArray(parsed.items)) info.items = parsed.items;
         if (parsed.totalEstimado) info.totalEstimado = Number(parsed.totalEstimado) || info.totalEstimado;
       }
     } catch (_) {
@@ -757,13 +777,22 @@ function enviarEmailCambioEstadoPedido_(ss, filaNum, nuevoEstado, soloFactura) {
   const waLinkEstado = 'https://wa.me/' + DEFAULT_TIENDA_WHATSAPP + '?text=' + encodeURIComponent(
     'Hola Vicky! Te escribo por mi pedido #' + pedidoId + ' (' + cliente + ').'
   );
-  const resumenLineas = [
-    cantP > 0 ? ('• Pequeño (gatos / cachorros): ' + cantP + ' u.') : '',
-    cantM > 0 ? ('• Mediano (perros chicos): ' + cantM + ' u.') : '',
-    cantG > 0 ? ('• Grande (perros medianos): ' + cantG + ' u.') : '',
-    cantGG > 0 ? ('• Gigante (perros grandes/mordida fuerte): ' + cantGG + ' u.') : '',
-    adicionales && adicionales !== 'Ninguno' ? ('• Adicionales / Notas: ' + adicionales) : '',
-  ].filter(Boolean);
+  const resumenLineas = (Array.isArray(logInfo.items) && logInfo.items.length > 0)
+    ? logInfo.items.map(function (it) {
+        return '• ' + (it.nombreCompleto || it.nombre || it.codigo) + ': ' + it.cantidad + ' u.';
+      }).concat(
+        adicionales && adicionales !== 'Ninguno' && adicionales.indexOf('Nota:') !== -1
+          ? ['• Notas: ' + adicionales]
+          : []
+      )
+    : [
+        cantP > 0 ? ('• Pequeño (gatos / cachorros): ' + cantP + ' u.') : '',
+        cantM > 0 ? ('• Mediano (perros chicos): ' + cantM + ' u.') : '',
+        cantG > 0 ? ('• Grande (perros medianos): ' + cantG + ' u.') : '',
+        cantGG > 0 ? ('• Gigante (perros grandes/mordida fuerte): ' + cantGG + ' u.') : '',
+        adicionales && adicionales !== 'Ninguno' ? ('• Adicionales / Notas: ' + adicionales) : '',
+      ].filter(Boolean);
+  const sinDemora = logInfo.tieneDemora === false;
   const resumenHtml = resumenLineas.length
     ? ('<ul>' + resumenLineas.map(function (l) { return '<li>' + esc(l.replace(/^•\s*/, '')) + '</li>'; }).join('') + '</ul>')
     : '';
@@ -841,7 +870,9 @@ function enviarEmailCambioEstadoPedido_(ss, filaNum, nuevoEstado, soloFactura) {
         pagoTxt,
         '',
         'Una vez realizada la transferencia, envianos el comprobante por WhatsApp al ' + DEFAULT_TIENDA_WHATSAPP_DISPLAY + ': ' + waLinkEstado,
-        'Recordá que los ' + demora + ' días hábiles comienzan a contar desde la imputación del pago.',
+        sinDemora
+          ? 'Tu pedido tiene stock disponible, sin demora de elaboración.'
+          : ('Recordá que los ' + demora + ' días hábiles comienzan a contar desde la imputación del pago.'),
       ].filter(Boolean).join('\n');
       bodyHtml =
         '<div style="font-family:Arial,sans-serif;color:#27211E;max-width:560px;line-height:1.5;">' +
@@ -859,7 +890,9 @@ function enviarEmailCambioEstadoPedido_(ss, filaNum, nuevoEstado, soloFactura) {
                 '<p style="margin:6px 0 0;"><a href="' + esc(waLinkEstado) + '" style="display:inline-block;background:#25D366;color:#FFFFFF;font-weight:700;text-decoration:none;padding:10px 16px;border-radius:10px;">💬 Enviar comprobante por WhatsApp</a></p>' +
               '</div>')
             : '') +
-          '<p style="color:#6B625B;">⏳ Los <strong>' + demora + ' días hábiles</strong> cuentan desde la imputación del pago.</p>' +
+          (sinDemora
+            ? '<p style="color:#2E6B52;">✅ <strong>Stock disponible:</strong> sin demora de elaboración.</p>'
+            : ('<p style="color:#6B625B;">⏳ Los <strong>' + demora + ' días hábiles</strong> cuentan desde la imputación del pago.</p>')) +
         '</div>';
     } else if (estadoReal === 'Pagado') {
       if (!yaNotificado('Factura')) {
@@ -881,7 +914,9 @@ function enviarEmailCambioEstadoPedido_(ss, filaNum, nuevoEstado, soloFactura) {
         '¡Recibimos e imputamos tu pago por ' + totalFmt + '! Tu pedido #' + pedidoId + ' está oficialmente confirmado.',
         resumenLineas.join('\n'),
         '',
-        '⏳ Elaboración: Desde hoy comienzan a correr los ' + demora + ' días hábiles (mínimo 7 días hábiles). ¡Si está listo antes, te avisamos!',
+        sinDemora
+          ? '✅ Stock disponible: Tu pedido no tiene demora de elaboración; coordinamos entrega/envío a la brevedad.'
+          : ('⏳ Elaboración: Desde hoy comienzan a correr los ' + demora + ' días hábiles (mínimo 7 días hábiles). ¡Si está listo antes, te avisamos!'),
         conFacturaTxt,
         '',
         '¡Gracias por elegir Vicky GurumiS! 💕',
@@ -892,7 +927,9 @@ function enviarEmailCambioEstadoPedido_(ss, filaNum, nuevoEstado, soloFactura) {
           '<p>¡Hola <strong>' + esc(cliente) + '</strong>! Acreditamos tu pago de <strong>' + esc(totalFmt) + '</strong> para el pedido <strong>#' + esc(pedidoId) + '</strong>.</p>' +
           resumenHtml +
           '<div style="background:#EBF4F0;border:1px solid #C5DDD1;border-radius:10px;padding:12px 14px;margin:12px 0;">' +
-            '<p style="margin:0;"><strong>⏳ Desde hoy comienzan a correr los ' + demora + ' días hábiles</strong> (mínimo 7 días hábiles) de elaboración artesanal. ¡Si está antes, te avisamos!</p>' +
+            (sinDemora
+              ? '<p style="margin:0;"><strong>✅ Stock disponible (sin demora de elaboración):</strong> ¡Ya coordinamos la entrega o envío de tu pedido!</p>'
+              : ('<p style="margin:0;"><strong>⏳ Desde hoy comienzan a correr los ' + demora + ' días hábiles</strong> (mínimo 7 días hábiles) de elaboración artesanal. ¡Si está antes, te avisamos!</p>')) +
           '</div>' +
           conFacturaHtml +
           '<p style="color:#6B625B;">Dudas o consultas: WhatsApp <strong>' + esc(DEFAULT_TIENDA_WHATSAPP_DISPLAY) + '</strong>.</p>' +
@@ -1021,6 +1058,96 @@ function alEditarEstadoPedido(e) {
   }
 }
 
+function normalizarClaveTamano_(txt) {
+  return String(txt || '')
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+}
+
+function esProductoNoEstandar_(codNorm, nombreNorm, catNorm) {
+  return (
+    codNorm.indexOf('pelota') !== -1 ||
+    nombreNorm.indexOf('pelota') !== -1 ||
+    catNorm.indexOf('pelota') !== -1
+  );
+}
+
+function clasificarTamanoEstandar_(codigo, item) {
+  const codNorm = normalizarClaveTamano_(codigo);
+  const etqNorm = normalizarClaveTamano_(item && item.etiqueta ? item.etiqueta : '');
+  const nombreNorm = normalizarClaveTamano_(item && (item.nombre || item.producto) ? (item.nombre || item.producto) : '');
+  const catNorm = normalizarClaveTamano_(item && item.categoria ? item.categoria : '');
+
+  if (esProductoNoEstandar_(codNorm, nombreNorm, catNorm)) {
+    return null;
+  }
+
+  if (/^(p|xs|s|chico|chica|pequeno|pequena|tamano[\s_-]*p|talle[\s_-]*p)$/.test(codNorm)) return 'P';
+  if (/^(m|mediano|mediana|tamano[\s_-]*m|talle[\s_-]*m)$/.test(codNorm)) return 'M';
+  if (/^(gg|xl|xxl|gigante|tamano[\s_-]*gg|talle[\s_-]*gg|tamano[\s_-]*xl)$/.test(codNorm)) return 'GG';
+  if (/^(g|l|grande|tamano[\s_-]*g|talle[\s_-]*g|tamano[\s_-]*l)$/.test(codNorm)) return 'G';
+
+  if (etqNorm) {
+    if (/\b(gg|xxl|xl|gigante)\b/.test(etqNorm)) return 'GG';
+    if (/\b(p|xs|pequeno|pequena|chico|chica)\b/.test(etqNorm) || /(?:tamano|talle)\s*p\b/.test(etqNorm)) return 'P';
+    if (/\b(m|mediano|mediana)\b/.test(etqNorm) || /(?:tamano|talle)\s*m\b/.test(etqNorm)) return 'M';
+    if (/\b(g|l|grande)\b/.test(etqNorm) || /(?:tamano|talle)\s*g\b/.test(etqNorm)) return 'G';
+  }
+
+  if (/^(gigante|tamano[\s_-]*gg|gg|xl|xxl)(?:\b|\s|\(|-|_)/.test(nombreNorm)) return 'GG';
+  if (/^(pequeno|pequena|chico|chica|tamano[\s_-]*p|xs)(?:\b|\s|\(|-|_)/.test(nombreNorm)) return 'P';
+  if (/^(mediano|mediana|tamano[\s_-]*m)(?:\b|\s|\(|-|_)/.test(nombreNorm)) return 'M';
+  if (/^(grande|tamano[\s_-]*g)(?:\b|\s|\(|-|_)/.test(nombreNorm)) return 'G';
+
+  return null;
+}
+
+function formatearNombreCompletoProducto_(codigo, item) {
+  const nombreRaw = String((item && (item.nombre || item.producto)) || codigo || '').trim();
+  const catRaw = String((item && item.categoria) || '').trim();
+  const etqRaw = String((item && item.etiqueta) || '').trim();
+  const nombreNorm = normalizarClaveTamano_(nombreRaw);
+  const catNorm = normalizarClaveTamano_(catRaw);
+  const codNorm = normalizarClaveTamano_(codigo);
+
+  let baseNombre = nombreRaw || String(codigo || '');
+  const esCatGenerica = !catNorm || /^(elegi|catalogo|productos|general)\b/.test(catNorm);
+  if (!esCatGenerica && nombreNorm.indexOf(catNorm) === -1) {
+    baseNombre = catRaw + ' — ' + baseNombre;
+  }
+
+  const soloSubtituloTamano = /^(pequeno|pequena|chico|chica|mediano|mediana|grande|gigante)\b/.test(nombreNorm);
+  const esCodSoloTamano = /^(p|m|g|gg|xs|s|l|xl|xxl)$/.test(codNorm);
+  if (soloSubtituloTamano && codNorm && !esCodSoloTamano && nombreNorm.indexOf(codNorm) === -1) {
+    const codLegible = String(codigo || '').replace(/[_-]+/g, ' ').trim();
+    if (codLegible) {
+      baseNombre = codLegible + ' — ' + baseNombre;
+    }
+  } else if (etqRaw) {
+    const etqNorm = normalizarClaveTamano_(etqRaw);
+    if (etqNorm && normalizarClaveTamano_(baseNombre).indexOf(etqNorm) === -1) {
+      baseNombre = baseNombre + ' [' + etqRaw + ']';
+    }
+  }
+  return baseNombre;
+}
+
+function asegurarColumnaPorEncabezado_(hojaPedidos, titulo) {
+  const lastCol = Math.max(18, hojaPedidos.getLastColumn ? hojaPedidos.getLastColumn() : 18);
+  const headers = hojaPedidos.getRange(7, 1, 1, lastCol).getValues()[0];
+  const targetNorm = String(titulo || '').trim().toLowerCase();
+  for (let c = 0; c < headers.length; c++) {
+    if (String(headers[c] || '').trim().toLowerCase() === targetNorm) {
+      return c + 1;
+    }
+  }
+  const nuevaCol = Math.max(19, lastCol + 1);
+  hojaPedidos.getRange(7, nuevaCol).setValue(titulo);
+  return nuevaCol;
+}
+
 function guardarPedido(datos) {
   if (!datos || typeof datos !== 'object') {
     throw new Error('Payload de pedido inválido.');
@@ -1043,6 +1170,7 @@ function guardarPedido(datos) {
 
     const origen = String(datos.origen || 'trapillo_mayorista').trim();
     const cliente = String(datos.cliente || 'Sin Nombre').trim();
+    const dniCliente = String(datos.dni || '').replace(/\D/g, '').slice(0, 11);
     const contacto = String(datos.contacto || 'Sin Contacto').trim();
     const emailCliente = String(datos.email || '').trim().slice(0, 120);
     const tipoCombo = String(datos.tipoCombo || (origen === 'vicky_gurumis' ? 'Vicky GurumiS' : 'Mezcla Libre')).trim();
@@ -1081,10 +1209,10 @@ function guardarPedido(datos) {
     }
 
     const codigosPedidos = Object.keys(cantidadesPorCodigo);
-    const cantP = cantidadesPorCodigo.P || 0;
-    const cantM = cantidadesPorCodigo.M || 0;
-    const cantG = cantidadesPorCodigo.G || 0;
-    const cantGG = cantidadesPorCodigo.GG || 0;
+    let cantP = cantidadesPorCodigo.P || 0;
+    let cantM = cantidadesPorCodigo.M || 0;
+    let cantG = cantidadesPorCodigo.G || 0;
+    let cantGG = cantidadesPorCodigo.GG || 0;
     let adicionalesTexto = adicionalesNota || 'Ninguno';
     let montoAdicional = Number(datos.montoAdicional) || 0;
     let totalEstimado = Number(datos.totalEstimado) || 0;
@@ -1095,19 +1223,24 @@ function guardarPedido(datos) {
     let rateCount = 0;
     let totalItemsPedido = cantP + cantM + cantG + cantGG;
     let tierPedido = { pct: 0, key: 'base' };
+    let tieneDemora = false;
+    const itemsConDemora = [];
 
     if (origen !== 'vicky_gurumis') {
       if (cliente.length < 3 || !(/[a-zA-ZáéíóúÁÉÍÓÚñÑ]{2,}/.test(cliente))) {
         return { result: 'error', error: 'Ingresá un nombre o tienda válido (mínimo 3 caracteres).' };
       }
 
-      const digitosContacto = contacto.replace(/\D/g, '');
-      const esEmail = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(contacto);
-      const esTelefono = digitosContacto.length >= 8 && digitosContacto.length <= 15;
-      if (!esEmail && !esTelefono) {
-        return { result: 'error', error: 'Ingresá un WhatsApp válido (8 a 15 dígitos) para enviarte el link de pago.' };
+      if (dniCliente.length < 7 || dniCliente.length > 11) {
+        return { result: 'error', error: 'Ingresá un DNI válido (7 a 8 dígitos, o CUIT/CUIL de 11 dígitos) para cerrar el pedido.' };
       }
-      if (emailCliente && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(emailCliente)) {
+
+      const digitosContacto = contacto.replace(/\D/g, '');
+      const esTelefono = digitosContacto.length >= 8 && digitosContacto.length <= 15;
+      if (!esTelefono) {
+        return { result: 'error', error: 'Ingresá tu número de celular / WhatsApp (8 a 15 dígitos) para cerrar el pedido.' };
+      }
+      if (!emailCliente || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(emailCliente)) {
         return { result: 'error', error: 'Ingresá un email válido para enviarte la copia del pedido.' };
       }
 
@@ -1159,15 +1292,6 @@ function guardarPedido(datos) {
             precios: detallePrecios.objeto,
           };
         }
-        if (item.stock !== null && cant > item.stock) {
-          return {
-            result: 'error',
-            error: 'Stock insuficiente para ' + item.nombre + ' (disponible: ' + item.stock + ' u.).',
-            catalogo: detallePrecios.catalogo,
-            packs: leerPacksActivos_(ss),
-            precios: detallePrecios.objeto,
-          };
-        }
         if (item.aplicaDescuento) totalConDescuento += cant;
       }
 
@@ -1179,6 +1303,10 @@ function guardarPedido(datos) {
       let totalRecalculado = 0;
       let montoAdicionalReal = 0;
       const listaExtrasReales = [];
+      cantP = 0;
+      cantM = 0;
+      cantG = 0;
+      cantGG = 0;
       for (let i = 0; i < codigosPedidos.length; i++) {
         const cod = codigosPedidos[i];
         const cant = cantidadesPorCodigo[cod];
@@ -1186,11 +1314,42 @@ function guardarPedido(datos) {
         const unit = item.aplicaDescuento ? item[tierKey] : item.base;
         const subtotal = cant * unit;
         totalRecalculado += subtotal;
-        detalleItemsEmail.push({ codigo: cod, nombre: item.nombre, cantidad: cant, subtotal: subtotal });
-        if (cod !== 'P' && cod !== 'M' && cod !== 'G' && cod !== 'GG') {
-          montoAdicionalReal += subtotal;
-          listaExtrasReales.push(cant + 'x ' + item.nombre);
+
+        const nombreCompleto = formatearNombreCompletoProducto_(cod, item);
+        const tamano = clasificarTamanoEstandar_(cod, item);
+        const sinStockInmediato = item.stock === null || item.stock === undefined || cant > item.stock;
+        if (sinStockInmediato) {
+          tieneDemora = true;
+          itemsConDemora.push(
+            item.stock > 0
+              ? (nombreCompleto + ' (pedís ' + cant + ' u., hay ' + item.stock + ' en stock)')
+              : (nombreCompleto + ' (a pedido)')
+          );
         }
+
+        if (tamano === 'P') {
+          cantP += cant;
+        } else if (tamano === 'M') {
+          cantM += cant;
+        } else if (tamano === 'G') {
+          cantG += cant;
+        } else if (tamano === 'GG') {
+          cantGG += cant;
+        } else {
+          montoAdicionalReal += subtotal;
+          listaExtrasReales.push(cant + 'x ' + nombreCompleto);
+        }
+
+        detalleItemsEmail.push({
+          codigo: cod,
+          nombre: item.nombre,
+          nombreCompleto: nombreCompleto,
+          tamano: tamano || '',
+          cantidad: cant,
+          precioUnitario: unit,
+          subtotal: subtotal,
+          conDemora: sinStockInmediato,
+        });
       }
       totalEstimado = totalRecalculado;
       montoAdicional = montoAdicionalReal;
@@ -1273,6 +1432,14 @@ function guardarPedido(datos) {
         '',
         'Pendiente',
       ]]);
+      if (dniCliente) {
+        try {
+          const colDni = asegurarColumnaPorEncabezado_(hojaDestino, 'DNI');
+          hojaDestino.getRange(filaDestino, colDni).setValue(dniCliente);
+        } catch (_) {
+          // No bloquear guardado si la hoja mock tiene restricciones de columna
+        }
+      }
 
       // Descontar stock en Precios Web solo en celdas con número manual (nunca pisar fórmulas como ='Stock e Inventario'!G8)
       if (detallePrecios && detallePrecios.colStock > 0) {
@@ -1300,9 +1467,12 @@ function guardarPedido(datos) {
       fechaIso: fechaIso,
       origen: origen,
       cliente: cliente,
+      dni: dniCliente,
       contacto: contacto,
       email: emailCliente,
-      demoraDiasHabiles: configTienda.demoraDiasHabiles,
+      tieneDemora: origen === 'vicky_gurumis' ? true : tieneDemora,
+      demoraDiasHabiles: (origen !== 'vicky_gurumis' && !tieneDemora) ? 0 : configTienda.demoraDiasHabiles,
+      itemsConDemora: itemsConDemora,
       tipoCombo: tipoCombo,
       cantP: cantP,
       cantM: cantM,
@@ -1311,6 +1481,7 @@ function guardarPedido(datos) {
       adicionalesTexto: adicionalesTexto,
       montoAdicional: montoAdicional,
       totalEstimado: totalEstimado,
+      items: detalleItemsEmail,
       hojaDestino: hojaDestino.getName(),
       filaDestino: filaDestino,
       estado: 'Pendiente',
@@ -1370,6 +1541,9 @@ function guardarPedido(datos) {
       emailClienteEnviado: emailStatus.clienteEnviado,
       emailTiendaEnviado: emailStatus.tiendaEnviado,
       demoraDiasHabiles: configTienda.demoraDiasHabiles,
+      tieneDemora: tieneDemora,
+      demoraEfectiva: tieneDemora ? configTienda.demoraDiasHabiles : 0,
+      itemsConDemora: itemsConDemora,
       mensajeDemora: configTienda.mensajeDemora,
       datosPago: construirDatosPagoPublicos_(configTienda),
       catalogo: detalleActualizado ? detalleActualizado.catalogo : null,
@@ -1602,7 +1776,10 @@ function leerPreciosDetalle_(ss) {
       objeto[codigo] = entryObj;
       mapa[codigo] = {
         row: i + 2,
+        categoria: categoria,
+        etiqueta: etiqueta,
         nombre: nombre,
+        descripcion: descripcion,
         base: base,
         off5: off5,
         off8: off8,
