@@ -1120,20 +1120,33 @@ function alEditarEstadoPedido(e) {
     invalidarCacheCatalogo_();
     return;
   }
-  if (sheetName !== FALLBACK_SHEET_NAME) return;
+  const esHojaPedidos = sheetName === FALLBACK_SHEET_NAME ||
+    (typeof sheet.getSheetId === 'function' && sheet.getSheetId() === TARGET_SHEET_GID);
+  if (!esHojaPedidos) return;
   const row = rango.getRow();
   const col = rango.getColumn();
   if (row < 8 || (col !== 15 && col !== 17)) return;
 
-  const lock = LockService.getScriptLock();
-  if (lock && typeof lock.tryLock === 'function' && !lock.tryLock(5000)) return;
+  // DocumentLock separado del ScriptLock de alCambiarPlanilla para evitar contención al editar Estado
+  const lock = (typeof LockService.getDocumentLock === 'function' && LockService.getDocumentLock())
+    || LockService.getScriptLock();
+  if (lock && typeof lock.tryLock === 'function' && !lock.tryLock(15000)) {
+    if (typeof Logger !== 'undefined' && Logger && typeof Logger.log === 'function') {
+      Logger.log('alEditarEstadoPedido omitido por lock timeout en fila=' + row + ' col=' + col);
+    }
+    return;
+  }
   try {
     const ss = (typeof e.source !== 'undefined' && e.source) ? e.source : abrirSpreadsheet_();
     if (col === 15) {
       invalidarCacheCatalogo_();
     }
     const estadoCelda = sheet.getRange(row, 15).getValue();
-    return enviarEmailCambioEstadoPedido_(ss, row, estadoCelda, col === 17);
+    const res = enviarEmailCambioEstadoPedido_(ss, row, estadoCelda, col === 17);
+    if (typeof Logger !== 'undefined' && Logger && typeof Logger.log === 'function') {
+      Logger.log('alEditarEstadoPedido fila=' + row + ' col=' + col + ' -> ' + JSON.stringify(res));
+    }
+    return res;
   } finally {
     if (lock && typeof lock.releaseLock === 'function') {
       try { lock.releaseLock(); } catch (_) {}
@@ -2817,11 +2830,34 @@ function sincronizarFormulasPreciosYPacks_(ss) {
   };
 }
 
-function alCambiarPlanilla() {
+function alCambiarPlanilla(e) {
+  const ss = (e && e.source) ? e.source : abrirSpreadsheet_();
+  const changeType = e && e.changeType ? String(e.changeType) : '';
+  try {
+    if (changeType !== 'INSERT_GRID' && changeType !== 'REMOVE_GRID' && typeof ss.getActiveSheet === 'function') {
+      const activeSheet = ss.getActiveSheet();
+      const activeName = activeSheet ? String(activeSheet.getName() || '').trim() : '';
+      const hojasCatalogo = {
+        'Catálogo Visual': true,
+        'Calculadora de Precios': true,
+        'Stock e Inventario': true,
+        'Precios Web': true,
+        'Packs Web': true,
+        'PRECIO': true,
+        'Combos x20': true,
+      };
+      hojasCatalogo[CONFIG_TIENDA_SHEET_NAME] = true;
+      if (activeName && !hojasCatalogo[activeName]) {
+        return { skipped: true, reason: 'Hoja sin impacto en catálogo (' + activeName + ')' };
+      }
+    }
+  } catch (_) {
+    // Si no pudo leerse la hoja activa, continuar con sincronización normal
+  }
+
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(4000)) return { skipped: true };
   try {
-    const ss = abrirSpreadsheet_();
     return sincronizarFormulasPreciosYPacks_(ss);
   } finally {
     lock.releaseLock();
