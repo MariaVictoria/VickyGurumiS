@@ -626,121 +626,130 @@
 
     if (filtersBar) filtersBar.hidden = false;
     const items = ordenarCatalogo(disponibles);
-    if (!selectedProductCode || !items.some((it) => it.codigo === selectedProductCode)) {
-      selectedProductCode = items[0].codigo;
+    if (selectedProductCode && !items.some((it) => it.codigo === selectedProductCode)) {
+      selectedProductCode = '';
     }
-    const activeItem = items.find((it) => it.codigo === selectedProductCode) || items[0];
-    const activeCode = activeItem.codigo;
-    const activeCodeEsc = escapeHtml(activeCode);
     const nombreSeccion = items[0].categoria || 'Catálogo';
 
-    const sizeCardsHtml = items.map((item) => {
-      const code = item.codigo;
-      const codeEsc = escapeHtml(code);
-      const isSelected = code === activeCode;
-      const slots = getFotoSlots(item);
-      const thumbSrc = escapeHtml(slots.length ? slots[0].url : getFallbackImg(code));
-      const fallbackSrc = escapeHtml(getFallbackImg(code));
-      const etqHtml = item.etiqueta
-        ? `<span class="product-size-legend">${escapeHtml(item.etiqueta)}</span>`
-        : '';
-      const qtyTotal = Number(cantidades[code]) || 0;
+    if (!selectedProductCode) {
+      const sizeCardsHtml = items.map((item) => {
+        const code = item.codigo;
+        const codeEsc = escapeHtml(code);
+        const slots = getFotoSlots(item);
+        const thumbSrc = escapeHtml(slots.length ? slots[0].url : getFallbackImg(code));
+        const fallbackSrc = escapeHtml(getFallbackImg(code));
+        const etqHtml = item.etiqueta
+          ? `<span class="product-size-legend">${escapeHtml(item.etiqueta)}</span>`
+          : '';
+        const qtyTotal = Number(cantidades[code]) || 0;
 
-      return `
-        <article id="card-${codeEsc}" class="size-selector-card js-select-size${isSelected ? ' is-selected' : ''}${qtyTotal > 0 ? ' has-cart-qty' : ''}"
-          data-select-code="${codeEsc}" role="button" tabindex="0" aria-pressed="${isSelected ? 'true' : 'false'}">
-          <div class="size-card-img-wrap">
-            <img src="${thumbSrc}" data-fallback="${fallbackSrc}" alt="${escapeHtml(item.producto)}" class="size-card-thumb">
-            <span id="stock-${codeEsc}" class="badge-weight" hidden></span>
-            <span id="sizeCartBadge-${codeEsc}" class="size-card-cart-badge"${qtyTotal > 0 ? '' : ' hidden'}>${qtyTotal} en carrito</span>
-          </div>
-          <div class="size-card-body">
-            ${etqHtml}
-            <h3 class="size-card-title">${escapeHtml(item.producto)}</h3>
-            <div class="size-card-pricing">
-              <span id="price-${codeEsc}" class="price-value">${formatARS(item.base)}</span>
-              <span id="oldPrice-${codeEsc}" class="price-old" hidden>${formatARS(item.base)}</span>
+        return `
+          <article id="card-${codeEsc}" class="size-selector-card js-select-size${qtyTotal > 0 ? ' has-cart-qty' : ''}"
+            data-select-code="${codeEsc}" role="button" tabindex="0">
+            <div class="size-card-img-wrap">
+              <img src="${thumbSrc}" data-fallback="${fallbackSrc}" alt="${escapeHtml(item.producto)}" class="size-card-thumb">
+              <span id="stock-${codeEsc}" class="badge-weight" hidden></span>
+              <span id="sizeCartBadge-${codeEsc}" class="size-card-cart-badge"${qtyTotal > 0 ? '' : ' hidden'}>${qtyTotal} en carrito</span>
             </div>
-            <div class="size-card-footer">
-              <span class="size-card-models-pill">🎨 ${slots.length} ${slots.length === 1 ? 'modelo' : 'modelos'}</span>
-              <span class="size-card-cta">${isSelected ? 'Viendo modelos ▾' : 'Ver modelos →'}</span>
-            </div>
-          </div>
-        </article>
-      `;
-    }).join('');
-
-    const activeSlots = getFotoSlots(activeItem);
-    const activeFallback = escapeHtml(getFallbackImg(activeCode));
-    const modelCardsHtml = activeSlots.map((slotObj) => {
-      const slotNum = slotObj.slot;
-      const qtyVar = getCantidadVariante(activeCode, slotNum);
-      return `
-        <article class="model-card${qtyVar > 0 ? ' product-has-qty' : ''}" data-code="${activeCodeEsc}" data-slot="${slotNum}">
-          <div class="model-img-wrap">
-            <img src="${escapeHtml(slotObj.url)}"
-              data-fallback="${activeFallback}"
-              data-code="${activeCodeEsc}"
-              data-slot="${slotNum}"
-              alt="${escapeHtml(activeItem.producto)} — Modelo ${escapeHtml(slotObj.id)} (Foto ${slotNum})"
-              class="model-thumb js-lightbox-img">
-            <span class="model-code-badge">${escapeHtml(slotObj.id)} · Foto ${slotNum}</span>
-          </div>
-          <div class="model-card-body">
-            <div class="model-card-meta">
-              <span class="model-card-label">Modelo <strong>${escapeHtml(slotObj.id)}</strong></span>
-              <div class="price-group">
-                <span class="price-value js-model-price" data-code="${activeCodeEsc}">${formatARS(activeItem.base)}</span>
-                <span class="price-old js-model-old-price" data-code="${activeCodeEsc}" hidden>${formatARS(activeItem.base)}</span>
+            <div class="size-card-body">
+              ${etqHtml}
+              <h3 class="size-card-title">${escapeHtml(item.producto)}</h3>
+              <div class="size-card-pricing">
+                <span id="price-${codeEsc}" class="price-value">${formatARS(item.base)}</span>
+                <span id="oldPrice-${codeEsc}" class="price-old" hidden>${formatARS(item.base)}</span>
+              </div>
+              <div class="size-card-footer">
+                <span class="size-card-models-pill">🎨 ${slots.length} ${slots.length === 1 ? 'modelo' : 'modelos'}</span>
+                <span class="size-card-cta">Elegir modelos →</span>
               </div>
             </div>
-            <div class="qty-controls model-qty-controls">
-              <button type="button" class="qty-btn js-qty-variant"
-                data-code="${activeCodeEsc}" data-slot="${slotNum}" data-delta="-1"
-                aria-label="Restar Modelo ${escapeHtml(slotObj.id)}">−</button>
-              <span id="val-var-${activeCodeEsc}-${slotNum}" class="qty-val">${qtyVar}</span>
-              <button type="button" class="qty-btn js-qty-variant"
-                data-code="${activeCodeEsc}" data-slot="${slotNum}" data-delta="1"
-                aria-label="Sumar Modelo ${escapeHtml(slotObj.id)}">+</button>
-            </div>
+          </article>
+        `;
+      }).join('');
+
+      container.innerHTML = `
+        <section class="catalog-category-block">
+          <div class="section-title">
+            <h2><i data-lucide="grid" class="icon-rose"></i> ${escapeHtml(nombreSeccion)}</h2>
+            <span>Tocá un tamaño para ver todas sus fotos y modelos</span>
           </div>
-        </article>
+          <div id="sizeSelectorGrid" class="size-selector-grid">${sizeCardsHtml}</div>
+        </section>
       `;
-    }).join('');
+    } else {
+      const activeItem = items.find((it) => it.codigo === selectedProductCode) || items[0];
+      const activeCode = activeItem.codigo;
+      const activeCodeEsc = escapeHtml(activeCode);
+      const activeSlots = getFotoSlots(activeItem);
+      const activeFallback = escapeHtml(getFallbackImg(activeCode));
+      const modelCardsHtml = activeSlots.map((slotObj) => {
+        const slotNum = slotObj.slot;
+        const qtyVar = getCantidadVariante(activeCode, slotNum);
+        return `
+          <article class="model-card${qtyVar > 0 ? ' product-has-qty' : ''}" data-code="${activeCodeEsc}" data-slot="${slotNum}">
+            <div class="model-img-wrap">
+              <img src="${escapeHtml(slotObj.url)}"
+                data-fallback="${activeFallback}"
+                data-code="${activeCodeEsc}"
+                data-slot="${slotNum}"
+                alt="${escapeHtml(activeItem.producto)} — Modelo ${escapeHtml(slotObj.id)} (Foto ${slotNum})"
+                class="model-thumb js-lightbox-img">
+              <span class="model-code-badge">${escapeHtml(slotObj.id)} · Foto ${slotNum}</span>
+            </div>
+            <div class="model-card-body">
+              <div class="model-card-meta">
+                <span class="model-card-label">Modelo <strong>${escapeHtml(slotObj.id)}</strong></span>
+                <div class="price-group">
+                  <span class="price-value js-model-price" data-code="${activeCodeEsc}">${formatARS(activeItem.base)}</span>
+                  <span class="price-old js-model-old-price" data-code="${activeCodeEsc}" hidden>${formatARS(activeItem.base)}</span>
+                </div>
+              </div>
+              <div class="qty-controls model-qty-controls">
+                <button type="button" class="qty-btn js-qty-variant"
+                  data-code="${activeCodeEsc}" data-slot="${slotNum}" data-delta="-1"
+                  aria-label="Restar Modelo ${escapeHtml(slotObj.id)}">−</button>
+                <span id="val-var-${activeCodeEsc}-${slotNum}" class="qty-val">${qtyVar}</span>
+                <button type="button" class="qty-btn js-qty-variant"
+                  data-code="${activeCodeEsc}" data-slot="${slotNum}" data-delta="1"
+                  aria-label="Sumar Modelo ${escapeHtml(slotObj.id)}">+</button>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
 
-    const quickChipsHtml = renderQuickSwitchChips(items, activeCode);
+      const quickChipsHtml = renderQuickSwitchChips(items, activeCode);
 
-    container.innerHTML = `
-      <section class="catalog-category-block">
-        <div class="section-title">
-          <h2><i data-lucide="grid" class="icon-rose"></i> ${escapeHtml(nombreSeccion)}</h2>
-          <span>1. Elegí el tamaño · 2. Sumá tus modelos favoritos abajo</span>
-        </div>
-        <div id="sizeSelectorGrid" class="size-selector-grid">${sizeCardsHtml}</div>
-      </section>
-
-      <section id="selectedModelsPanel" class="models-panel" aria-live="polite">
-        <div class="models-panel-head">
-          <div class="models-panel-title-wrap">
-            <div class="models-panel-title-row">
-              <h3>Modelos disponibles: ${escapeHtml(activeItem.producto)}</h3>
+      container.innerHTML = `
+        <section id="selectedModelsPanel" class="models-panel" aria-live="polite">
+          <div class="models-panel-head">
+            <div class="models-panel-nav-top">
+              <button type="button" class="btn-back-sizes js-back-sizes">← Ver todos los tamaños</button>
               <span id="panelStock-${activeCodeEsc}" class="badge-weight models-panel-stock" hidden></span>
             </div>
-            ${activeItem.descripcion ? `<p class="models-panel-desc">${escapeHtml(activeItem.descripcion)}</p>` : ''}
-            <p class="img-footnote">* Tocá una foto para verla en grande o sumá unidades directo con <strong>+</strong>. Cada modelo se identifica con su código (ej. ${escapeHtml(activeCode)}-1, ${escapeHtml(activeCode)}-2).</p>
+            <div class="models-panel-title-wrap">
+              <div class="models-panel-title-row">
+                <h3>${escapeHtml(activeItem.producto)} · ${activeSlots.length} ${activeSlots.length === 1 ? 'modelo' : 'modelos'}</h3>
+              </div>
+              ${activeItem.descripcion ? `<p class="models-panel-desc">${escapeHtml(activeItem.descripcion)}</p>` : ''}
+              <p class="img-footnote">* Tocá una foto para ampliarla o sumá unidades directo con <strong>+</strong> (código ${escapeHtml(activeCode)}-1, ${escapeHtml(activeCode)}-2…).</p>
+            </div>
+            <div class="size-quick-wrap">
+              <span class="size-quick-label">Cambiar a otro tamaño con fotos:</span>
+              <div class="size-quick-bar">${quickChipsHtml}</div>
+            </div>
           </div>
-          <div class="size-quick-wrap">
-            <span class="size-quick-label">Ver otros tamaños con fotos:</span>
+          <div class="models-grid">${modelCardsHtml}</div>
+          <div class="models-panel-bottom-nav">
+            <div class="models-panel-bottom-head">
+              <span class="size-quick-label">¿Querés sumar otro tamaño?</span>
+              <button type="button" class="btn-back-sizes js-back-sizes">← Ver todos los tamaños</button>
+            </div>
             <div class="size-quick-bar">${quickChipsHtml}</div>
           </div>
-        </div>
-        <div class="models-grid">${modelCardsHtml}</div>
-        <div class="models-panel-bottom-nav">
-          <span class="size-quick-label">Seguí viendo otros tamaños:</span>
-          <div class="size-quick-bar">${quickChipsHtml}</div>
-        </div>
-      </section>
-    `;
+        </section>
+      `;
+    }
 
     container.querySelectorAll('img[data-fallback]').forEach((imgEl) => {
       imgEl.addEventListener('error', function onImgErr() {
@@ -758,10 +767,20 @@
     renderCatalogo();
     actualizarUI();
     if (shouldScroll) {
-      const panel = document.getElementById('selectedModelsPanel');
-      if (panel && typeof panel.scrollIntoView === 'function') {
-        panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      const catEl = document.getElementById('catalogoDinamico');
+      if (catEl && typeof catEl.scrollIntoView === 'function') {
+        catEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
+    }
+  }
+
+  function volverATodosLosTamanos() {
+    selectedProductCode = '';
+    renderCatalogo();
+    actualizarUI();
+    const catEl = document.getElementById('catalogoDinamico');
+    if (catEl && typeof catEl.scrollIntoView === 'function') {
+      catEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   }
 
@@ -2212,6 +2231,7 @@
         const sortMode = btn.getAttribute('data-sort') || 'az';
         if (sortMode === currentSort) return;
         currentSort = sortMode;
+        selectedProductCode = '';
         filtersBar.querySelectorAll('.filter-pill').forEach((p) => {
           p.classList.toggle('is-active', p === btn);
         });
@@ -2301,6 +2321,11 @@
     const catContainer = document.getElementById('catalogoDinamico');
     if (catContainer) {
       catContainer.addEventListener('click', (e) => {
+        const backBtn = e.target.closest('.js-back-sizes');
+        if (backBtn) {
+          volverATodosLosTamanos();
+          return;
+        }
         const varBtn = e.target.closest('.js-qty-variant');
         if (varBtn) {
           const code = varBtn.getAttribute('data-code');

@@ -2869,8 +2869,8 @@ body.theme-navidad .festive-audio-ctrl[hidden] {
    ========================================================================== */
 .size-selector-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
+  gap: 16px;
 }
 
 .size-selector-card {
@@ -2905,12 +2905,21 @@ body.theme-navidad .festive-audio-ctrl[hidden] {
 
 .size-card-img-wrap {
   position: relative;
-  height: 148px;
+  height: 168px;
   background: #FAF3EC;
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: hidden;
+}
+
+.size-card-img-wrap .badge-weight {
+  top: 8px;
+  right: 8px;
+  font-size: 10.5px;
+  padding: 3px 8px;
+  max-width: calc(100% - 16px);
+  line-height: 1.25;
 }
 
 .size-card-thumb {
@@ -2991,12 +3000,49 @@ body.theme-navidad .festive-audio-ctrl[hidden] {
 
 /* Panel Desplegado de Modelos del Tamaño Elegido */
 .models-panel {
-  margin-top: 22px;
+  margin-top: 0;
   background: var(--bg-surface);
   border: 2px solid var(--brand-rose);
   border-radius: var(--radius-lg);
   padding: 20px;
   box-shadow: var(--shadow-md);
+}
+
+.models-panel-nav-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.btn-back-sizes {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--bg-cream);
+  color: var(--text-dark);
+  border: 1.5px solid var(--brand-rose);
+  border-radius: 9999px;
+  padding: 7px 14px;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.btn-back-sizes:hover {
+  background: var(--brand-rose-hover);
+  border-color: var(--brand-rose-hover);
+  color: #FFFFFF;
+}
+
+.models-panel-bottom-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
 }
 
 .models-panel-head {

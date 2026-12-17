@@ -1784,6 +1784,21 @@ function esStockNumerico_(valor) {
   return /^-?[\d.,]+$/.test(s);
 }
 
+function resolverCodigoFilaCatalogo_(rawCod, rawProd) {
+  const cod = String(rawCod || '').trim();
+  if (cod) return cod;
+  const prod = String(rawProd || '').trim();
+  if (!prod) return '';
+  const slug = prod
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 32);
+  return slug;
+}
+
 function leerPreciosDetalle_(ss) {
   const hoja = obtenerOCrearHojaPrecios_(ss);
   const cols = mapearColumnasPrecios_(hoja);
@@ -1817,10 +1832,12 @@ function leerPreciosDetalle_(ss) {
   const valores = hoja.getRange(2, 1, lastRow - 1, lastCol).getValues();
   for (let i = 0; i < valores.length; i++) {
     const row = valores[i];
-    const codigo = cols.codigo ? String(row[cols.codigo - 1] || '').trim() : '';
+    const rawCod = cols.codigo ? String(row[cols.codigo - 1] || '').trim() : '';
+    const rawProd = cols.producto ? String(row[cols.producto - 1] || '').trim() : '';
+    const codigo = resolverCodigoFilaCatalogo_(rawCod, rawProd);
     if (!codigo) continue;
 
-    const nombre = cols.producto ? (String(row[cols.producto - 1] || '').trim() || codigo) : codigo;
+    const nombre = rawProd || codigo;
     const base = cols.precio_base ? parsearNumero_(row[cols.precio_base - 1]) : 0;
     const raw5 = cols.precio_5_off ? parsearNumero_(row[cols.precio_5_off - 1]) : 0;
     const raw8 = cols.precio_8_off ? parsearNumero_(row[cols.precio_8_off - 1]) : 0;
@@ -2088,7 +2105,7 @@ function guardarFotoEnDrive_(codigo, bytes, mimeType, slot) {
  * Lee imágenes insertadas "en celda" (o flotantes sobre celda) en A y foto_url_2..6 de Catálogo Visual,
  * las publica en Drive (carpeta fotos_catalogo) y detecta fotos eliminadas para limpiar Drive y Precios Web.
  */
-function importarImagenesCeldasCatalogo_(hoja, catRows, desdeIdx, hastaIdx, colCodigo, fotoCols, fotosPreviasPorSlot) {
+function importarImagenesCeldasCatalogo_(hoja, catRows, desdeIdx, hastaIdx, colCodigo, fotoCols, fotosPreviasPorSlot, colProducto) {
   const salida = {
     fotos: {},
     eliminadasSlots: {},
@@ -2131,7 +2148,8 @@ function importarImagenesCeldasCatalogo_(hoja, catRows, desdeIdx, hastaIdx, colC
       const valsCol = hoja.getRange(desdeIdx + 1, colNum, numRows, 1).getValues();
       for (let i = 0; i < valsCol.length; i++) {
         const celda = valsCol[i][0];
-        const cod = String((catRows[desdeIdx + i] || [])[colCodigo - 1] || '').trim();
+        const rowArr = catRows[desdeIdx + i] || [];
+        const cod = resolverCodigoFilaCatalogo_(rowArr[colCodigo - 1], colProducto ? rowArr[colProducto - 1] : '');
         if (!cod || !celda || typeof celda !== 'object' || typeof celda.getContentUrl !== 'function') continue;
         try {
           let blob = null;
@@ -2198,7 +2216,8 @@ function importarImagenesCeldasCatalogo_(hoja, catRows, desdeIdx, hastaIdx, colC
           const slotIdx = colsList.indexOf(cNum);
           if (slotIdx === -1) continue;
           const slot = slotIdx + 1;
-          const cod = String((catRows[rIdx] || [])[colCodigo - 1] || '').trim();
+          const rowArr = catRows[rIdx] || [];
+          const cod = resolverCodigoFilaCatalogo_(rowArr[colCodigo - 1], colProducto ? rowArr[colProducto - 1] : '');
           if (!cod || (salida.fotos[cod] && salida.fotos[cod][slot])) continue;
           const urlOv = typeof ov.getUrl === 'function' ? String(ov.getUrl() || '') : '';
           if (/^https?:\/\//i.test(urlOv)) {
@@ -2219,7 +2238,8 @@ function importarImagenesCeldasCatalogo_(hoja, catRows, desdeIdx, hastaIdx, colC
 
     // Detectar fotos quitadas del Catálogo Visual: si antes había IMG_HASH_<cod>_S<slot> y ahora la celda está vacía
     for (let r = desdeIdx; r < hastaIdx; r++) {
-      const cod = String((catRows[r] || [])[colCodigo - 1] || '').trim();
+      const rowArr = catRows[r] || [];
+      const cod = resolverCodigoFilaCatalogo_(rowArr[colCodigo - 1], colProducto ? rowArr[colProducto - 1] : '');
       if (!cod) continue;
       for (let sIdx = 0; sIdx < colsList.length; sIdx++) {
         const colNum = colsList[sIdx];
@@ -2402,7 +2422,8 @@ function sincronizarFormulasPreciosYPacks_(ss) {
       finProductos,
       colCodigo,
       fotoCols,
-      fotosPreviasPorSlot
+      fotosPreviasPorSlot,
+      colProducto
     );
     resumenImagenes = imagenesCeldas.resumen;
 
@@ -2441,16 +2462,21 @@ function sincronizarFormulasPreciosYPacks_(ss) {
 
     // TODAS las filas del catálogo quedan vinculadas por fórmula
     for (let r = 3; r < finProductos; r++) {
-      const cod = String(catRows[r][colCodigo - 1] || '').trim();
-      const nombreFila = String(catRows[r][colProducto - 1] || '').trim().toLowerCase();
+      const rawCod = String(catRows[r][colCodigo - 1] || '').trim();
+      const rawProd = String(catRows[r][colProducto - 1] || '').trim();
+      const cod = resolverCodigoFilaCatalogo_(rawCod, rawProd);
+      const nombreFila = rawProd.toLowerCase();
       const filaExcel = r + 1;
       if (cod) codigosEnCatalogo[cod] = true;
       const f = function (col) {
         return col ? `='Catálogo Visual'!${colLetter(col)}${filaExcel}` : '';
       };
+      const formulaCodigo = rawCod
+        ? f(colCodigo)
+        : (cod ? `=IF('Catálogo Visual'!${colLetter(colCodigo)}${filaExcel}<>"",'Catálogo Visual'!${colLetter(colCodigo)}${filaExcel},"${cod}")` : f(colCodigo));
 
       todasPrecios.push([
-        f(colCodigo),
+        formulaCodigo,
         f(colCategoria),
         etiquetasBase[cod] || '',
         f(colProducto),
