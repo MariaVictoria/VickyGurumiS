@@ -1799,9 +1799,40 @@ function resolverCodigoFilaCatalogo_(rawCod, rawProd) {
   return slug;
 }
 
+function obtenerColumnasFotoDinamicas_(colsMap, minMaxSlot) {
+  const colBySlot = {};
+  let maxSlot = Math.max(1, Number(minMaxSlot) || 6);
+  const map = colsMap && typeof colsMap === 'object' ? colsMap : {};
+
+  const slot1Candidates = ['imagen_de_ejemplo', 'foto_url', 'foto_url_1', 'foto_1'];
+  for (let i = 0; i < slot1Candidates.length; i++) {
+    if (map[slot1Candidates[i]]) {
+      colBySlot[1] = map[slot1Candidates[i]];
+      break;
+    }
+  }
+
+  const keys = Object.keys(map);
+  for (let i = 0; i < keys.length; i++) {
+    const k = keys[i];
+    const m = /^(?:foto_url|foto)_(\d+)$/.exec(k);
+    if (!m) continue;
+    const slot = parseInt(m[1], 10);
+    if (slot >= 2) {
+      if (!colBySlot[slot] || k.indexOf('foto_url_') === 0) {
+        colBySlot[slot] = map[k];
+      }
+      if (slot > maxSlot) maxSlot = slot;
+    }
+  }
+
+  return { maxSlot: maxSlot, colBySlot: colBySlot };
+}
+
 function leerPreciosDetalle_(ss) {
   const hoja = obtenerOCrearHojaPrecios_(ss);
   const cols = mapearColumnasPrecios_(hoja);
+  const fotoMeta = obtenerColumnasFotoDinamicas_(cols, 6);
   const lastRow = hoja.getLastRow();
   const lastCol = Math.max(1, hoja.getLastColumn());
   const objeto = {};
@@ -1846,12 +1877,6 @@ function leerPreciosDetalle_(ss) {
     const raw15 = cols.precio_15_off ? parsearNumero_(row[cols.precio_15_off - 1]) : 0;
     const raw22 = cols.precio_22_off ? parsearNumero_(row[cols.precio_22_off - 1]) : 0;
     const raw30 = cols.precio_30_off ? parsearNumero_(row[cols.precio_30_off - 1]) : 0;
-    const rawFoto = cols.foto_url ? String(row[cols.foto_url - 1] || '').trim() : '';
-    const rawFoto2 = cols.foto_url_2 ? String(row[cols.foto_url_2 - 1] || '').trim() : '';
-    const rawFoto3 = cols.foto_url_3 ? String(row[cols.foto_url_3 - 1] || '').trim() : '';
-    const rawFoto4 = cols.foto_url_4 ? String(row[cols.foto_url_4 - 1] || '').trim() : '';
-    const rawFoto5 = cols.foto_url_5 ? String(row[cols.foto_url_5 - 1] || '').trim() : '';
-    const rawFoto6 = cols.foto_url_6 ? String(row[cols.foto_url_6 - 1] || '').trim() : '';
     const rawStockCell = cols.stock ? row[cols.stock - 1] : '';
     const hasStock = esStockNumerico_(rawStockCell);
     const stock = hasStock ? Math.max(0, Math.floor(parsearNumero_(rawStockCell))) : null;
@@ -1886,18 +1911,19 @@ function leerPreciosDetalle_(ss) {
     const off30 = calcDesc(raw30, escalasMap.off30 || 30);
 
     if (base > 0) {
-      const rawFotosLista = [rawFoto, rawFoto2, rawFoto3, rawFoto4, rawFoto5, rawFoto6];
       const fotoUrls = [];
       const fotoSlots = [];
       const fotoSeen = {};
-      for (let fIdx = 0; fIdx < rawFotosLista.length; fIdx++) {
-        const cand = String(rawFotosLista[fIdx] || '').trim();
+      for (let slot = 1; slot <= fotoMeta.maxSlot; slot++) {
+        const colF = fotoMeta.colBySlot[slot];
+        if (!colF) continue;
+        const cand = String(row[colF - 1] || '').trim();
         if (cand && /^(https?:|img\/|assets\/)/i.test(cand) && !fotoSeen[cand]) {
           fotoSeen[cand] = true;
           fotoUrls.push(cand);
           fotoSlots.push({
-            slot: fIdx + 1,
-            id: codigo + '-' + (fIdx + 1),
+            slot: slot,
+            id: codigo + '-' + slot,
             url: cand,
           });
         }
@@ -2297,8 +2323,9 @@ function sincronizarFormulasPreciosYPacks_(ss) {
     'fecha_alta', 'vendidos',
   ];
 
-  // Preservar fotos ya cargadas (slots 1..6) y filas personalizadas agregadas en Precios Web
+  // Preservar fotos ya cargadas (slots 1..N) y filas personalizadas agregadas en Precios Web
   const colsAct = mapearColumnasPrecios_(hojaPrecios);
+  const fotoMetaAct = obtenerColumnasFotoDinamicas_(colsAct, 6);
   const lastRowP = hojaPrecios.getLastRow();
   const lastColP = Math.max(1, hojaPrecios.getLastColumn());
   const fotosPrevias = {};
@@ -2307,7 +2334,6 @@ function sincronizarFormulasPreciosYPacks_(ss) {
   const filasPreviasPorCod = {};
   let resumenImagenes = null;
   const ordenPrevioCod = [];
-  const fotoColNames = ['foto_url', 'foto_url_2', 'foto_url_3', 'foto_url_4', 'foto_url_5', 'foto_url_6'];
 
   if (lastRowP >= 2) {
     const valsP = hojaPrecios.getRange(2, 1, lastRowP - 1, lastColP).getValues();
@@ -2319,12 +2345,11 @@ function sincronizarFormulasPreciosYPacks_(ss) {
       if (!fotosPreviasPorSlot[cod]) fotosPreviasPorSlot[cod] = {};
       if (nomPrev && !fotosPreviasPorNombre[nomPrev]) fotosPreviasPorNombre[nomPrev] = {};
 
-      for (let sIdx = 0; sIdx < fotoColNames.length; sIdx++) {
-        const cFoto = colsAct[fotoColNames[sIdx]];
+      for (let slot = 1; slot <= fotoMetaAct.maxSlot; slot++) {
+        const cFoto = fotoMetaAct.colBySlot[slot];
         if (!cFoto) continue;
         const valF = String(valsP[i][cFoto - 1] || '').trim();
         if (/^(https?:|img\/|assets\/)/i.test(valF)) {
-          const slot = sIdx + 1;
           if (slot === 1) fotosPrevias[cod] = valF;
           fotosPreviasPorSlot[cod][slot] = valF;
           if (nomPrev) fotosPreviasPorNombre[nomPrev][slot] = valF;
@@ -2405,16 +2430,20 @@ function sincronizarFormulasPreciosYPacks_(ss) {
     const colP7        = findCatCol(['x_7_u_11', 'x_7_u__11', 'x_7_u']) || findCatColContains('7_u') || 19;
     const colP9        = findCatCol(['x_9_u_13', 'x_9_u__13', 'x_9_u']) || findCatColContains('9_u') || 20;
     const colP15       = findCatCol(['x_15_u_22', 'x_15_u__22', 'x_15_u']) || findCatColContains('15_u') || 21;
-    const colFoto1     = findCatCol(['imagen_de_ejemplo', 'foto_url', 'foto_url_1']) || 1;
-    const colFoto2     = findCatCol(['foto_url_2']) || null;
-    const colFoto3     = findCatCol(['foto_url_3']) || null;
-    const colFoto4     = findCatCol(['foto_url_4']) || null;
-    const colFoto5     = findCatCol(['foto_url_5']) || null;
-    const colFoto6     = findCatCol(['foto_url_6']) || null;
+    const fotoMetaCat = obtenerColumnasFotoDinamicas_(catColIdx, 6);
     const colFechaAlta = findCatCol(['fecha_alta', 'fecha']) || null;
     const colVendidos  = findCatCol(['vendidos', 'ventas']) || null;
 
-    const fotoCols = [colFoto1, colFoto2, colFoto3, colFoto4, colFoto5, colFoto6];
+    if (fotoMetaCat.maxSlot > 6) {
+      for (let s = 7; s <= fotoMetaCat.maxSlot; s++) {
+        colsEsperadas.push('foto_url_' + s);
+      }
+    }
+
+    const fotoCols = [];
+    for (let s = 1; s <= fotoMetaCat.maxSlot; s++) {
+      fotoCols.push(s === 1 ? (fotoMetaCat.colBySlot[1] || 1) : (fotoMetaCat.colBySlot[s] || null));
+    }
     const imagenesCeldas = importarImagenesCeldasCatalogo_(
       hojaCatalogo,
       catRows,
@@ -2475,7 +2504,7 @@ function sincronizarFormulasPreciosYPacks_(ss) {
         ? f(colCodigo)
         : (cod ? `=IF('Catálogo Visual'!${colLetter(colCodigo)}${filaExcel}<>"",'Catálogo Visual'!${colLetter(colCodigo)}${filaExcel},"${cod}")` : f(colCodigo));
 
-      todasPrecios.push([
+      const filaOut = [
         formulaCodigo,
         f(colCategoria),
         etiquetasBase[cod] || '',
@@ -2486,27 +2515,39 @@ function sincronizarFormulasPreciosYPacks_(ss) {
         f(colP30),
         'SI',
         f(colStock),
-        resolveFotoSlot(cod, nombreFila, r, filaExcel, 1, colFoto1),
+        resolveFotoSlot(cod, nombreFila, r, filaExcel, 1, fotoCols[0]),
         f(colActivo),
         f(colP3),
         f(colP5),
         f(colP7),
         f(colP9),
         f(colP15),
-        resolveFotoSlot(cod, nombreFila, r, filaExcel, 2, colFoto2),
-        resolveFotoSlot(cod, nombreFila, r, filaExcel, 3, colFoto3),
-        resolveFotoSlot(cod, nombreFila, r, filaExcel, 4, colFoto4),
-        resolveFotoSlot(cod, nombreFila, r, filaExcel, 5, colFoto5),
-        resolveFotoSlot(cod, nombreFila, r, filaExcel, 6, colFoto6),
+        resolveFotoSlot(cod, nombreFila, r, filaExcel, 2, fotoCols[1]),
+        resolveFotoSlot(cod, nombreFila, r, filaExcel, 3, fotoCols[2]),
+        resolveFotoSlot(cod, nombreFila, r, filaExcel, 4, fotoCols[3]),
+        resolveFotoSlot(cod, nombreFila, r, filaExcel, 5, fotoCols[4]),
+        resolveFotoSlot(cod, nombreFila, r, filaExcel, 6, fotoCols[5]),
         f(colFechaAlta),
         f(colVendidos),
-      ]);
+      ];
+      for (let s = 7; s <= fotoMetaCat.maxSlot; s++) {
+        filaOut.push(resolveFotoSlot(cod, nombreFila, r, filaExcel, s, fotoCols[s - 1]));
+      }
+      todasPrecios.push(filaOut);
     }
 
     for (let i = 0; i < ordenPrevioCod.length; i++) {
       const codPrev = ordenPrevioCod[i];
       if (!codigosEnCatalogo[codPrev] && filasPreviasPorCod[codPrev]) {
-        todasPrecios.push(filasPreviasPorCod[codPrev]);
+        const prevRow = filasPreviasPorCod[codPrev].slice(0, colsEsperadas.length);
+        while (prevRow.length < colsEsperadas.length) {
+          const extraColName = colsEsperadas[prevRow.length];
+          const mSlot = /^foto_url_(\d+)$/.exec(extraColName);
+          const slotNum = mSlot ? parseInt(mSlot[1], 10) : 0;
+          const valExtra = slotNum && fotosPreviasPorSlot[codPrev] ? (fotosPreviasPorSlot[codPrev][slotNum] || '') : '';
+          prevRow.push(valExtra);
+        }
+        todasPrecios.push(prevRow);
       }
     }
 
