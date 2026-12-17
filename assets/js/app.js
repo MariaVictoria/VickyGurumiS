@@ -648,7 +648,6 @@
             data-select-code="${codeEsc}" role="button" tabindex="0">
             <div class="size-card-img-wrap">
               <img src="${thumbSrc}" data-fallback="${fallbackSrc}" alt="${escapeHtml(item.producto)}" class="size-card-thumb">
-              <span id="stock-${codeEsc}" class="badge-weight" hidden></span>
               <span id="sizeCartBadge-${codeEsc}" class="size-card-cart-badge"${qtyTotal > 0 ? '' : ' hidden'}>${qtyTotal} en carrito</span>
             </div>
             <div class="size-card-body">
@@ -725,7 +724,6 @@
           <div class="models-panel-head">
             <div class="models-panel-nav-top">
               <button type="button" class="btn-back-sizes js-back-sizes">← Ver todos los tamaños</button>
-              <span id="panelStock-${activeCodeEsc}" class="badge-weight models-panel-stock" hidden></span>
             </div>
             <div class="models-panel-title-wrap">
               <div class="models-panel-title-row">
@@ -942,36 +940,10 @@
     const stockEl = document.getElementById('stock-' + code);
     const panelStockEl = document.getElementById('panelStock-' + code);
     const cardEl = document.getElementById('card-' + code);
-    const s = item.stock;
     const activo = item.activo !== false;
-    const qty = Number(cantidades[code]) || 0;
-    const dias = Math.max(7, Number(configTienda.demoraDiasHabiles) || 7);
 
-    const targets = [stockEl, panelStockEl].filter(Boolean);
-    targets.forEach((el) => {
-      el.classList.remove('is-low', 'is-out', 'is-stock-ok', 'is-delay');
-      if (!activo) {
-        el.textContent = 'No disponible';
-        el.classList.add('is-out');
-        el.hidden = false;
-      } else if (s !== null && s !== undefined && Number(s) > 0) {
-        const stockNum = Number(s);
-        if (qty > stockNum) {
-          el.textContent = `⏳ Supera stock (${stockNum} disp.) · Demora ${dias} días hábiles`;
-          el.classList.add('is-delay');
-        } else if (stockNum <= 5) {
-          el.textContent = `✅ En stock (${stockNum} disp.) · Sin demora`;
-          el.classList.add('is-stock-ok');
-        } else {
-          el.textContent = '✅ En stock · Sin demora';
-          el.classList.add('is-stock-ok');
-        }
-        el.hidden = false;
-      } else {
-        el.textContent = `⏳ A pedido · Demora ${dias} días hábiles`;
-        el.classList.add('is-delay');
-        el.hidden = false;
-      }
+    [stockEl, panelStockEl].filter(Boolean).forEach((el) => {
+      el.hidden = true;
     });
     if (cardEl) {
       cardEl.classList.toggle('is-out-of-stock', !activo);
@@ -1388,6 +1360,19 @@
     }
     syncCantidadesDesdeVariantes();
     actualizarUI();
+
+    if (delta > 0) {
+      const item = catalogoByCode[code];
+      const totalCode = Number(cantidades[code]) || 0;
+      const hasStockNum = item && item.stock !== null && item.stock !== undefined;
+      const stockNum = hasStockNum ? Number(item.stock) : 0;
+      const dias = Math.max(7, Number(configTienda.demoraDiasHabiles) || 7);
+      if (!hasStockNum || stockNum <= 0) {
+        showPackToast(`⏳ ${item.producto} es a pedido: demora estimada de ${dias} días hábiles desde el pago.`);
+      } else if (totalCode > stockNum) {
+        showPackToast(`⏳ ${item.producto} supera el stock inmediato (${stockNum} disp.): demora estimada de ${dias} días hábiles desde el pago.`);
+      }
+    }
 
     if (delta > 0 && infoActual.totalItems === 0 && window.innerWidth >= 1100 && !sidebarDismissedByUser) {
       openCartSidebar();
