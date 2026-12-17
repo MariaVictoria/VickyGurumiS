@@ -691,13 +691,12 @@
                 data-fallback="${activeFallback}"
                 data-code="${activeCodeEsc}"
                 data-slot="${slotNum}"
-                alt="${escapeHtml(activeItem.producto)} — Modelo ${escapeHtml(slotObj.id)} (Foto ${slotNum})"
+                alt="${escapeHtml(activeItem.producto)}"
                 class="model-thumb js-lightbox-img">
-              <span class="model-code-badge">${escapeHtml(slotObj.id)} · Foto ${slotNum}</span>
             </div>
             <div class="model-card-body">
               <div class="model-card-meta">
-                <span class="model-card-label">Modelo <strong>${escapeHtml(slotObj.id)}</strong></span>
+                <span class="model-card-label"><strong>${escapeHtml(activeItem.etiqueta || activeItem.producto)}</strong></span>
                 <div class="price-group">
                   <span class="price-value js-model-price" data-code="${activeCodeEsc}">${formatARS(activeItem.base)}</span>
                   <span class="price-old js-model-old-price" data-code="${activeCodeEsc}" hidden>${formatARS(activeItem.base)}</span>
@@ -730,7 +729,7 @@
                 <h3>${escapeHtml(activeItem.producto)} · ${activeSlots.length} ${activeSlots.length === 1 ? 'modelo' : 'modelos'}</h3>
               </div>
               ${activeItem.descripcion ? `<p class="models-panel-desc">${escapeHtml(activeItem.descripcion)}</p>` : ''}
-              <p class="img-footnote">* Tocá una foto para ampliarla o sumá unidades directo con <strong>+</strong> (código ${escapeHtml(activeCode)}-1, ${escapeHtml(activeCode)}-2…).</p>
+              <p class="img-footnote">* Tocá una foto para ampliarla o sumá unidades directo con <strong>+</strong>.</p>
             </div>
             <div class="size-quick-wrap">
               <span class="size-quick-label">Cambiar a otro tamaño con fotos:</span>
@@ -1282,18 +1281,16 @@
         const sub = qty * unit;
         const thumb = escapeHtml(v.fotoUrl);
         const fallback = escapeHtml(getFallbackImg(v.codigo));
-        const modelTag = v.slot > 0
-          ? `<span class="sidebar-item-model-tag">Modelo ${escapeHtml(v.modelo)} · Foto ${v.slot}</span>`
-          : `<span class="sidebar-item-model-tag">Surtido / A elección</span>`;
+        const sizeLabel = item.etiqueta ? `<span class="sidebar-item-model-tag">${escapeHtml(item.etiqueta)}</span>` : '';
 
         return `
           <div class="sidebar-item">
-            <img src="${thumb}" data-fallback="${fallback}" alt="${escapeHtml(item.producto)}${v.modelo ? ` (${escapeHtml(v.modelo)})` : ''}" class="sidebar-item-thumb">
+            <img src="${thumb}" data-fallback="${fallback}" alt="${escapeHtml(item.producto)}" class="sidebar-item-thumb">
             <div class="sidebar-item-body">
               <div class="sidebar-item-top">
                 <div>
                   <span class="sidebar-item-title">${escapeHtml(item.producto)}</span>
-                  ${modelTag}
+                  ${sizeLabel}
                 </div>
                 <button type="button" class="sidebar-item-remove js-sidebar-remove"
                   data-code="${codeEsc}" data-slot="${v.slot}" aria-label="Quitar ${escapeHtml(item.producto)}">×</button>
@@ -1395,9 +1392,8 @@
     getVariantesActivas().forEach((v) => {
       const unit = precioTramoItem(v.item, info.tier);
       const sub = v.cantidad * unit;
-      const modTxt = v.slot > 0 ? ` — Modelo ${escapeHtml(v.modelo)} (Foto ${v.slot})` : '';
       lines.push(
-        `<li class="summary-item-line"><span>${v.cantidad}x ${escapeHtml(v.item.producto)}${modTxt}</span><strong>${formatARS(sub)}</strong></li>`
+        `<li class="summary-item-line"><span>${v.cantidad}x ${escapeHtml(v.item.producto)}</span><strong>${formatARS(sub)}</strong></li>`
       );
     });
 
