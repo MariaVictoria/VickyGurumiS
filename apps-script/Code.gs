@@ -414,7 +414,69 @@ function construirDatosPagoPublicos_(configTienda) {
   return Object.keys(datos).length > 0 ? datos : null;
 }
 
-function enviarEmailsPedido_(registro, detalleItems, configTienda) {
+function construirBloquePremioHtml_(premioInfo, totalOrig, esc) {
+  if (!premioInfo || !premioInfo.premioLabel) return { html: '', txt: '', waLine: '', descuento: 0, totalFinal: totalOrig };
+  const premioLabel = String(premioInfo.premioLabel || '').trim();
+  const premioTipo = String(premioInfo.premioTipo || '').trim();
+  const codigoCupon = String(premioInfo.codigoCupon || '').trim();
+  const descuento = Math.max(0, Number(premioInfo.descuentoAplicado) || 0);
+  const totalFinal = Math.max(0, totalOrig - descuento);
+  const descuentoFmt = '$' + Math.round(descuento).toLocaleString('es-AR');
+  const totalFinalFmt = '$' + Math.round(totalFinal).toLocaleString('es-AR');
+
+  const esTipoCupon = premioTipo && premioTipo.indexOf('cup') !== -1;
+  const esTipoJuguete = premioTipo === 'toyP';
+  const esTipoDescuento = premioTipo && premioTipo.indexOf('off') !== -1 && !esTipoCupon;
+  const esSeguiParticipando = premioTipo === 'nada' || (!esTipoCupon && !esTipoJuguete && !esTipoDescuento);
+
+  const premioColorMap = {
+    'off5_hoy': '#27AE60', 'off7_hoy': '#2ECC71', 'off10_hoy': '#1ABC9C',
+    'toyP': '#C93B4B', 'cup5': '#E67E22', 'cup8': '#D35400', 'cup10ref': '#8E44AD',
+    'nada': '#95A5A6',
+  };
+  const premioColor = premioColorMap[premioTipo] || '#C93B4B';
+
+  let premioHtml =
+    '<div style="background:linear-gradient(135deg,#FFF0F3,#FFF8E7);border:2px dashed ' + premioColor + ';border-radius:12px;padding:14px 16px;margin:14px 0;text-align:center;">' +
+      '<p style="margin:0 0 4px;font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:1px;color:' + premioColor + ';">🎄 ¡Tu premio de la ruleta!</p>' +
+      '<p style="margin:0 0 6px;font-size:17px;font-weight:800;color:#27211E;">' + esc(premioLabel) + '</p>';
+
+  if (esTipoDescuento && descuento > 0) {
+    premioHtml +=
+      '<p style="margin:4px 0 0;font-size:13px;color:#6B625B;">Descuento aplicado en este pedido: <strong>−' + esc(descuentoFmt) + '</strong></p>';
+  } else if (esTipoJuguete) {
+    premioHtml +=
+      '<p style="margin:4px 0 0;font-size:13px;color:#6B625B;">¡Sumamos un juguete Pequeño de regalo al preparar tu pedido! 🐾</p>';
+  } else if (esTipoCupon && codigoCupon) {
+    premioHtml +=
+      '<p style="margin:4px 0 0;font-size:13px;color:#6B625B;">Guardá este código para tu próxima compra (mín. $8.000, no acumulable con descuentos por cantidad):</p>' +
+      '<p style="background:#FFF0F3;border:1px dashed ' + premioColor + ';border-radius:6px;padding:8px 12px;font-size:15px;font-weight:800;letter-spacing:0.5px;color:' + premioColor + ';margin:8px 0 0;">' + esc(codigoCupon) + '</p>';
+  } else if (esSeguiParticipando) {
+    premioHtml +=
+      '<p style="margin:4px 0 0;font-size:13px;color:#6B625B;">¡Gracias por participar! La suerte te espera en tu próximo pedido 🐾</p>';
+  }
+  premioHtml += '</div>';
+
+  const textoPremioTxt = esTipoDescuento && descuento > 0
+    ? ('• Premio ruleta: ' + premioLabel + ' (−' + descuentoFmt + ' → Importe final a transferir: ' + totalFinalFmt + ')')
+    : esTipoCupon && codigoCupon
+    ? ('• Premio ruleta: ' + premioLabel + ' | Código cupón: ' + codigoCupon)
+    : esTipoJuguete
+    ? ('• Premio ruleta: ¡Juguete P de regalo! Lo sumamos al preparar tu pedido.')
+    : ('• Premio ruleta: ' + premioLabel);
+
+  const waLine = '• *Premio ruleta:* ' + premioLabel + (codigoCupon ? (' (Código: ' + codigoCupon + ')') : '');
+  return {
+    html: premioHtml,
+    txt: textoPremioTxt,
+    waLine: waLine,
+    descuento: descuento,
+    totalFinal: totalFinal,
+    esTipoDescuento: esTipoDescuento,
+  };
+}
+
+function enviarEmailsPedido_(registro, detalleItems, configTienda, premioInfo) {
   const resultado = { clienteEnviado: false, tiendaEnviado: false, error: null };
   if (typeof MailApp === 'undefined' || !MailApp || typeof MailApp.sendEmail !== 'function') {
     return resultado;
@@ -438,7 +500,24 @@ function enviarEmailsPedido_(registro, detalleItems, configTienda) {
     const demoraTxt = sinDemora
       ? 'Stock disponible — Sin demora de elaboración (se coordina entrega/envío apenas se acredite el pago).'
       : ('Elaboración artesanal a pedido: ' + txtDemora + ' contados a partir de la imputación del pago; si está antes, ¡te avisamos!');
-    const totalFmt = '$' + Math.round(Number(registro.totalEstimado) || 0).toLocaleString('es-AR');
+    const esc = function (s) {
+      return String(s == null ? '' : s)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    };
+
+    const premioEfectivo = (premioInfo && premioInfo.premioLabel)
+      ? premioInfo
+      : (registro.premioRuleta && registro.premioRuleta.premioLabel ? registro.premioRuleta : null);
+    const totalOrig = Number(registro.totalEstimado) || 0;
+    const premioBlock = construirBloquePremioHtml_(premioEfectivo, totalOrig, esc);
+    const totalOrigFmt = '$' + Math.round(totalOrig).toLocaleString('es-AR');
+    const totalFinalFmt = '$' + Math.round(premioBlock.totalFinal).toLocaleString('es-AR');
+    const descuentoFmt = '$' + Math.round(premioBlock.descuento).toLocaleString('es-AR');
+    const tieneDescuentoRuleta = premioBlock.esTipoDescuento && premioBlock.descuento > 0;
+    const totalFmt = tieneDescuentoRuleta ? totalFinalFmt : totalOrigFmt;
+
     const notasParaMostrar = registro.notasCliente !== undefined
       ? String(registro.notasCliente || '').trim()
       : (registro.adicionalesTexto && registro.adicionalesTexto !== 'Ninguno' ? String(registro.adicionalesTexto).trim() : '');
@@ -455,7 +534,10 @@ function enviarEmailsPedido_(registro, detalleItems, configTienda) {
       })
     ).concat([
       notasParaMostrar ? ('• *Notas / Adicionales:* ' + notasParaMostrar) : '',
-      '• *Total estimado:* ' + totalFmt,
+      premioBlock.waLine || '',
+      tieneDescuentoRuleta
+        ? ('• *Subtotal:* ' + totalOrigFmt + ' (−' + descuentoFmt + ' ruleta) → *Total a transferir:* ' + totalFinalFmt)
+        : ('• *Total estimado:* ' + totalOrigFmt),
       sinDemora
         ? '• *Disponibilidad:* ✅ Stock disponible (sin demora de elaboración).'
         : ('• *Demora estimada:* ' + txtDemora + ' a partir de la imputación del pago; si está antes, ¡te avisamos!.'),
@@ -491,7 +573,7 @@ function enviarEmailsPedido_(registro, detalleItems, configTienda) {
       '¡Hola ' + registro.cliente + '!',
       '',
       'Recibimos tu solicitud de pedido #' + registro.pedidoId + ' en Vicky GurumiS 🐾',
-      'Estado actual: PENDIENTE DE PAGO (tu pedido aún no está confirmado hasta que recibamos tu comprobante e imputemos el pago).',
+      'Estado actual: PENDIENTE DE PAGO (cuando recibamos tu comprobante e imputemos el pago te confirmamos el inicio de preparación por email).',
       '',
       'DATOS DEL CLIENTE Y PEDIDO:',
       '• Cliente: ' + registro.cliente,
@@ -501,7 +583,10 @@ function enviarEmailsPedido_(registro, detalleItems, configTienda) {
       '• Modalidad: ' + registro.tipoCombo,
       lineasProd.length ? lineasProd.join('\n') : ('• ' + registro.tipoCombo),
       notasParaMostrar ? ('• Notas / Adicionales: ' + notasParaMostrar) : '',
-      '• Total estimado: ' + totalFmt,
+      premioBlock.txt || '',
+      tieneDescuentoRuleta
+        ? ('• Subtotal original: ' + totalOrigFmt + ' | Descuento ruleta: −' + descuentoFmt + ' | TOTAL A TRANSFERIR: ' + totalFinalFmt)
+        : ('• Total a transferir: ' + totalOrigFmt),
       '',
     ].concat(lineasPagoTxt).concat([
       '',
@@ -513,12 +598,6 @@ function enviarEmailsPedido_(registro, detalleItems, configTienda) {
       'Vicky GurumiS',
     ]).filter(function (l) { return l !== ''; }).join('\n');
 
-    const esc = function (s) {
-      return String(s == null ? '' : s)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;');
-    };
     const itemsHtml = (detalleItems || []).map(function (it) {
       const hasUrl = /^https?:\/\//i.test(String(it.fotoUrl || '').trim());
       const thumbHtml = hasUrl
@@ -531,6 +610,9 @@ function enviarEmailsPedido_(registro, detalleItems, configTienda) {
       pagoHtml =
         '<div style="background:#FCEEF1;border:1px solid #E27387;border-radius:10px;padding:12px 14px;margin:14px 0;">' +
           '<p style="margin:0 0 6px;"><strong>💳 Datos para abonar tu pedido (' + esc(totalFmt) + '):</strong></p>' +
+          (tieneDescuentoRuleta
+            ? '<p style="margin:0 0 6px;font-size:12px;color:#6B625B;">(Subtotal ' + esc(totalOrigFmt) + ' − descuento ruleta ' + esc(descuentoFmt) + ' = <strong>' + esc(totalFinalFmt) + '</strong>)</p>'
+            : '') +
           (datosPago.alias ? '<p style="margin:0 0 4px;"><strong>Alias:</strong> ' + esc(datosPago.alias) + '</p>' : '') +
           (datosPago.cbu ? '<p style="margin:0 0 4px;"><strong>CBU / CVU:</strong> ' + esc(datosPago.cbu) + '</p>' : '') +
           (datosPago.titular ? '<p style="margin:0 0 4px;"><strong>Titular:</strong> ' + esc(datosPago.titular) + '</p>' : '') +
@@ -554,7 +636,7 @@ function enviarEmailsPedido_(registro, detalleItems, configTienda) {
         '<h2 style="color:#D05F74;margin-bottom:4px;">¡Recibimos tu solicitud, ' + esc(registro.cliente) + '!</h2>' +
         '<p style="margin-top:0;color:#6B625B;">Solicitud <strong>#' + esc(registro.pedidoId) + '</strong> registrada en Vicky GurumiS.</p>' +
         '<div style="background:#FFF6E5;border:1px solid #E5B95C;border-radius:10px;padding:10px 14px;margin:12px 0;">' +
-          '<p style="margin:0;color:#6B4A00;"><strong>⏳ Estado actual: PENDIENTE DE PAGO.</strong> Tu pedido <strong>se confirmará oficialmente</strong> cuando nos envíes el comprobante por WhatsApp y acreditemos el pago.</p>' +
+          '<p style="margin:0;color:#6B4A00;"><strong>⏳ Estado actual: PENDIENTE DE PAGO.</strong> Apenas recibamos tu comprobante e imputemos el pago te enviamos la confirmación e inicio de preparación (y al entregar te enviamos tu factura).</p>' +
         '</div>' +
         '<div style="background:#FAF7F2;border:1px solid #EADBCE;border-radius:10px;padding:10px 14px;margin:12px 0;">' +
           '<p style="margin:0 0 4px;"><strong>Cliente:</strong> ' + esc(registro.cliente) + '</p>' +
@@ -565,7 +647,9 @@ function enviarEmailsPedido_(registro, detalleItems, configTienda) {
           notasHtml +
         '</div>' +
         '<ul>' + (itemsHtml || ('<li>' + esc(registro.tipoCombo) + '</li>')) + '</ul>' +
-        '<p><strong>Total estimado:</strong> ' + esc(totalFmt) + '</p>' +
+        '<p><strong>Total del pedido:</strong> ' + esc(totalOrigFmt) +
+          (tieneDescuentoRuleta ? (' → <strong>Con premio ruleta: ' + esc(totalFinalFmt) + '</strong>') : '') + '</p>' +
+        premioBlock.html +
         pagoHtml +
         '<div style="background:#EBF4F0;border:1px solid #C5DDD1;border-radius:10px;padding:12px 14px;margin:14px 0;">' +
           (sinDemora
@@ -575,11 +659,15 @@ function enviarEmailsPedido_(registro, detalleItems, configTienda) {
         '</div>' +
       '</div>';
 
+    const subjectCliente = (premioEfectivo && premioEfectivo.premioLabel)
+      ? ('🐾 Tu pedido #' + registro.pedidoId + ' + Resultado de tu Ruleta — Vicky GurumiS')
+      : ('⏳ Recibimos tu solicitud de pedido #' + registro.pedidoId + ' (Pendiente de pago) — Vicky GurumiS');
+
     if (registro.email && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(registro.email)) {
       try {
         MailApp.sendEmail({
           to: registro.email,
-          subject: '⏳ Recibimos tu solicitud de pedido #' + registro.pedidoId + ' (Pendiente de pago) — Vicky GurumiS',
+          subject: subjectCliente,
           body: textoCliente,
           htmlBody: htmlCliente,
           replyTo: configTienda && configTienda.emailTienda ? configTienda.emailTienda : undefined,
@@ -603,10 +691,13 @@ function enviarEmailsPedido_(registro, detalleItems, configTienda) {
         '• Email cliente: ' + (registro.email || 'No informado'),
         '• Modalidad: ' + registro.tipoCombo,
         notasParaMostrar ? ('• Notas / Adicionales: ' + notasParaMostrar) : '',
+        premioBlock.txt || '',
         '',
         'DETALLE:',
         lineasProd.length ? lineasProd.join('\n') : ('• ' + registro.tipoCombo),
-        '• TOTAL ESTIMADO: ' + totalFmt,
+        tieneDescuentoRuleta
+          ? ('• TOTAL ORIGINAL: ' + totalOrigFmt + ' (−' + descuentoFmt + ' ruleta) → IMPORTE FINAL: ' + totalFinalFmt)
+          : ('• TOTAL ESTIMADO: ' + totalOrigFmt),
         sinDemora
           ? '• Disponibilidad informada al cliente: ✅ Stock disponible (sin demora de elaboración).'
           : ('• Demora informada al cliente: ' + txtDemora + ' a partir de la imputación del pago.'),
@@ -637,7 +728,9 @@ function enviarEmailsPedido_(registro, detalleItems, configTienda) {
           '</div>' +
           '<h3 style="margin:12px 0 6px;">Detalle de modelos pedidos:</h3>' +
           '<ul style="padding-left:0;">' + (itemsTiendaHtml || ('<li>' + esc(registro.tipoCombo) + '</li>')) + '</ul>' +
-          '<p style="font-size:15px;"><strong>TOTAL ESTIMADO:</strong> ' + esc(totalFmt) + '</p>' +
+          premioBlock.html +
+          '<p style="font-size:15px;"><strong>IMPORTE A TRANSFERIR:</strong> ' + esc(totalFmt) +
+            (tieneDescuentoRuleta ? (' <span style="font-size:12px;color:#6B625B;">(original ' + esc(totalOrigFmt) + ' − ' + esc(descuentoFmt) + ' ruleta)</span>') : '') + '</p>' +
           '<p style="color:#6B625B;">' + (sinDemora
             ? '✅ Disponibilidad informada al cliente: <strong>Stock disponible (sin demora de elaboración)</strong>.'
             : ('⏳ Demora informada al cliente: <strong>' + txtDemora + '</strong> a partir de la imputación del pago.')) + '</p>' +
@@ -646,7 +739,7 @@ function enviarEmailsPedido_(registro, detalleItems, configTienda) {
       try {
         MailApp.sendEmail({
           to: emailTienda,
-          subject: '🛒 Nuevo pedido #' + registro.pedidoId + ' — ' + registro.cliente + ' (' + totalFmt + ')',
+          subject: '🛒 Nuevo pedido #' + registro.pedidoId + ' — ' + registro.cliente + ' (' + totalFmt + ')' + (premioEfectivo && premioEfectivo.premioLabel ? (' · 🎲 ' + premioEfectivo.premioLabel) : ''),
           body: textoTienda,
           htmlBody: htmlTienda,
           replyTo: registro.email || undefined,
@@ -698,6 +791,7 @@ function buscarRegistroPedidoEnLog_(ss, filaNum, clienteNombre, nuevoEstado) {
     cantGG: 0,
     tieneDemora: true,
     items: null,
+    premioRuleta: null,
   };
   try {
     const logSheet = ss.getSheetByName(DB_LOG_SHEET_NAME);
@@ -738,6 +832,7 @@ function buscarRegistroPedidoEnLog_(ss, filaNum, clienteNombre, nuevoEstado) {
         info.cantGG = Number(parsed.cantGG) || 0;
         if (parsed.tieneDemora === false) info.tieneDemora = false;
         if (Array.isArray(parsed.items)) info.items = parsed.items;
+        if (parsed.premioRuleta) info.premioRuleta = parsed.premioRuleta;
         if (parsed.totalEstimado) info.totalEstimado = Number(parsed.totalEstimado) || info.totalEstimado;
       }
     } catch (_) {
@@ -856,9 +951,8 @@ function enviarEmailCambioEstadoPedido_(ss, filaNum, nuevoEstado, soloFactura) {
   let adjuntoFactura = null;
 
   if (soloFactura) {
-    const habilitadoFactura = estadoReal === 'Pagado' || estadoReal === 'En Preparación' || estadoReal === 'Entregado';
-    if (!habilitadoFactura) {
-      res.motivo = 'Estado aún no pagado';
+    if (estadoReal !== 'Entregado') {
+      res.motivo = 'La factura se envía junto con la entrega (estado Entregado)';
       return res;
     }
     if (yaNotificado('Factura')) {
@@ -890,7 +984,7 @@ function enviarEmailCambioEstadoPedido_(ss, filaNum, nuevoEstado, soloFactura) {
     tokenAAgregar = 'Factura';
     res.tipo = 'Factura';
   } else {
-    if (['Confirmado', 'Pagado', 'En Preparación', 'Entregado', 'Cancelado'].indexOf(estadoReal) === -1) {
+    if (['Pagado', 'Entregado', 'Cancelado'].indexOf(estadoReal) === -1) {
       res.motivo = 'Estado sin notificación automática';
       return res;
     }
@@ -899,134 +993,72 @@ function enviarEmailCambioEstadoPedido_(ss, filaNum, nuevoEstado, soloFactura) {
       return res;
     }
 
-    if (estadoReal === 'Confirmado') {
-      subject = '✅ Confirmamos disponibilidad de tu pedido #' + pedidoId + ' — Vicky GurumiS';
-      const pagoTxt = datosPago
-        ? [
-            'DATOS PARA ABONAR:',
-            datosPago.alias ? ('• Alias: ' + datosPago.alias) : '',
-            datosPago.cbu ? ('• CBU / CVU: ' + datosPago.cbu) : '',
-            datosPago.titular ? ('• Titular: ' + datosPago.titular) : '',
-            datosPago.entidad ? ('• Entidad: ' + datosPago.entidad) : '',
-            '• Importe: ' + totalFmt,
-          ].filter(Boolean).join('\n')
-        : ('Importe a abonar: ' + totalFmt);
+    if (estadoReal === 'Pagado') {
+      const txtDemoraPago = formatearTextoDemora_(demora);
+      subject = '💳 ¡Pago acreditado! Tu pedido #' + pedidoId + ' ya está en preparación — Vicky GurumiS';
       bodyTxt = [
         '¡Hola ' + cliente + '!',
         '',
-        'Confirmamos la disponibilidad y reserva de tu pedido #' + pedidoId + ' (' + combo + ').',
+        '¡Confirmamos la imputación de tu pago por ' + totalFmt + '! Tu pedido #' + pedidoId + ' ya pasó a preparación.',
         resumenLineas.join('\n'),
-        '• Total: ' + totalFmt,
-        '',
-        pagoTxt,
-        '',
-        'Una vez realizada la transferencia, envianos el comprobante por WhatsApp al ' + DEFAULT_TIENDA_WHATSAPP_DISPLAY + ': ' + waLinkEstado,
-        sinDemora
-          ? 'Tu pedido tiene stock disponible, sin demora de elaboración.'
-          : ('Recordá que la preparación artesanal llevará ' + formatearTextoDemora_(demora) + ' a partir de la imputación del pago.'),
-      ].filter(Boolean).join('\n');
-      bodyHtml =
-        '<div style="font-family:Arial,sans-serif;color:#27211E;max-width:560px;line-height:1.5;">' +
-          '<h2 style="color:#D05F74;margin-bottom:6px;">✅ ¡Confirmamos disponibilidad de tu pedido!</h2>' +
-          '<p>¡Hola <strong>' + esc(cliente) + '</strong>! Ya revisamos y confirmamos tu pedido <strong>#' + esc(pedidoId) + '</strong> (' + esc(combo) + ').</p>' +
-          resumenHtml +
-          '<p><strong>Total a abonar:</strong> ' + esc(totalFmt) + '</p>' +
-          (datosPago
-            ? ('<div style="background:#FCEEF1;border:1px solid #E27387;border-radius:10px;padding:12px 14px;margin:12px 0;">' +
-                '<p style="margin:0 0 6px;"><strong>💳 Datos para transferir:</strong></p>' +
-                (datosPago.alias ? '<p style="margin:0 0 4px;"><strong>Alias:</strong> ' + esc(datosPago.alias) + '</p>' : '') +
-                (datosPago.cbu ? '<p style="margin:0 0 4px;"><strong>CBU / CVU:</strong> ' + esc(datosPago.cbu) + '</p>' : '') +
-                (datosPago.titular ? '<p style="margin:0 0 4px;"><strong>Titular:</strong> ' + esc(datosPago.titular) + '</p>' : '') +
-                (datosPago.entidad ? '<p style="margin:0 0 4px;"><strong>Entidad:</strong> ' + esc(datosPago.entidad) + '</p>' : '') +
-                '<p style="margin:6px 0 0;"><a href="' + esc(waLinkEstado) + '" style="display:inline-block;background:#25D366;color:#FFFFFF;font-weight:700;text-decoration:none;padding:10px 16px;border-radius:10px;">💬 Enviar comprobante por WhatsApp</a></p>' +
-              '</div>')
-            : '') +
-          (sinDemora
-            ? '<p style="color:#2E6B52;">✅ <strong>Stock disponible:</strong> sin demora de elaboración.</p>'
-            : ('<p style="color:#6B625B;">⏳ La preparación artesanal llevará <strong>' + formatearTextoDemora_(demora) + '</strong> a partir de la imputación del pago.</p>')) +
-        '</div>';
-    } else if (estadoReal === 'Pagado') {
-      if (!yaNotificado('Factura')) {
-        adjuntoFactura = obtenerBlobFactura_(facturaRef, pedidoId);
-        if (adjuntoFactura && adjuntoFactura.blob) {
-          adjuntos.push(adjuntoFactura.blob);
-        }
-      }
-      const conFacturaTxt = adjuntoFactura
-        ? '📎 Te adjuntamos en este mismo correo tu factura (' + adjuntoFactura.nombre + ').'
-        : '🧾 En breve te enviaremos tu factura por este medio.';
-      const conFacturaHtml = adjuntoFactura
-        ? '<div style="background:#FCEEF1;border:1px solid #E27387;border-radius:10px;padding:12px 14px;margin:12px 0;"><strong>📎 Factura adjunta:</strong> Encontrá tu factura (<em>' + esc(adjuntoFactura.nombre) + '</em>) adjunta en este email.</div>'
-        : '<p>🧾 Te enviaremos tu factura a la brevedad.</p>';
-      subject = '💳 ¡Pago acreditado! Confirmamos tu pedido #' + pedidoId + ' — Vicky GurumiS';
-      bodyTxt = [
-        '¡Hola ' + cliente + '!',
-        '',
-        '¡Recibimos e imputamos tu pago por ' + totalFmt + '! Tu pedido #' + pedidoId + ' está oficialmente confirmado.',
-        resumenLineas.join('\n'),
+        logInfo.premioRuleta && logInfo.premioRuleta.premioLabel ? ('• Premio ruleta: ' + logInfo.premioRuleta.premioLabel) : '',
         '',
         sinDemora
-          ? '✅ Stock disponible: Tu pedido no tiene demora de elaboración; coordinamos entrega/envío a la brevedad.'
-          : ('⏳ Elaboración: Desde hoy comienza la preparación artesanal (' + formatearTextoDemora_(demora) + '). ¡Si está listo antes, te avisamos!'),
-        conFacturaTxt,
+          ? '✅ Stock disponible: Tu pedido no tiene demora de elaboración; coordinamos la entrega/envío a la brevedad y al entregar te enviamos tu factura.'
+          : ('⏳ Preparación artesanal en marcha: Desde hoy corren los plazos de elaboración (' + txtDemoraPago + '). ¡Si está listo antes, te avisamos, y al entregar te enviamos tu factura!'),
         '',
         '¡Gracias por elegir Vicky GurumiS! 💕',
       ].filter(Boolean).join('\n');
       bodyHtml =
         '<div style="font-family:Arial,sans-serif;color:#27211E;max-width:560px;line-height:1.5;">' +
-          '<h2 style="color:#4E876E;margin-bottom:6px;">💳 ¡Pago acreditado y pedido confirmado!</h2>' +
-          '<p>¡Hola <strong>' + esc(cliente) + '</strong>! Acreditamos tu pago de <strong>' + esc(totalFmt) + '</strong> para el pedido <strong>#' + esc(pedidoId) + '</strong>.</p>' +
+          '<h2 style="color:#4E876E;margin-bottom:6px;">💳 ¡Pago acreditado y pedido en preparación!</h2>' +
+          '<p>¡Hola <strong>' + esc(cliente) + '</strong>! Confirmamos la imputación de tu pago de <strong>' + esc(totalFmt) + '</strong> para el pedido <strong>#' + esc(pedidoId) + '</strong>.</p>' +
           resumenHtml +
+          (logInfo.premioRuleta && logInfo.premioRuleta.premioLabel
+            ? '<p style="margin:6px 0;"><strong>🎲 Premio ruleta:</strong> ' + esc(logInfo.premioRuleta.premioLabel) + '</p>'
+            : '') +
           '<div style="background:#EBF4F0;border:1px solid #C5DDD1;border-radius:10px;padding:12px 14px;margin:12px 0;">' +
             (sinDemora
-              ? '<p style="margin:0;"><strong>✅ Stock disponible (sin demora de elaboración):</strong> ¡Ya coordinamos la entrega o envío de tu pedido!</p>'
-              : ('<p style="margin:0;"><strong>⏳ Desde hoy comienza la preparación artesanal (' + formatearTextoDemora_(demora) + ').</strong> ¡Si está antes, te avisamos!</p>')) +
+              ? '<p style="margin:0;"><strong>✅ Stock disponible:</strong> ¡Ya coordinamos la entrega o envío de tu pedido! Cuando te lo entreguemos recibirás tu factura.</p>'
+              : ('<p style="margin:0;"><strong>⏳ Desde hoy comienza la preparación artesanal (' + esc(txtDemoraPago) + ').</strong> ¡Si está listo antes te avisamos, y con la entrega te enviamos tu factura!</p>')) +
           '</div>' +
-          conFacturaHtml +
           '<p style="color:#6B625B;">Dudas o consultas: WhatsApp <strong>' + esc(DEFAULT_TIENDA_WHATSAPP_DISPLAY) + '</strong>.</p>' +
         '</div>';
-    } else if (estadoReal === 'En Preparación') {
-      if (!yaNotificado('Factura')) {
+    } else if (estadoReal === 'Entregado') {
+      if (facturaRef && !yaNotificado('Factura')) {
         adjuntoFactura = obtenerBlobFactura_(facturaRef, pedidoId);
         if (adjuntoFactura && adjuntoFactura.blob) {
           adjuntos.push(adjuntoFactura.blob);
         }
       }
-      subject = '🧶 ¡Tu pedido #' + pedidoId + ' ya está en preparación! — Vicky GurumiS';
-      bodyTxt = [
-        '¡Hola ' + cliente + '!',
-        '',
-        'Queremos contarte que ya estamos tejiendo y preparando tu pedido #' + pedidoId + ' con mucho amor 💕.',
-        resumenLineas.join('\n'),
-        adjuntoFactura ? ('📎 También adjuntamos tu factura (' + adjuntoFactura.nombre + ').') : '',
-        '',
-        'Te vamos a avisar apenas esté listo para retirar o enviar.',
-        'Vicky GurumiS · WhatsApp: ' + DEFAULT_TIENDA_WHATSAPP_DISPLAY,
-      ].filter(Boolean).join('\n');
-      bodyHtml =
-        '<div style="font-family:Arial,sans-serif;color:#27211E;max-width:560px;line-height:1.5;">' +
-          '<h2 style="color:#D05F74;margin-bottom:6px;">🧶 ¡Tu pedido ya está en preparación!</h2>' +
-          '<p>¡Hola <strong>' + esc(cliente) + '</strong>! Ya empezamos a tejer manualmente tu pedido <strong>#' + esc(pedidoId) + '</strong> 💕</p>' +
-          resumenHtml +
-          (adjuntoFactura ? '<p><strong>📎 Factura adjunta en este email.</strong></p>' : '') +
-          '<p>Te avisamos apenas esté terminado para coordinar la entrega.</p>' +
-        '</div>';
-    } else if (estadoReal === 'Entregado') {
-      subject = '🎉 ¡Tu pedido #' + pedidoId + ' fue entregado! — Vicky GurumiS';
+      const hasUrlFactura = /^https?:\/\//i.test(facturaRef);
+      const conFacturaTxt = adjuntoFactura
+        ? ('📎 Te adjuntamos en este email tu factura (' + adjuntoFactura.nombre + ').')
+        : (hasUrlFactura ? ('🧾 Podés descargar tu factura acá: ' + facturaRef) : '');
+      const conFacturaHtml = adjuntoFactura
+        ? '<div style="background:#FCEEF1;border:1px solid #E27387;border-radius:10px;padding:12px 14px;margin:12px 0;"><strong>📎 Factura adjunta:</strong> Encontrá tu factura (<em>' + esc(adjuntoFactura.nombre) + '</em>) adjunta en este email.</div>'
+        : (hasUrlFactura
+            ? '<div style="background:#FCEEF1;border:1px solid #E27387;border-radius:10px;padding:12px 14px;margin:12px 0;"><strong>🧾 Tu factura:</strong> <a href="' + esc(facturaRef) + '" target="_blank" style="color:#C93B4B;font-weight:700;">Descargar factura</a></div>'
+            : '');
+      subject = '🎉 ¡Tu pedido #' + pedidoId + ' fue entregado!' + (adjuntoFactura ? ' (Factura adjunta)' : '') + ' — Vicky GurumiS';
       bodyTxt = [
         '¡Hola ' + cliente + '!',
         '',
         '¡Esperamos que vos y tu mascota disfruten muchísimo sus nuevos juguetes tejidos de tu pedido #' + pedidoId + '! 🐾💕',
+        resumenLineas.join('\n'),
+        conFacturaTxt,
         '',
         '📸 Si querés, podés subir una foto o video corto de tu mascota feliz en nuestra galería de Comunidad:',
         STORE_PUBLIC_URL + '#comunidadSection',
         '',
         '¡Gracias por apoyar el trabajo artesanal! — Vicky GurumiS',
-      ].join('\n');
+      ].filter(Boolean).join('\n');
       bodyHtml =
         '<div style="font-family:Arial,sans-serif;color:#27211E;max-width:560px;line-height:1.5;">' +
-          '<h2 style="color:#4E876E;margin-bottom:6px;">🎉 ¡Gracias por tu compra!</h2>' +
+          '<h2 style="color:#4E876E;margin-bottom:6px;">🎉 ¡Tu pedido fue entregado!</h2>' +
           '<p>¡Hola <strong>' + esc(cliente) + '</strong>! Registramos la entrega de tu pedido <strong>#' + esc(pedidoId) + '</strong>. ¡Ojalá tu mascota lo ame! 🐾💕</p>' +
+          resumenHtml +
+          conFacturaHtml +
           '<p style="margin:14px 0;"><a href="' + esc(STORE_PUBLIC_URL + '#comunidadSection') + '" style="display:inline-block;background:#E27387;color:#FFFFFF;font-weight:700;text-decoration:none;padding:10px 18px;border-radius:10px;">📸 Compartir foto o video en Comunidad</a></p>' +
         '</div>';
     } else if (estadoReal === 'Cancelado') {
@@ -1593,7 +1625,7 @@ function guardarPedido(datos) {
         'Pendiente',
         emailCliente,
         '',
-        'Pendiente',
+        'Esperando ruleta',
       ]]);
       if (dniCliente) {
         try {
@@ -1658,6 +1690,8 @@ function guardarPedido(datos) {
       hojaDestino: hojaDestino.getName(),
       filaDestino: filaDestino,
       estado: 'Pendiente',
+      emailPedidoEnviado: false,
+      premioRuleta: null,
     };
 
     // Registro estructurado en pestaña BaseDatos_Log
@@ -1696,9 +1730,11 @@ function guardarPedido(datos) {
       driveInfo = { error: driveErr.message || String(driveErr) };
     }
 
+    // El Mail #1 (Pedido + Ruleta + Datos de transferencia) se envía apenas el cliente gira la ruleta
+    // (o a los 10 min por respaldo si cierra la pestaña antes de girar).
     const emailStatus = origen !== 'vicky_gurumis'
-      ? enviarEmailsPedido_(registro, detalleItemsEmail, configTienda)
-      : { clienteEnviado: false, tiendaEnviado: false, error: null };
+      ? { clienteEnviado: false, tiendaEnviado: false, esperandoRuleta: true, error: null }
+      : { clienteEnviado: false, tiendaEnviado: false, esperandoRuleta: false, error: null };
 
     const detalleActualizado = origen !== 'vicky_gurumis' ? leerPreciosDetalle_(ss) : null;
     invalidarCacheCatalogo_();
@@ -1713,6 +1749,7 @@ function guardarPedido(datos) {
       driveError: driveInfo && driveInfo.error ? driveInfo.error : null,
       emailClienteEnviado: emailStatus.clienteEnviado,
       emailTiendaEnviado: emailStatus.tiendaEnviado,
+      esperandoRuleta: Boolean(emailStatus.esperandoRuleta),
       demoraDiasHabiles: configTienda.demoraDiasHabiles,
       tieneDemora: tieneDemora,
       demoraEfectiva: tieneDemora ? configTienda.demoraDiasHabiles : 0,
@@ -2810,9 +2847,73 @@ function instalarSincronizacionAutomatica() {
   };
 }
 
+function despacharEmailsPedidosSinRuleta_(ss) {
+  const salida = { revisados: 0, enviados: 0 };
+  if (!ss) return salida;
+  try {
+    const logSheet = ss.getSheetByName(DB_LOG_SHEET_NAME);
+    if (!logSheet || logSheet.getLastRow() < 2) return salida;
+    const lastRow = logSheet.getLastRow();
+    const lastCol = Math.max(11, logSheet.getLastColumn());
+    const vals = logSheet.getRange(2, 1, lastRow - 1, lastCol).getValues();
+    const cfg = leerConfigTienda_(ss);
+    const hojaPed = ss.getSheetByName(FALLBACK_SHEET_NAME);
+    const ahoraMs = Date.now();
+    const UMBRAL_MS = 10 * 60 * 1000;
+    const MAX_ANTIGUEDAD_MS = 24 * 60 * 60 * 1000;
+
+    for (let i = vals.length - 1; i >= 0; i--) {
+      const r = vals[i];
+      const origenRow = String(r[2] || '').trim();
+      if (origenRow === 'vicky_gurumis') continue;
+      let parsed = null;
+      try {
+        parsed = JSON.parse(String(r[10] || '{}'));
+      } catch (_) {
+        continue;
+      }
+      if (!parsed || typeof parsed !== 'object') continue;
+      const fechaMs = Date.parse(String(parsed.fechaIso || r[1] || ''));
+      if (!isFinite(fechaMs)) continue;
+      const edadMs = ahoraMs - fechaMs;
+      if (edadMs > MAX_ANTIGUEDAD_MS) break;
+      if (parsed.emailPedidoEnviado !== false) continue;
+      if (edadMs < UMBRAL_MS) continue;
+
+      salida.revisados++;
+      const filaPed = Number(parsed.filaDestino || r[8]) || 0;
+      let yaEnviadoPorNotif = false;
+      if (hojaPed && filaPed >= 8) {
+        const notifAct = String(hojaPed.getRange(filaPed, 18).getValue() || '').trim();
+        if (notifAct.indexOf('Pedido') !== -1) {
+          yaEnviadoPorNotif = true;
+        }
+      }
+      if (!yaEnviadoPorNotif) {
+        enviarEmailsPedido_(parsed, parsed.items || [], cfg, null);
+        if (hojaPed && filaPed >= 8) {
+          const notifPrev = String(hojaPed.getRange(filaPed, 18).getValue() || '').trim();
+          const baseTok = notifPrev && notifPrev !== 'Esperando ruleta' && notifPrev !== 'Pendiente'
+            ? (notifPrev + ' · Pedido')
+            : 'Pedido';
+          hojaPed.getRange(filaPed, 18).setValue(baseTok);
+        }
+        salida.enviados++;
+      }
+      parsed.emailPedidoEnviado = true;
+      logSheet.getRange(i + 2, 11).setValue(JSON.stringify(parsed));
+    }
+  } catch (_) {
+    // No interrumpir sincronización programada
+  }
+  return salida;
+}
+
 function sincronizarPreciosConExcel() {
   const ss = abrirSpreadsheet_();
   const res = sincronizarFormulasPreciosYPacks_(ss);
+  const respaldoEmails = despacharEmailsPedidosSinRuleta_(ss);
+  res.respaldoEmailsSinRuleta = respaldoEmails;
   Logger.log(JSON.stringify(res));
   return res;
 }
@@ -3775,14 +3876,15 @@ function doGet() {
 }
 
 /* ==========================================================================
-   Ruleta de Premio — registrar resultado post-giro
+   Ruleta de Premio — registrar resultado post-giro y enviar Mail #1 único
    Recibe: pedidoId, premioLabel, premioTipo, codigoCupon, totalEstimado,
            cliente, contacto, email, descuentoAplicado (monto en $)
    Hace:
-     1. Busca el pedido en BaseDatos_Log y Pedidos Clientes por pedidoId
+     1. Busca el pedido completo en BaseDatos_Log y Pedidos Clientes por pedidoId
      2. Escribe el premio en la columna "Premio Ruleta" de Pedidos Clientes
-     3. Envía UN solo email al cliente con: total → premio → importe final a depositar
-     4. Envía aviso interno a la tienda con el premio
+     3. Envía el Mail #1 ÚNICO al cliente y a la tienda con el detalle completo del
+        pedido + el premio de la ruleta + importe final a transferir
+     4. Marca emailPedidoEnviado=true y "Pedido + Ruleta" en Notificaciones
    ========================================================================== */
 function registrarPremioRuleta_(datos) {
   const pedidoId     = String(datos.pedidoId     || '').trim();
@@ -3799,15 +3901,40 @@ function registrarPremioRuleta_(datos) {
     return { result: 'error', error: 'Faltan pedidoId o premioLabel.' };
   }
 
-  const ss = abrirSpreadsheet_();
-  const cfg = leerConfigTienda_(ss);
-  const datosPago = construirDatosPagoPublicos_(cfg);
+  const lock = LockService.getScriptLock();
+  if (lock && typeof lock.waitLock === 'function') {
+    lock.waitLock(15000);
+  }
 
-  // 1. Escribir el premio en la hoja Pedidos Clientes
   try {
+    const ss = abrirSpreadsheet_();
+    const cfg = leerConfigTienda_(ss);
+    const logSheet = ss.getSheetByName(DB_LOG_SHEET_NAME);
+    let filaLog = -1;
+    let filaEncontrada = -1;
+    let registroFull = null;
+
+    if (logSheet && logSheet.getLastRow() >= 2) {
+      const logLastCol = Math.max(11, logSheet.getLastColumn());
+      const logVals = logSheet.getRange(2, 1, logSheet.getLastRow() - 1, logLastCol).getValues();
+      for (let i = logVals.length - 1; i >= 0; i--) {
+        if (String(logVals[i][0] || '').trim() === pedidoId) {
+          filaLog = i + 2;
+          filaEncontrada = Number(logVals[i][8]) || -1;
+          try {
+            const parsed = JSON.parse(String(logVals[i][10] || '{}'));
+            if (parsed && typeof parsed === 'object') {
+              registroFull = parsed;
+            }
+          } catch (_) {}
+          break;
+        }
+      }
+    }
+
     const hojaPed = ss.getSheetByName(FALLBACK_SHEET_NAME);
+    let yaEnviadoNotif = false;
     if (hojaPed && hojaPed.getLastRow() >= 8) {
-      // Buscar la columna "Premio Ruleta" o crearla
       const headerRow = hojaPed.getRange(7, 1, 1, hojaPed.getLastColumn()).getValues()[0];
       let colPremio = -1;
       for (let c = 0; c < headerRow.length; c++) {
@@ -3820,167 +3947,83 @@ function registrarPremioRuleta_(datos) {
         colPremio = hojaPed.getLastColumn() + 1;
         hojaPed.getRange(7, colPremio).setValue('Premio Ruleta');
       }
-
-      // Buscar la fila del pedido por ID en BaseDatos_Log
-      const logSheet = ss.getSheetByName(DB_LOG_SHEET_NAME);
-      let filaEncontrada = -1;
-      if (logSheet && logSheet.getLastRow() >= 2) {
-        const logVals = logSheet.getRange(2, 1, logSheet.getLastRow() - 1, Math.min(9, logSheet.getLastColumn())).getValues();
-        for (let i = logVals.length - 1; i >= 0; i--) {
-          if (String(logVals[i][0] || '').trim() === pedidoId) {
-            filaEncontrada = Number(logVals[i][8]) || -1;
-            break;
-          }
-        }
-      }
-
       if (filaEncontrada >= 8) {
         const premioTexto = premioLabel + (codigoCupon ? (' | Código: ' + codigoCupon) : '');
         hojaPed.getRange(filaEncontrada, colPremio).setValue(premioTexto);
+        const notifAct = String(hojaPed.getRange(filaEncontrada, 18).getValue() || '').trim();
+        if (notifAct.indexOf('Pedido') !== -1) {
+          yaEnviadoNotif = true;
+        }
       }
     }
-  } catch (errSheet) {
-    // No bloquear el envío de email si falla la escritura en Sheets
+
+    if ((registroFull && registroFull.emailPedidoEnviado === true) || yaEnviadoNotif) {
+      return { result: 'success', yaEnviado: true, emailClienteEnviado: true, emailTiendaEnviado: true, sheetActualizado: true };
+    }
+
+    const premioInfo = {
+      premioLabel: premioLabel,
+      premioTipo: premioTipo,
+      codigoCupon: codigoCupon,
+      descuentoAplicado: descuento,
+    };
+
+    if (!registroFull) {
+      registroFull = {
+        pedidoId: pedidoId,
+        fechaIso: new Date().toISOString(),
+        origen: 'mascotas_trapillo',
+        cliente: cliente,
+        dni: '',
+        contacto: contacto,
+        email: emailCliente,
+        tieneDemora: true,
+        demoraDiasHabiles: cfg.demoraDiasHabiles,
+        tipoCombo: 'Pedido web',
+        adicionalesTexto: 'Ninguno',
+        notasCliente: '',
+        totalEstimado: totalOrig,
+        items: [],
+        hojaDestino: FALLBACK_SHEET_NAME,
+        filaDestino: filaEncontrada,
+        estado: 'Pendiente',
+      };
+    } else {
+      if (!registroFull.email && emailCliente) registroFull.email = emailCliente;
+      if (!registroFull.cliente && cliente) registroFull.cliente = cliente;
+      if (!registroFull.contacto && contacto) registroFull.contacto = contacto;
+    }
+
+    registroFull.premioRuleta = premioInfo;
+    registroFull.emailPedidoEnviado = true;
+
+    const emailRes = enviarEmailsPedido_(registroFull, registroFull.items || [], cfg, premioInfo);
+
+    if (filaLog >= 2 && logSheet) {
+      try {
+        logSheet.getRange(filaLog, 11).setValue(JSON.stringify(registroFull));
+      } catch (_) {}
+    }
+    if (hojaPed && filaEncontrada >= 8) {
+      try {
+        const notifPrev = String(hojaPed.getRange(filaEncontrada, 18).getValue() || '').trim();
+        const extraTokens = notifPrev && notifPrev !== 'Esperando ruleta' && notifPrev !== 'Pendiente'
+          ? notifPrev.split(' · ').filter(function (t) { return t && t !== 'Esperando ruleta' && t !== 'Pendiente'; })
+          : [];
+        const newTokens = ['Pedido + Ruleta'].concat(extraTokens);
+        hojaPed.getRange(filaEncontrada, 18).setValue(newTokens.join(' · '));
+      } catch (_) {}
+    }
+
+    return {
+      result: 'success',
+      emailClienteEnviado: Boolean(emailRes && emailRes.clienteEnviado),
+      emailTiendaEnviado: Boolean(emailRes && emailRes.tiendaEnviado),
+      sheetActualizado: true,
+    };
+  } finally {
+    if (lock && typeof lock.releaseLock === 'function') {
+      try { lock.releaseLock(); } catch (_) {}
+    }
   }
-
-  // 2. Preparar datos para el email
-  const totalFinal = Math.max(0, totalOrig - descuento);
-  const totalOrigFmt  = '$' + Math.round(totalOrig).toLocaleString('es-AR');
-  const descuentoFmt  = '$' + Math.round(descuento).toLocaleString('es-AR');
-  const totalFinalFmt = '$' + Math.round(totalFinal).toLocaleString('es-AR');
-
-  const esTipoCupon = premioTipo && premioTipo.indexOf('cup') !== -1;
-  const esTipoJuguete = premioTipo === 'toyP';
-  const esTipoDescuento = premioTipo && premioTipo.indexOf('off') !== -1 && !esTipoCupon;
-  const esSeguiParticipando = premioTipo === 'nada' || (!esTipoCupon && !esTipoJuguete && !esTipoDescuento);
-
-  const esc = function (s) {
-    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  };
-
-  const waDigits = String(contacto || '').replace(/\D/g, '');
-  const waTiendaUrl = datosPago
-    ? 'https://wa.me/' + DEFAULT_TIENDA_WHATSAPP + '?text=' + encodeURIComponent(
-        '🐾 *Hola Vicky! Adjunto mi comprobante del pedido ' + pedidoId + '* 🎄\n' +
-        '• *Premio:* ' + premioLabel + (codigoCupon ? ('\n• *Código cupón:* ' + codigoCupon) : '') + '\n' +
-        '• *Importe a transferir:* ' + totalFinalFmt
-      )
-    : 'https://wa.me/' + DEFAULT_TIENDA_WHATSAPP;
-
-  // Bloque HTML del premio
-  const premioColorMap = {
-    'off5_hoy': '#27AE60', 'off7_hoy': '#2ECC71', 'off10_hoy': '#1ABC9C',
-    'toyP': '#C93B4B', 'cup5': '#E67E22', 'cup8': '#D35400', 'cup10ref': '#8E44AD',
-    'nada': '#95A5A6',
-  };
-  const premioColor = premioColorMap[premioTipo] || '#C93B4B';
-
-  let premioHtml =
-    '<div style="background:linear-gradient(135deg,#FFF0F3,#FFF8E7);border:2px dashed ' + premioColor + ';border-radius:12px;padding:14px 16px;margin:14px 0;text-align:center;">' +
-      '<p style="margin:0 0 4px;font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:1px;color:' + premioColor + ';">🎄 ¡Tu premio de la ruleta!</p>' +
-      '<p style="margin:0 0 6px;font-size:17px;font-weight:800;color:#27211E;">' + esc(premioLabel) + '</p>';
-
-  if (esTipoDescuento && descuento > 0) {
-    premioHtml +=
-      '<p style="margin:4px 0 0;font-size:13px;color:#6B625B;">Vicky te aplica este descuento de <strong>' + esc(descuentoFmt) + '</strong> al recibir tu comprobante.</p>';
-  } else if (esTipoJuguete) {
-    premioHtml +=
-      '<p style="margin:4px 0 0;font-size:13px;color:#6B625B;">¡Vicky sumará un juguete Pequeño al preparar tu pedido! 🐾</p>';
-  } else if (esTipoCupon && codigoCupon) {
-    premioHtml +=
-      '<p style="margin:4px 0 0;font-size:13px;color:#6B625B;">Guardá este código para tu próxima compra (mín. $8.000, no acumulable con descuentos por cantidad):</p>' +
-      '<p style="background:#FFF0F3;border:1px dashed ' + premioColor + ';border-radius:6px;padding:8px 12px;font-size:15px;font-weight:800;letter-spacing:0.5px;color:' + premioColor + ';margin:8px 0 0;">' + esc(codigoCupon) + '</p>';
-  } else if (esSeguiParticipando) {
-    premioHtml +=
-      '<p style="margin:4px 0 0;font-size:13px;color:#6B625B;">¡Gracias por participar! La suerte te espera en tu próximo pedido 🐾</p>';
-  }
-  premioHtml += '</div>';
-
-  // Bloque HTML de pago
-  let pagoHtml = '';
-  if (datosPago) {
-    const importeTransferir = esTipoDescuento && descuento > 0 ? totalFinalFmt : totalOrigFmt;
-    pagoHtml =
-      '<div style="background:#FCEEF1;border:1px solid #E27387;border-radius:10px;padding:12px 14px;margin:14px 0;">' +
-        '<p style="margin:0 0 6px;"><strong>💳 Datos para la transferencia:</strong></p>' +
-        (datosPago.alias ? '<p style="margin:0 0 4px;"><strong>Alias:</strong> ' + esc(datosPago.alias) + '</p>' : '') +
-        (datosPago.cbu   ? '<p style="margin:0 0 4px;"><strong>CBU / CVU:</strong> ' + esc(datosPago.cbu) + '</p>' : '') +
-        (datosPago.titular ? '<p style="margin:0 0 4px;"><strong>Titular:</strong> ' + esc(datosPago.titular) + '</p>' : '') +
-        (datosPago.entidad ? '<p style="margin:0 0 4px;"><strong>Entidad:</strong> ' + esc(datosPago.entidad) + '</p>' : '') +
-        '<p style="margin:6px 0 4px;font-size:16px;"><strong>Importe a transferir: ' + esc(importeTransferir) + '</strong></p>' +
-        (esTipoDescuento && descuento > 0
-          ? '<p style="margin:0 0 6px;font-size:12px;color:#6B625B;">(Precio original ' + esc(totalOrigFmt) + ' − descuento ruleta ' + esc(descuentoFmt) + ' = ' + esc(totalFinalFmt) + ')</p>'
-          : '') +
-        '<p style="margin:8px 0 0;"><a href="' + esc(waTiendaUrl) + '" style="display:inline-block;background:#25D366;color:#FFFFFF;font-weight:700;text-decoration:none;padding:11px 18px;border-radius:10px;">💬 Enviar comprobante por WhatsApp</a></p>' +
-      '</div>';
-  }
-
-  const htmlCliente =
-    '<div style="font-family:Arial,sans-serif;color:#27211E;max-width:560px;line-height:1.5;">' +
-      '<h2 style="color:#C93B4B;margin-bottom:4px;">🎄 ¡Resultado de tu Ruleta de Premio!</h2>' +
-      '<p style="margin-top:0;color:#6B625B;">Pedido <strong>#' + esc(pedidoId) + '</strong></p>' +
-      premioHtml +
-      pagoHtml +
-      '<p style="font-size:12px;color:#9C9189;margin-top:14px;">Dudas: WhatsApp <strong>' + esc(DEFAULT_TIENDA_WHATSAPP_DISPLAY) + '</strong></p>' +
-    '</div>';
-
-  const textoPremioTxt = esTipoDescuento && descuento > 0
-    ? 'PREMIO: ' + premioLabel + ' — Descuento: ' + descuentoFmt + ' | Importe a transferir: ' + totalFinalFmt
-    : esTipoCupon && codigoCupon
-    ? 'PREMIO: ' + premioLabel + ' | Código cupón: ' + codigoCupon
-    : esTipoJuguete
-    ? 'PREMIO: ¡Juguete P de regalo! Vicky lo suma al preparar el pedido.'
-    : 'PREMIO: ' + premioLabel;
-
-  // 3. Email al cliente
-  const resultado = { result: 'success', emailClienteEnviado: false, emailTiendaEnviado: false, sheetActualizado: true };
-  if (emailCliente && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(emailCliente)) {
-    try {
-      MailApp.sendEmail({
-        to: emailCliente,
-        subject: '🎄 Resultado de tu Ruleta de Premio — Pedido #' + pedidoId + ' — Vicky GurumiS',
-        body: [
-          '¡Hola ' + cliente + '!',
-          '',
-          textoPremioTxt,
-          '',
-          datosPago
-            ? ('Importe a transferir: ' + (esTipoDescuento && descuento > 0 ? totalFinalFmt : totalOrigFmt) + '\n• Alias: ' + (datosPago.alias || '') + '\n• CBU/CVU: ' + (datosPago.cbu || ''))
-            : '',
-          '',
-          '¡Gracias por elegir Vicky GurumiS! 💕',
-        ].filter(Boolean).join('\n'),
-        htmlBody: htmlCliente,
-        replyTo: cfg.emailTienda || DEFAULT_TIENDA_EMAIL,
-      });
-      resultado.emailClienteEnviado = true;
-    } catch (_) {}
-  }
-
-  // 4. Aviso a la tienda
-  const emailTienda = cfg.emailTienda || DEFAULT_TIENDA_EMAIL;
-  if (emailTienda && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(emailTienda)) {
-    try {
-      const waClientUrl = waDigits.length >= 8 ? ('https://wa.me/' + waDigits) : '';
-      MailApp.sendEmail({
-        to: emailTienda,
-        subject: '🎲 Premio Ruleta — Pedido #' + pedidoId + ' — ' + cliente,
-        body: [
-          '🎲 PREMIO RULETA — PEDIDO #' + pedidoId,
-          '• Cliente: ' + cliente,
-          '• WhatsApp: ' + contacto + (waClientUrl ? (' (' + waClientUrl + ')') : ''),
-          '• Email: ' + (emailCliente || 'No informado'),
-          '',
-          textoPremioTxt,
-          '',
-          'Total original: ' + totalOrigFmt,
-          esTipoDescuento && descuento > 0 ? ('Descuento aplicado: ' + descuentoFmt + ' → Importe final: ' + totalFinalFmt) : '',
-        ].filter(Boolean).join('\n'),
-        replyTo: emailCliente || undefined,
-      });
-      resultado.emailTiendaEnviado = true;
-    } catch (_) {}
-  }
-
-  return resultado;
 }

@@ -2971,13 +2971,15 @@
 
           const emailNota = resp.emailClienteEnviado
             ? `📧 Te enviamos copia con los datos de pago a ${clienteEmail} (y a nuestra tienda). Tocá el botón verde para enviar el pedido y adjuntar el comprobante por WhatsApp.`
-            : `Tocá el botón verde para enviar tu pedido y adjuntar el comprobante por WhatsApp al +54 9 351 218-2548.`;
+            : (resp.esperandoRuleta
+              ? `🎲 ¡Girá la ruleta arriba para descubrir tu premio y recibir un único email en ${clienteEmail} con tu pedido completo y los datos para transferir!`
+              : `Tocá el botón verde para enviar tu pedido y adjuntar el comprobante por WhatsApp al +54 9 351 218-2548.`);
 
           const tituloExito = '⏳ ¡Solicitud de pedido registrada (Pendiente de pago)!';
           const txtDemoraExito = textoDemoraHabiles();
           const bajadaExito = tieneDemoraEfectiva
-            ? `Tu solicitud${resp.pedidoId ? ` #${resp.pedidoId}` : ''} quedó en estado Pendiente de pago. Incluye modelos sin stock inmediato (su preparación llevará ${txtDemoraExito} a partir de la imputación del pago). Apenas nos envíes el comprobante y acreditemos tu transferencia, te enviamos la confirmación oficial con tu factura.`
-            : `Tu solicitud${resp.pedidoId ? ` #${resp.pedidoId}` : ''} quedó en estado Pendiente de pago. ¡Todo tu pedido tiene stock disponible (sin demora de elaboración)! Apenas nos envíes el comprobante y acreditemos tu transferencia, coordinamos la entrega/envío y te enviamos tu factura.`;
+            ? `Tu solicitud${resp.pedidoId ? ` #${resp.pedidoId}` : ''} quedó en estado Pendiente de pago. Incluye modelos sin stock inmediato (su preparación llevará ${txtDemoraExito} a partir de la imputación del pago). Apenas nos envíes el comprobante y acreditemos tu transferencia, te confirmamos el pago e inicio de preparación por email (y al entregar te enviamos tu factura).`
+            : `Tu solicitud${resp.pedidoId ? ` #${resp.pedidoId}` : ''} quedó en estado Pendiente de pago. ¡Todo tu pedido tiene stock disponible (sin demora de elaboración)! Apenas nos envíes el comprobante y acreditemos tu transferencia, coordinamos la entrega/envío por email (y al entregar te enviamos tu factura).`;
 
           guardarUltimoPedidoConfirmado({
             pedidoId: resp.pedidoId || '',
@@ -3572,7 +3574,17 @@
                 contacto: cliContacto,
                 email: cliEmail,
               }),
-            }).catch(() => {});
+            })
+              .then((r) => (r && typeof r.json === 'function' ? r.json() : null))
+              .then((data) => {
+                if (!data || !data.emailClienteEnviado || !cliEmail) return;
+                const emailNoteEl = document.getElementById('successEmailNote');
+                if (emailNoteEl) {
+                  emailNoteEl.textContent = `📧 ¡Listo! Te enviamos un único email a ${cliEmail} con tu pedido completo, el resultado de tu ruleta y los datos para transferir.`;
+                  emailNoteEl.hidden = false;
+                }
+              })
+              .catch(() => {});
           }
         });
       };
