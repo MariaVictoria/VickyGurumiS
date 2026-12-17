@@ -49,7 +49,7 @@
     rel="stylesheet">
   <script src="https://unpkg.com/lucide@latest"></script>
   
-  <link rel="stylesheet" href="assets/css/mascotas.css?v=28">
+  <link rel="stylesheet" href="assets/css/mascotas.css?v=29">
 </head>
 
 <body class="theme-navidad">
@@ -347,7 +347,7 @@
       <i data-lucide="clock" class="icon-rose-sm"></i>
       <span>Si hay stock disponible de los productos que elegís, <strong>¡no hay demora!</strong> Si algún producto
         está sin stock inmediato o pedís más unidades que las disponibles, se elabora artesanalmente con una demora
-        estimada de <strong id="demoraDiasLabel">7 días hábiles</strong> contados desde la imputación del pago.</span>
+        estimada de <strong id="demoraDiasLabel">entre 5 a 7 días hábiles</strong> contados desde la imputación del pago.</span>
     </div>
   </main>
 
@@ -407,7 +407,7 @@
       <div class="sidebar-shipping-note">🚚 Envío a cargo del comprador — se coordina directamente con la tienda.</div>
       <div id="sidebarDelayNotice" class="sidebar-delay-notice">
         ⏳ Si hay stock disponible, <strong>sin demora</strong>. Si es a pedido, demora estimada de <strong
-          id="sidebarDelayDays">7 días hábiles</strong> desde la imputación del pago.
+          id="sidebarDelayDays">entre 5 a 7 días hábiles</strong> desde la imputación del pago.
       </div>
       <button id="sidebarCheckoutBtn" type="button" class="btn-checkout btn-checkout-full" disabled>
         <span>Finalizar Pedido</span>
@@ -458,7 +458,7 @@
         <div id="checkoutDelayNotice" class="checkout-payment-notice">
           <strong>💳 Cómo confirmamos tu pedido:</strong> al confirmar te enviamos copia a tu email y al nuestro (y ahí
           mismo ves los datos de transferencia / alias). Luego reenviás el pedido adjuntando el comprobante por
-          WhatsApp. <span id="checkoutDelayStateText">Si hay stock disponible, <strong>no hay demora</strong>; si algún producto es a pedido, la demora estimada es de <strong id="checkoutDelayDays">7 días hábiles</strong> contados desde la imputación del pago.</span>
+          WhatsApp. <span id="checkoutDelayStateText">Si hay stock disponible, <strong>no hay demora</strong>; si algún producto es a pedido, la demora estimada es de <strong id="checkoutDelayDays">entre 5 a 7 días hábiles</strong> contados desde la imputación del pago.</span>
         </div>
 
         <input type="text" id="websiteHp" name="website" autocomplete="off" tabindex="-1" aria-hidden="true"
@@ -532,6 +532,27 @@
     </div>
   </div>
 
+  <div id="stockCriticoModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="stockCriticoTitle" aria-hidden="true">
+    <div class="modal-card stock-alert-modal">
+      <div class="modal-header">
+        <h3 id="stockCriticoTitle">⏳ Modelo sin stock inmediato</h3>
+        <button id="stockCriticoCloseBtn" type="button" class="modal-close-btn" aria-label="Cerrar aviso de stock">×</button>
+      </div>
+      <div class="stock-alert-body">
+        <div id="stockCriticoSelected" class="stock-alert-selected"></div>
+        <div id="stockCriticoMsg" class="stock-alert-box"></div>
+        <div id="stockCriticoRecsWrap" class="stock-recs-wrap" hidden>
+          <p class="stock-recs-title">✨ Si no deseás esperar, estos modelos están <strong>en stock inmediato</strong> (mismo precio o valores cercanos):</p>
+          <div id="stockCriticoRecsGrid" class="stock-recs-grid"></div>
+        </div>
+        <div class="stock-alert-actions">
+          <button id="stockCriticoConfirmBtn" type="button" class="btn-checkout">⏳ Esperar entre 5 a 7 días y sumar igual</button>
+          <button id="stockCriticoCancelBtn" type="button" class="btn-outline">Elegir otra opción</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div id="loadingOverlay" class="loading-overlay" hidden>
     <div class="loading-spinner" aria-hidden="true"></div>
     <span>Guardando tu pedido...</span>
@@ -557,7 +578,7 @@
 
   <canvas id="snowCanvas" class="snow-canvas" aria-hidden="true"></canvas>
 
-  <script src="assets/js/app.js?v=33"></script>
+  <script src="assets/js/app.js?v=34"></script>
   <script src="assets/js/navidad.js?v=11"></script>
 </body>
 

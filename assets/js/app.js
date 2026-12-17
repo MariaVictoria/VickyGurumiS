@@ -46,6 +46,8 @@
   let currentPackSort = 'recientes';
   let selectedProductCode = '';
   let viewAllModels = false;
+  const stockCriticoConfirmados = {};
+  let pendingStockAdd = null;
   let randomTargetUnits = 10;
   let pendingRandomPack = null;
   let rouletteTimer = null;
@@ -302,6 +304,184 @@
     Object.keys(cantidades).forEach((k) => {
       cantidades[k] = 0;
     });
+    Object.keys(stockCriticoConfirmados).forEach((k) => {
+      delete stockCriticoConfirmados[k];
+    });
+  }
+
+  function textoDemoraHabiles() {
+    const dias = Math.max(7, Number(configTienda.demoraDiasHabiles) || 7);
+    return dias <= 7 ? 'entre 5 a 7 días hábiles' : `${dias} días hábiles`;
+  }
+
+  function esItemSinStock(item) {
+    if (!item) return false;
+    if (item.stockCritico === true) return true;
+    return item.stock !== null && item.stock !== undefined && Number(item.stock) <= 0;
+  }
+
+  function obtenerAlternativasEnStock(itemObjetivo, maxItems) {
+    if (!itemObjetivo) return [];
+    const limit = Math.max(1, Number(maxItems) || 4);
+    const targetPrice = Number(itemObjetivo.base) || 0;
+    const candidatas = catalogo.filter((it) => (
+      it &&
+      it.activo !== false &&
+      it.codigo !== itemObjetivo.codigo &&
+      !esItemSinStock(it) &&
+      it.stock !== null &&
+      it.stock !== undefined &&
+      Number(it.stock) > 0 &&
+      Number(it.base) > 0
+    ));
+    if (!candidatas.length) return [];
+
+    const mismoPrecio = candidatas
+      .filter((it) => Number(it.base) === targetPrice)
+      .sort((a, b) => (Number(b.stock) || 0) - (Number(a.stock) || 0));
+    const masBaratos = candidatas
+      .filter((it) => Number(it.base) < targetPrice)
+      .sort((a, b) => (targetPrice - Number(a.base)) - (targetPrice - Number(b.base)));
+    const masCaros = candidatas
+      .filter((it) => Number(it.base) > targetPrice)
+      .sort((a, b) => (Number(a.base) - targetPrice) - (Number(b.base) - targetPrice));
+
+    const elegidos = [];
+    const usados = {};
+    const agregar = (it) => {
+      if (!it || usados[it.codigo] || elegidos.length >= limit) return;
+      usados[it.codigo] = true;
+      elegidos.push({
+        item: it,
+        diff: (Number(it.base) || 0) - targetPrice,
+      });
+    };
+
+    mismoPrecio.slice(0, 2).forEach(agregar);
+    if (masBaratos.length) agregar(masBaratos[0]);
+    if (masCaros.length) agregar(masCaros[0]);
+
+    const restantes = candidatas
+      .slice()
+      .sort((a, b) => {
+        const da = Math.abs((Number(a.base) || 0) - targetPrice);
+        const db = Math.abs((Number(b.base) || 0) - targetPrice);
+        if (da !== db) return da - db;
+        return (Number(b.stock) || 0) - (Number(a.stock) || 0);
+      });
+    restantes.forEach(agregar);
+
+    return elegidos.sort((a, b) => {
+      const da = Math.abs(a.diff);
+      const db = Math.abs(b.diff);
+      if (da !== db) return da - db;
+      return (Number(a.item.base) || 0) - (Number(b.item.base) || 0);
+    });
+  }
+
+  function cerrarModalStockCritico() {
+    const modal = document.getElementById('stockCriticoModal');
+    if (modal) {
+      modal.classList.remove('is-open');
+      modal.setAttribute('aria-hidden', 'true');
+    }
+    pendingStockAdd = null;
+  }
+
+  function abrirModalStockCritico(code, slot, delta) {
+    const item = catalogoByCode[code];
+    const modal = document.getElementById('stockCriticoModal');
+    if (!item || !modal) {
+      aplicarAjusteCantidadVariante(code, slot, delta);
+      return;
+    }
+
+    const txtDemora = textoDemoraHabiles();
+    const sinStockTotal = esItemSinStock(item);
+    const hasStockNum = item.stock !== null && item.stock !== undefined;
+    const stockNum = hasStockNum ? Math.max(0, Number(item.stock)) : 0;
+    const slots = getFotoSlots(item);
+    const slotMatch = slots.find((s) => s.slot === Number(slot)) || slots[0];
+    const fotoSrc = escapeHtml((slotMatch && slotMatch.url) || getFallbackImg(code));
+    const fallbackSrc = escapeHtml(getFallbackImg(code));
+
+    const selBox = document.getElementById('stockCriticoSelected');
+    if (selBox) {
+      selBox.innerHTML = `
+        <img src="${fotoSrc}" data-fallback="${fallbackSrc}" alt="${escapeHtml(item.producto)}" class="stock-alert-thumb">
+        <div class="stock-alert-selected-info">
+          <strong>${escapeHtml(item.producto)}</strong>
+          <div class="stock-alert-selected-meta">
+            <span>${formatARS(item.base)}</span>
+            <span class="stock-alert-pill">${sinStockTotal ? 'Sin stock inmediato' : `Solo ${stockNum} en stock`}</span>
+          </div>
+        </div>
+      `;
+    }
+
+    const msgBox = document.getElementById('stockCriticoMsg');
+    if (msgBox) {
+      if (sinStockTotal) {
+        msgBox.innerHTML = `En este momento <strong>no hay stock inmediato</strong> de este modelo. Su preparación artesanal llevará <strong>${escapeHtml(txtDemora)} a partir de la imputación del pago</strong> (si está antes, ¡te avisamos!).`;
+      } else {
+        msgBox.innerHTML = `De este modelo quedan <strong>${stockNum} ${stockNum === 1 ? 'unidad' : 'unidades'} en stock inmediato</strong>. Al sumar más unidades, la preparación artesanal llevará <strong>${escapeHtml(txtDemora)} a partir de la imputación del pago</strong>.`;
+      }
+    }
+
+    const recs = obtenerAlternativasEnStock(item, 4);
+    const recsWrap = document.getElementById('stockCriticoRecsWrap');
+    const recsGrid = document.getElementById('stockCriticoRecsGrid');
+    if (recsWrap && recsGrid) {
+      if (recs.length) {
+        recsGrid.innerHTML = recs.map(({ item: rec, diff }) => {
+          const recSlots = getFotoSlots(rec);
+          const recThumb = escapeHtml(recSlots.length ? recSlots[0].url : getFallbackImg(rec.codigo));
+          const recFb = escapeHtml(getFallbackImg(rec.codigo));
+          const recUid = escapeHtml(rec._uid || rec.codigo);
+          const badgeTxt = diff === 0
+            ? 'Mismo precio · En stock'
+            : (diff < 0
+              ? `${formatARS(Math.abs(diff))} menos · En stock`
+              : `+${formatARS(diff)} · En stock`);
+          const badgeCls = diff === 0 ? 'stock-rec-badge is-same-price' : 'stock-rec-badge';
+          return `
+            <div class="stock-rec-card">
+              <div class="stock-rec-top">
+                <img src="${recThumb}" data-fallback="${recFb}" alt="${escapeHtml(rec.producto)}" class="stock-rec-thumb">
+                <div class="stock-rec-info">
+                  <span class="stock-rec-name">${escapeHtml(rec.producto)}</span>
+                  <span class="stock-rec-price">${formatARS(rec.base)}</span>
+                </div>
+              </div>
+              <span class="${badgeCls}">${escapeHtml(badgeTxt)}</span>
+              <button type="button" class="stock-rec-btn js-pick-rec-product" data-rec-uid="${recUid}">
+                Ver este modelo en stock →
+              </button>
+            </div>
+          `;
+        }).join('');
+        recsWrap.hidden = false;
+      } else {
+        recsGrid.innerHTML = '';
+        recsWrap.hidden = true;
+      }
+    }
+
+    const confirmBtn = document.getElementById('stockCriticoConfirmBtn');
+    if (confirmBtn) {
+      confirmBtn.textContent = `⏳ Esperar ${txtDemora} y sumar igual`;
+    }
+
+    modal.querySelectorAll('img[data-fallback]').forEach((imgEl) => {
+      imgEl.addEventListener('error', function onErrRec() {
+        const fb = imgEl.getAttribute('data-fallback');
+        if (fb && imgEl.src !== fb) imgEl.src = fb;
+      }, { once: true });
+    });
+
+    pendingStockAdd = { code, slot: Number(slot) || 0, delta: Number(delta) || 1 };
+    modal.classList.add('is-open');
+    modal.setAttribute('aria-hidden', 'false');
   }
 
   function getVariantesActivas() {
@@ -1017,8 +1197,7 @@
   }
 
   function actualizarAvisosDemoraCarrito(info) {
-    const dias = Math.max(7, Number(configTienda.demoraDiasHabiles) || 7);
-    const txtDias = `${dias} días hábiles`;
+    const txtDias = textoDemoraHabiles();
     const sidebarNotice = document.getElementById('sidebarDelayNotice');
     const checkoutNotice = document.getElementById('checkoutDelayNotice');
     const checkoutState = document.getElementById('checkoutDelayStateText');
@@ -1034,9 +1213,9 @@
         sidebarNotice.innerHTML = '✅ <strong>Stock disponible:</strong> ¡tu pedido <strong>no tiene demora</strong> de elaboración! Se coordina entrega apenas se acredite el pago.';
       } else if (conDemora) {
         sidebarNotice.classList.add('is-delay');
-        sidebarNotice.innerHTML = `⏳ <strong>Elaboración artesanal a pedido:</strong> hay productos sin stock inmediato, por lo que tiene una demora estimada de <strong id="sidebarDelayDays">${txtDias}</strong> desde la imputación del pago.`;
+        sidebarNotice.innerHTML = `⏳ <strong>Sin stock inmediato / a pedido:</strong> su preparación llevará <strong id="sidebarDelayDays">${txtDias}</strong> a partir de la imputación del pago.`;
       } else {
-        sidebarNotice.innerHTML = `⏳ Si hay stock disponible, <strong>sin demora</strong>. Si es a pedido, demora estimada de <strong id="sidebarDelayDays">${txtDias}</strong> desde la imputación del pago.`;
+        sidebarNotice.innerHTML = `⏳ Si hay stock disponible, <strong>sin demora</strong>. Si no hay stock, demora estimada de <strong id="sidebarDelayDays">${txtDias}</strong> a partir de la imputación del pago.`;
       }
     }
 
@@ -1049,9 +1228,12 @@
       if (sinDemora) {
         checkoutState.innerHTML = '<strong>✅ Stock disponible:</strong> todos tus productos tienen stock inmediato, por lo que <strong>no hay demora</strong> de elaboración.';
       } else if (conDemora) {
-        checkoutState.innerHTML = `<strong>⏳ Elaboración artesanal a pedido:</strong> al incluir productos sin stock inmediato, la demora estimada es de <strong id="checkoutDelayDays">${txtDias}</strong> contados desde la imputación del pago; si está antes, ¡te avisamos!`;
+        const detalleDemora = (info.itemsConDemora && info.itemsConDemora.length)
+          ? ` (${escapeHtml(info.itemsConDemora.join(' · '))})`
+          : '';
+        checkoutState.innerHTML = `<strong>⏳ Sin stock inmediato / a pedido${detalleDemora}:</strong> la preparación del juguete llevará <strong id="checkoutDelayDays">${txtDias}</strong> a partir de la imputación del pago; si está antes, ¡te avisamos!`;
       } else {
-        checkoutState.innerHTML = `Si hay stock disponible, <strong>no hay demora</strong>; si algún producto es a pedido, la demora estimada es de <strong id="checkoutDelayDays">${txtDias}</strong> contados desde la imputación del pago.`;
+        checkoutState.innerHTML = `Si hay stock disponible, <strong>no hay demora</strong>; si algún producto está sin stock, la demora estimada es de <strong id="checkoutDelayDays">${txtDias}</strong> a partir de la imputación del pago.`;
       }
     }
   }
@@ -1388,7 +1570,7 @@
     });
   }
 
-  function ajustarCantidadVariante(code, slot, delta) {
+  function aplicarAjusteCantidadVariante(code, slot, delta) {
     if (!code || !catalogoByCode[code]) return;
     limpiarErrorFormulario();
     const slotNum = Math.max(0, Math.floor(Number(slot) || 0));
@@ -1428,17 +1610,47 @@
       const totalCode = Number(cantidades[code]) || 0;
       const hasStockNum = item && item.stock !== null && item.stock !== undefined;
       const stockNum = hasStockNum ? Number(item.stock) : 0;
-      const dias = Math.max(7, Number(configTienda.demoraDiasHabiles) || 7);
+      const txtDemora = textoDemoraHabiles();
       if (!hasStockNum || stockNum <= 0) {
-        showPackToast(`⏳ ${item.producto} es a pedido: demora estimada de ${dias} días hábiles desde el pago.`);
+        showPackToast(`⏳ ${item.producto}: sin stock inmediato (${txtDemora} desde la imputación del pago).`);
       } else if (totalCode > stockNum) {
-        showPackToast(`⏳ ${item.producto} supera el stock inmediato (${stockNum} disp.): demora estimada de ${dias} días hábiles desde el pago.`);
+        showPackToast(`⏳ ${item.producto} supera el stock inmediato (${stockNum} disp.): ${txtDemora} desde la imputación del pago.`);
       }
     }
 
     if (delta > 0 && infoActual.totalItems === 0 && window.innerWidth >= 1100 && !sidebarDismissedByUser) {
       openCartSidebar();
     }
+  }
+
+  function ajustarCantidadVariante(code, slot, delta) {
+    if (!code || !catalogoByCode[code]) return;
+    limpiarErrorFormulario();
+    const slotNum = Math.max(0, Math.floor(Number(slot) || 0));
+    const totalActualCode = Number(cantidades[code]) || 0;
+    const infoActual = calcularTotales();
+
+    if (delta > 0) {
+      if (infoActual.totalItems >= LIMITES.MAX_TOTAL_ORDER) {
+        showPackToast(`Máximo ${LIMITES.MAX_TOTAL_ORDER} u. por pedido web.`);
+        return;
+      }
+      const maxK = maxPermitidoPara(code);
+      if (totalActualCode >= maxK) {
+        showPackToast(maxK === 0 ? 'Producto no disponible.' : `Máximo por producto: ${maxK} u.`);
+        return;
+      }
+      const item = catalogoByCode[code];
+      const hasStockNum = item && item.stock !== null && item.stock !== undefined;
+      const stockNum = hasStockNum ? Number(item.stock) : 0;
+      const entraEnDemora = esItemSinStock(item) || (hasStockNum && (totalActualCode + delta > stockNum));
+      if (entraEnDemora && !stockCriticoConfirmados[code]) {
+        abrirModalStockCritico(code, slotNum, delta);
+        return;
+      }
+    }
+
+    aplicarAjusteCantidadVariante(code, slotNum, delta);
   }
 
   function ajustarCantidadProducto(code, delta) {
@@ -1589,7 +1801,7 @@
 
   function construirResumenMascotas(payload, info, pedidoId, datosPago) {
     const headId = pedidoId ? ` (${pedidoId})` : '';
-    const demora = Math.max(7, Number(configTienda.demoraDiasHabiles) || 7);
+    const txtDemora = textoDemoraHabiles();
     const tieneDemora = payload && payload.tieneDemora !== undefined
       ? Boolean(payload.tieneDemora)
       : Boolean(info && info.tieneDemora);
@@ -1617,7 +1829,7 @@
     lineas.push(`• *Total estimado:* ${formatARS(info.totalGeneral)}`);
     lineas.push(`• *Envío:* A cargo del comprador — se coordina directamente con la tienda.`);
     if (tieneDemora) {
-      lineas.push(`• *Demora estimada:* ${demora} días hábiles (mínimo 7 días hábiles contados desde la imputación del pago; si está antes, ¡te avisamos!).`);
+      lineas.push(`• *Demora estimada:* ${txtDemora} contados a partir de la imputación del pago (si está antes, ¡te avisamos!).`);
     } else {
       lineas.push(`• *Disponibilidad:* ✅ Stock disponible — sin demora de elaboración (coordinamos entrega/envío apenas se acredite el pago).`);
     }
@@ -2508,6 +2720,43 @@
       });
     }
 
+    const stockCriticoModal = document.getElementById('stockCriticoModal');
+    const stockCriticoCloseBtn = document.getElementById('stockCriticoCloseBtn');
+    const stockCriticoCancelBtn = document.getElementById('stockCriticoCancelBtn');
+    const stockCriticoConfirmBtn = document.getElementById('stockCriticoConfirmBtn');
+    const stockCriticoRecsGrid = document.getElementById('stockCriticoRecsGrid');
+
+    if (stockCriticoCloseBtn) stockCriticoCloseBtn.addEventListener('click', cerrarModalStockCritico);
+    if (stockCriticoCancelBtn) stockCriticoCancelBtn.addEventListener('click', cerrarModalStockCritico);
+    if (stockCriticoModal) {
+      stockCriticoModal.addEventListener('click', (e) => {
+        if (e.target === stockCriticoModal) cerrarModalStockCritico();
+      });
+    }
+    if (stockCriticoConfirmBtn) {
+      stockCriticoConfirmBtn.addEventListener('click', () => {
+        const pending = pendingStockAdd;
+        cerrarModalStockCritico();
+        if (!pending) return;
+        stockCriticoConfirmados[pending.code] = true;
+        aplicarAjusteCantidadVariante(pending.code, pending.slot, pending.delta);
+      });
+    }
+    if (stockCriticoRecsGrid) {
+      stockCriticoRecsGrid.addEventListener('click', (e) => {
+        const btn = e.target.closest('.js-pick-rec-product');
+        if (!btn) return;
+        const uid = btn.getAttribute('data-rec-uid');
+        cerrarModalStockCritico();
+        if (uid) seleccionarTamano(uid, true);
+      });
+    }
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && stockCriticoModal && stockCriticoModal.classList.contains('is-open')) {
+        cerrarModalStockCritico();
+      }
+    });
+
     const openBtn = document.getElementById('openCheckoutBtn');
     if (openBtn) {
       openBtn.addEventListener('click', openCheckoutModal);
@@ -2725,9 +2974,9 @@
             : `Tocá el botón verde para enviar tu pedido y adjuntar el comprobante por WhatsApp al +54 9 351 218-2548.`;
 
           const tituloExito = '⏳ ¡Solicitud de pedido registrada (Pendiente de pago)!';
-          const diasDemora = Math.max(7, Number(configTienda.demoraDiasHabiles) || 7);
+          const txtDemoraExito = textoDemoraHabiles();
           const bajadaExito = tieneDemoraEfectiva
-            ? `Tu solicitud${resp.pedidoId ? ` #${resp.pedidoId}` : ''} quedó en estado Pendiente de pago. Incluye productos a pedido (demora estimada: ${diasDemora} días hábiles desde la imputación del pago). Apenas nos envíes el comprobante y acreditemos tu transferencia, te enviamos la confirmación oficial con tu factura.`
+            ? `Tu solicitud${resp.pedidoId ? ` #${resp.pedidoId}` : ''} quedó en estado Pendiente de pago. Incluye modelos sin stock inmediato (su preparación llevará ${txtDemoraExito} a partir de la imputación del pago). Apenas nos envíes el comprobante y acreditemos tu transferencia, te enviamos la confirmación oficial con tu factura.`
             : `Tu solicitud${resp.pedidoId ? ` #${resp.pedidoId}` : ''} quedó en estado Pendiente de pago. ¡Todo tu pedido tiene stock disponible (sin demora de elaboración)! Apenas nos envíes el comprobante y acreditemos tu transferencia, coordinamos la entrega/envío y te enviamos tu factura.`;
 
           guardarUltimoPedidoConfirmado({
@@ -2810,7 +3059,7 @@
     const lblTop = document.getElementById('demoraDiasLabel');
     const lblSidebar = document.getElementById('sidebarDelayDays');
     const lblModal = document.getElementById('checkoutDelayDays');
-    const txtDias = `${dias} días hábiles`;
+    const txtDias = textoDemoraHabiles();
     if (lblTop) lblTop.textContent = txtDias;
     if (lblSidebar) lblSidebar.textContent = txtDias;
     if (lblModal) lblModal.textContent = txtDias;
