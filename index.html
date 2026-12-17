@@ -48,7 +48,7 @@
     href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap"
     rel="stylesheet">
   <script src="https://unpkg.com/lucide@latest"></script>
-  
+
   <link rel="stylesheet" href="assets/css/mascotas.css?v=31">
 </head>
 
@@ -117,8 +117,11 @@
         <i data-lucide="check" class="icon-xs"></i> Trapillo 100% Ecológico &amp; Lavable
       </div>
       <h1>Accesorios &amp; Juguetes de Trapillo</h1>
-      <p>Sogas, Juguetes y mordillos hechos a mano: suaves, resistentes y seguros para perros y gatos. Elegí el tamaño
-        ideal y sumá descuento automático por cantidad.</p>
+      <p>Sogas, Juguetes y Mordillos hechos a mano: suaves, resistentes y seguros para perros y gatos. Les ayuda con la
+        higiene bucal.
+        <br> Elegí el tamaño
+        ideal y sumá descuento automático por cantidad.
+      </p>
     </section>
 
     <div id="pendingOrderBanner" class="pending-order-banner" role="region" aria-label="Último pedido confirmado"
@@ -140,7 +143,8 @@
       <aside id="leftFilterSidebar" class="left-sidebar" aria-label="Ordenar y navegar catálogo">
         <div id="catalogFilters" class="left-sidebar-group" role="group" aria-label="Ordenar productos" hidden>
           <span class="left-sidebar-title">Ordenar productos</span>
-          <button type="button" id="viewAllModelsBtn" class="quick-jump-btn view-all-btn" aria-pressed="false">Ver todos</button>
+          <button type="button" id="viewAllModelsBtn" class="quick-jump-btn view-all-btn" aria-pressed="false">Ver
+            todos</button>
           <button type="button" class="filter-pill is-active" data-sort="az">Alfabético A–Z</button>
           <button type="button" class="filter-pill" data-sort="precio_asc">Menor precio</button>
           <button type="button" class="filter-pill" data-sort="precio_desc">Mayor precio</button>
@@ -159,7 +163,7 @@
             Sorpresa</button>
           <button type="button" class="quick-jump-btn" data-jump="packsRandomSection">🏆 Packs Ganadores</button>
         </div>-->
-        
+
       </aside>
 
       <div class="store-main-col">
@@ -185,7 +189,7 @@
       </div>
       -->
 
-     <!--RULETA DE PACKS — deshabilitada temporalmente
+    <!--RULETA DE PACKS — deshabilitada temporalmente
       <article id="packRandomBox" class="pack-random-card">
         <div class="pack-random-head">
           <div class="pack-random-intro">
@@ -246,7 +250,7 @@
       </article>
       FIN RULETA DE PACKS -->
 
-      <!-- Packs ganadores
+    <!-- Packs ganadores
             <div id="packsRandomSection" class="packs-random-winners" hidden>
         <div class="section-title">
           <h3>
@@ -353,7 +357,8 @@
       <i data-lucide="clock" class="icon-rose-sm"></i>
       <span>Si hay stock disponible de los productos que elegís, <strong>¡no hay demora!</strong> Si algún producto
         está sin stock inmediato o pedís más unidades que las disponibles, se elabora artesanalmente con una demora
-        estimada de <strong id="demoraDiasLabel">entre 5 a 7 días hábiles</strong> contados desde la imputación del pago.</span>
+        estimada de <strong id="demoraDiasLabel">entre 5 a 7 días hábiles</strong> contados desde la imputación del
+        pago.</span>
     </div>
   </main>
 
@@ -464,7 +469,9 @@
         <div id="checkoutDelayNotice" class="checkout-payment-notice">
           <strong>💳 Cómo confirmamos tu pedido:</strong> al confirmar te enviamos copia a tu email y al nuestro (y ahí
           mismo ves los datos de transferencia / alias). Luego reenviás el pedido adjuntando el comprobante por
-          WhatsApp. <span id="checkoutDelayStateText">Si hay stock disponible, <strong>no hay demora</strong>; si algún producto es a pedido, la demora estimada es de <strong id="checkoutDelayDays">entre 5 a 7 días hábiles</strong> contados desde la imputación del pago.</span>
+          WhatsApp. <span id="checkoutDelayStateText">Si hay stock disponible, <strong>no hay demora</strong>; si algún
+            producto es a pedido, la demora estimada es de <strong id="checkoutDelayDays">entre 5 a 7 días
+              hábiles</strong> contados desde la imputación del pago.</span>
         </div>
 
         <input type="text" id="websiteHp" name="website" autocomplete="off" tabindex="-1" aria-hidden="true"
@@ -538,21 +545,25 @@
     </div>
   </div>
 
-  <div id="stockCriticoModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="stockCriticoTitle" aria-hidden="true">
+  <div id="stockCriticoModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="stockCriticoTitle"
+    aria-hidden="true">
     <div class="modal-card stock-alert-modal">
       <div class="modal-header">
         <h3 id="stockCriticoTitle">⏳ Modelo sin stock inmediato</h3>
-        <button id="stockCriticoCloseBtn" type="button" class="modal-close-btn" aria-label="Cerrar aviso de stock">×</button>
+        <button id="stockCriticoCloseBtn" type="button" class="modal-close-btn"
+          aria-label="Cerrar aviso de stock">×</button>
       </div>
       <div class="stock-alert-body">
         <div id="stockCriticoSelected" class="stock-alert-selected"></div>
         <div id="stockCriticoMsg" class="stock-alert-box"></div>
         <div id="stockCriticoRecsWrap" class="stock-recs-wrap" hidden>
-          <p class="stock-recs-title">✨ Si no deseás esperar, estos modelos están <strong>en stock inmediato</strong> (mismo precio o valores cercanos):</p>
+          <p class="stock-recs-title">✨ Si no deseás esperar, estos modelos están <strong>en stock inmediato</strong>
+            (mismo precio o valores cercanos):</p>
           <div id="stockCriticoRecsGrid" class="stock-recs-grid"></div>
         </div>
         <div class="stock-alert-actions">
-          <button id="stockCriticoConfirmBtn" type="button" class="btn-checkout">⏳ Esperar entre 5 a 7 días y sumar igual</button>
+          <button id="stockCriticoConfirmBtn" type="button" class="btn-checkout">⏳ Esperar entre 5 a 7 días y sumar
+            igual</button>
           <button id="stockCriticoCancelBtn" type="button" class="btn-outline">Elegir otra opción</button>
         </div>
       </div>
