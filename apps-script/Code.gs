@@ -2365,6 +2365,7 @@ function sincronizarFormulasPreciosYPacks_(ss) {
   const fotosPreviasPorSlot = {};
   const fotosPreviasPorNombre = {};
   const filasPreviasPorCod = {};
+  const esVinculadaCatalogoPorCod = {};
   let resumenImagenes = null;
   const ordenPrevioCod = [];
 
@@ -2374,6 +2375,14 @@ function sincronizarFormulasPreciosYPacks_(ss) {
     for (let i = 0; i < valsP.length; i++) {
       const cod = colsAct.codigo ? String(valsP[i][colsAct.codigo - 1] || '').trim() : '';
       if (!cod) continue;
+      let esVinculadaCatalogo = false;
+      const rowFormulas = frmsP[i] || [];
+      for (let fc = 0; fc < rowFormulas.length; fc++) {
+        if (/cat[aá]logo visual/i.test(String(rowFormulas[fc] || ''))) {
+          esVinculadaCatalogo = true;
+          break;
+        }
+      }
       const nomPrev = colsAct.producto ? String(valsP[i][colsAct.producto - 1] || '').trim().toLowerCase() : '';
       if (!fotosPreviasPorSlot[cod]) fotosPreviasPorSlot[cod] = {};
       if (nomPrev && !fotosPreviasPorNombre[nomPrev]) fotosPreviasPorNombre[nomPrev] = {};
@@ -2403,6 +2412,7 @@ function sincronizarFormulasPreciosYPacks_(ss) {
         ordenPrevioCod.push(cod);
       }
       filasPreviasPorCod[cod] = filaMapeada;
+      esVinculadaCatalogoPorCod[cod] = esVinculadaCatalogo;
     }
   }
 
@@ -2518,17 +2528,19 @@ function sincronizarFormulasPreciosYPacks_(ss) {
       if (imagenesCeldas.eliminadasSlots && imagenesCeldas.eliminadasSlots[cod] && imagenesCeldas.eliminadasSlots[cod][slot]) {
         return '';
       }
-      if (slot > 1 && colSheet) {
-        const rawCell = catRows[rIdx][colSheet - 1];
-        if (typeof rawCell === 'string' && /^(https?:|img\/|assets\/)/i.test(rawCell.trim())) {
-          return `='Catálogo Visual'!${colLetter(colSheet)}${filaExcel}`;
+      const rawCell = colSheet ? ((catRows[rIdx] || [])[colSheet - 1]) : '';
+      if (colSheet && typeof rawCell === 'string' && /^(https?:|img\/|assets\/)/i.test(rawCell.trim())) {
+        return `='Catálogo Visual'!${colLetter(colSheet)}${filaExcel}`;
+      }
+      const tieneImagenEnCelda = Boolean(rawCell && typeof rawCell === 'object');
+      const tuvoErrorSlot = Boolean(imagenesCeldas.erroresSlots && imagenesCeldas.erroresSlots[cod] && imagenesCeldas.erroresSlots[cod][slot]);
+      if (tieneImagenEnCelda || tuvoErrorSlot) {
+        if (fotosPreviasPorSlot[cod] && fotosPreviasPorSlot[cod][slot]) {
+          return fotosPreviasPorSlot[cod][slot];
         }
-      }
-      if (fotosPreviasPorSlot[cod] && fotosPreviasPorSlot[cod][slot]) {
-        return fotosPreviasPorSlot[cod][slot];
-      }
-      if (nombreFila && fotosPreviasPorNombre[nombreFila] && fotosPreviasPorNombre[nombreFila][slot]) {
-        return fotosPreviasPorNombre[nombreFila][slot];
+        if (nombreFila && fotosPreviasPorNombre[nombreFila] && fotosPreviasPorNombre[nombreFila][slot]) {
+          return fotosPreviasPorNombre[nombreFila][slot];
+        }
       }
       return '';
     };
@@ -2586,7 +2598,7 @@ function sincronizarFormulasPreciosYPacks_(ss) {
 
     for (let i = 0; i < ordenPrevioCod.length; i++) {
       const codPrev = ordenPrevioCod[i];
-      if (!codigosEnCatalogo[codPrev] && filasPreviasPorCod[codPrev]) {
+      if (!codigosEnCatalogo[codPrev] && !esVinculadaCatalogoPorCod[codPrev] && filasPreviasPorCod[codPrev]) {
         const prevRow = filasPreviasPorCod[codPrev].slice(0, colsEsperadas.length);
         while (prevRow.length < colsEsperadas.length) {
           const extraColName = colsEsperadas[prevRow.length];
