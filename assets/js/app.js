@@ -38,6 +38,7 @@
 
   let catalogo = [];
   let catalogoByCode = {};
+  let catalogoByUid = {};
   let packs = [];
   let fotosClientes = [];
   let configTienda = { demoraDiasHabiles: 7, mensajeDemora: '', videoComunidadUrl: '' };
@@ -587,20 +588,21 @@
     });
   }
 
-  function renderQuickSwitchChips(items, activeCode) {
+  function renderQuickSwitchChips(items, activeUid) {
     return items.map((it) => {
       const c = it.codigo;
-      const cEsc = escapeHtml(c);
+      const uid = it._uid || c;
+      const uidEsc = escapeHtml(uid);
       const slots = getFotoSlots(it);
       const thumb = escapeHtml(slots.length ? slots[0].url : getFallbackImg(c));
       const fallback = escapeHtml(getFallbackImg(c));
-      const isSelected = c === activeCode;
+      const isSelected = uid === activeUid;
       const qty = Number(cantidades[c]) || 0;
       const label = it.etiqueta || it.producto;
 
       return `
         <button type="button" class="size-quick-chip js-select-size${isSelected ? ' is-active' : ''}"
-          data-select-code="${cEsc}" aria-pressed="${isSelected ? 'true' : 'false'}">
+          data-select-code="${uidEsc}" aria-pressed="${isSelected ? 'true' : 'false'}">
           <img src="${thumb}" data-fallback="${fallback}" alt="${escapeHtml(it.producto)}" class="size-quick-thumb">
           <span>${escapeHtml(label)}</span>
           ${qty > 0 ? `<span class="size-quick-qty">${qty}</span>` : ''}
@@ -626,7 +628,7 @@
 
     if (filtersBar) filtersBar.hidden = false;
     const items = ordenarCatalogo(disponibles);
-    if (selectedProductCode && !items.some((it) => it.codigo === selectedProductCode)) {
+    if (selectedProductCode && !items.some((it) => (it._uid || it.codigo) === selectedProductCode)) {
       selectedProductCode = '';
     }
     const nombreSeccion = items[0].categoria || 'Catálogo';
@@ -634,7 +636,8 @@
     if (!selectedProductCode) {
       const sizeCardsHtml = items.map((item) => {
         const code = item.codigo;
-        const codeEsc = escapeHtml(code);
+        const uid = item._uid || code;
+        const uidEsc = escapeHtml(uid);
         const slots = getFotoSlots(item);
         const thumbSrc = escapeHtml(slots.length ? slots[0].url : getFallbackImg(code));
         const fallbackSrc = escapeHtml(getFallbackImg(code));
@@ -644,18 +647,18 @@
         const qtyTotal = Number(cantidades[code]) || 0;
 
         return `
-          <article id="card-${codeEsc}" class="size-selector-card js-select-size${qtyTotal > 0 ? ' has-cart-qty' : ''}"
-            data-select-code="${codeEsc}" role="button" tabindex="0">
+          <article id="card-${uidEsc}" class="size-selector-card js-select-size${qtyTotal > 0 ? ' has-cart-qty' : ''}"
+            data-select-code="${uidEsc}" role="button" tabindex="0">
             <div class="size-card-img-wrap">
               <img src="${thumbSrc}" data-fallback="${fallbackSrc}" alt="${escapeHtml(item.producto)}" class="size-card-thumb">
-              <span id="sizeCartBadge-${codeEsc}" class="size-card-cart-badge"${qtyTotal > 0 ? '' : ' hidden'}>${qtyTotal} en carrito</span>
+              <span id="sizeCartBadge-${uidEsc}" class="size-card-cart-badge"${qtyTotal > 0 ? '' : ' hidden'}>${qtyTotal} en carrito</span>
             </div>
             <div class="size-card-body">
               ${etqHtml}
               <h3 class="size-card-title">${escapeHtml(item.producto)}</h3>
               <div class="size-card-pricing">
-                <span id="price-${codeEsc}" class="price-value">${formatARS(item.base)}</span>
-                <span id="oldPrice-${codeEsc}" class="price-old" hidden>${formatARS(item.base)}</span>
+                <span id="price-${uidEsc}" class="price-value">${formatARS(item.base)}</span>
+                <span id="oldPrice-${uidEsc}" class="price-old" hidden>${formatARS(item.base)}</span>
               </div>
               <div class="size-card-footer">
                 <span class="size-card-models-pill">🎨 ${slots.length} ${slots.length === 1 ? 'modelo' : 'modelos'}</span>
@@ -676,7 +679,8 @@
         </section>
       `;
     } else {
-      const activeItem = items.find((it) => it.codigo === selectedProductCode) || items[0];
+      const activeItem = items.find((it) => (it._uid || it.codigo) === selectedProductCode) || items[0];
+      const activeUid = activeItem._uid || activeItem.codigo;
       const activeCode = activeItem.codigo;
       const activeCodeEsc = escapeHtml(activeCode);
       const activeSlots = getFotoSlots(activeItem);
@@ -716,7 +720,7 @@
         `;
       }).join('');
 
-      const quickChipsHtml = renderQuickSwitchChips(items, activeCode);
+      const quickChipsHtml = renderQuickSwitchChips(items, activeUid);
 
       container.innerHTML = `
         <section id="selectedModelsPanel" class="models-panel" aria-live="polite">
@@ -758,9 +762,10 @@
     refreshIcons();
   }
 
-  function seleccionarTamano(code, shouldScroll) {
-    if (!code || !catalogoByCode[code]) return;
-    selectedProductCode = code;
+  function seleccionarTamano(uid, shouldScroll) {
+    const item = catalogoByUid[uid] || catalogoByCode[uid];
+    if (!item) return;
+    selectedProductCode = item._uid || item.codigo;
     renderCatalogo();
     actualizarUI();
     if (shouldScroll) {
@@ -996,12 +1001,13 @@
 
     catalogo.forEach((item) => {
       const k = item.codigo;
+      const uid = item._uid || k;
       const c = Number(cantidades[k]) || 0;
-      const valEl = document.getElementById('val-' + k);
-      const cardEl = document.getElementById('card-' + k);
-      const sizeBadgeEl = document.getElementById('sizeCartBadge-' + k);
-      const priceEl = document.getElementById('price-' + k);
-      const oldEl = document.getElementById('oldPrice-' + k);
+      const valEl = document.getElementById('val-' + uid);
+      const cardEl = document.getElementById('card-' + uid);
+      const sizeBadgeEl = document.getElementById('sizeCartBadge-' + uid);
+      const priceEl = document.getElementById('price-' + uid);
+      const oldEl = document.getElementById('oldPrice-' + uid);
 
       const unitPrice = precioTramoItem(item, tier);
       if (valEl) valEl.textContent = String(c);
@@ -1029,8 +1035,9 @@
 
     // Actualizar chips rápidos con la cantidad en carrito de cada tamaño
     document.querySelectorAll('.size-quick-chip[data-select-code]').forEach((chip) => {
-      const code = chip.getAttribute('data-select-code');
-      const qty = Number(cantidades[code]) || 0;
+      const uid = chip.getAttribute('data-select-code');
+      const chipItem = catalogoByUid[uid] || catalogoByCode[uid];
+      const qty = chipItem ? (Number(cantidades[chipItem.codigo]) || 0) : 0;
       let qBadge = chip.querySelector('.size-quick-qty');
       if (qty > 0) {
         if (!qBadge) {
@@ -2755,8 +2762,17 @@
     }
     catalogo = Array.isArray(nuevoCatalogo) ? nuevoCatalogo : [];
     catalogoByCode = {};
-    catalogo.forEach((item) => {
-      catalogoByCode[item.codigo] = item;
+    catalogoByUid = {};
+    const seenUid = {};
+    catalogo.forEach((item, idx) => {
+      const rawCod = String(item.codigo || ('item_' + idx)).trim();
+      const uid = !seenUid[rawCod] ? rawCod : `${rawCod}__${idx}`;
+      seenUid[rawCod] = true;
+      item._uid = uid;
+      catalogoByUid[uid] = item;
+      if (!catalogoByCode[item.codigo]) {
+        catalogoByCode[item.codigo] = item;
+      }
     });
     Object.keys(cantidadesVariantes).forEach((vKey) => {
       const sepIdx = vKey.lastIndexOf('::');
