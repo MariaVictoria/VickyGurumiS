@@ -598,7 +598,7 @@
       const fallback = escapeHtml(getFallbackImg(c));
       const isSelected = uid === activeUid;
       const qty = Number(cantidades[c]) || 0;
-      const label = it.etiqueta || it.producto;
+      const label = it.producto;
 
       return `
         <button type="button" class="size-quick-chip js-select-size${isSelected ? ' is-active' : ''}"
@@ -641,9 +641,6 @@
         const slots = getFotoSlots(item);
         const thumbSrc = escapeHtml(slots.length ? slots[0].url : getFallbackImg(code));
         const fallbackSrc = escapeHtml(getFallbackImg(code));
-        const etqHtml = item.etiqueta
-          ? `<span class="product-size-legend">${escapeHtml(item.etiqueta)}</span>`
-          : '';
         const qtyTotal = Number(cantidades[code]) || 0;
 
         return `
@@ -654,7 +651,6 @@
               <span id="sizeCartBadge-${uidEsc}" class="size-card-cart-badge"${qtyTotal > 0 ? '' : ' hidden'}>${qtyTotal} en carrito</span>
             </div>
             <div class="size-card-body">
-              ${etqHtml}
               <h3 class="size-card-title">${escapeHtml(item.producto)}</h3>
               <div class="size-card-pricing">
                 <span id="price-${uidEsc}" class="price-value">${formatARS(item.base)}</span>
@@ -700,7 +696,7 @@
             </div>
             <div class="model-card-body">
               <div class="model-card-meta">
-                <span class="model-card-label"><strong>${escapeHtml(activeItem.etiqueta || activeItem.producto)}</strong></span>
+                <span class="model-card-label"><strong>${escapeHtml(activeItem.producto)}</strong></span>
                 <div class="price-group">
                   <span class="price-value js-model-price" data-code="${activeCodeEsc}">${formatARS(activeItem.base)}</span>
                   <span class="price-old js-model-old-price" data-code="${activeCodeEsc}" hidden>${formatARS(activeItem.base)}</span>
@@ -1288,17 +1284,13 @@
         const sub = qty * unit;
         const thumb = escapeHtml(v.fotoUrl);
         const fallback = escapeHtml(getFallbackImg(v.codigo));
-        const sizeLabel = item.etiqueta ? `<span class="sidebar-item-model-tag">${escapeHtml(item.etiqueta)}</span>` : '';
 
         return `
           <div class="sidebar-item">
             <img src="${thumb}" data-fallback="${fallback}" alt="${escapeHtml(item.producto)}" class="sidebar-item-thumb">
             <div class="sidebar-item-body">
               <div class="sidebar-item-top">
-                <div>
-                  <span class="sidebar-item-title">${escapeHtml(item.producto)}</span>
-                  ${sizeLabel}
-                </div>
+                <span class="sidebar-item-title">${escapeHtml(item.producto)}</span>
                 <button type="button" class="sidebar-item-remove js-sidebar-remove"
                   data-code="${codeEsc}" data-slot="${v.slot}" aria-label="Quitar ${escapeHtml(item.producto)}">×</button>
               </div>
