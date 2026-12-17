@@ -43,10 +43,12 @@
   let configTienda = { demoraDiasHabiles: 7, mensajeDemora: '', videoComunidadUrl: '' };
   let currentSort = 'az';
   let currentPackSort = 'recientes';
+  let selectedProductCode = '';
   let randomTargetUnits = 10;
   let pendingRandomPack = null;
   let rouletteTimer = null;
   const cantidades = {};
+  const cantidadesVariantes = {};
   let packSeleccionado = '';
   let ultimoResumenMascotas = '';
   let packToastTimer = null;
@@ -224,6 +226,118 @@
     return LIMITES.MAX_PER_ITEM;
   }
 
+  function getFotoSlots(item) {
+    if (!item) return [];
+    const code = String(item.codigo || '').trim();
+    if (Array.isArray(item.fotoSlots) && item.fotoSlots.length > 0) {
+      const validSlots = item.fotoSlots
+        .map((s, idx) => ({
+          slot: Math.max(1, Math.floor(Number(s && s.slot) || (idx + 1))),
+          id: String((s && s.id) || `${code}-${idx + 1}`),
+          url: String((s && s.url) || '').trim(),
+          isFallback: false,
+        }))
+        .filter((s) => s.url && /^(https?:|img\/|assets\/)/i.test(s.url))
+        .map((s) => ({
+          slot: s.slot,
+          id: `${code}-${s.slot}`,
+          url: optimizarUrlFoto(s.url),
+          isFallback: false,
+        }));
+      if (validSlots.length > 0) return validSlots;
+    }
+    const rawFotos = Array.isArray(item.fotoUrls) && item.fotoUrls.length
+      ? item.fotoUrls
+      : [String(item.fotoUrl || '').trim()];
+    const derived = rawFotos
+      .map((f) => String(f || '').trim())
+      .filter((f) => f && /^(https?:|img\/|assets\/)/i.test(f))
+      .map((f, idx) => ({
+        slot: idx + 1,
+        id: `${code}-${idx + 1}`,
+        url: optimizarUrlFoto(f),
+        isFallback: false,
+      }));
+    if (derived.length > 0) return derived;
+    return [{
+      slot: 1,
+      id: `${code}-1`,
+      url: getPrimaryImg(item),
+      isFallback: true,
+    }];
+  }
+
+  function variantKey(code, slot) {
+    return `${String(code || '').trim()}::${Math.max(0, Math.floor(Number(slot) || 0))}`;
+  }
+
+  function getCantidadVariante(code, slot) {
+    return Number(cantidadesVariantes[variantKey(code, slot)]) || 0;
+  }
+
+  function syncCantidadesDesdeVariantes() {
+    Object.keys(cantidades).forEach((k) => {
+      cantidades[k] = 0;
+    });
+    Object.keys(cantidadesVariantes).forEach((k) => {
+      const q = Number(cantidadesVariantes[k]) || 0;
+      if (q <= 0) {
+        delete cantidadesVariantes[k];
+        return;
+      }
+      const sepIdx = k.lastIndexOf('::');
+      const code = sepIdx !== -1 ? k.slice(0, sepIdx) : k;
+      if (code) {
+        cantidades[code] = (Number(cantidades[code]) || 0) + q;
+      }
+    });
+  }
+
+  function limpiarCarritoState() {
+    Object.keys(cantidadesVariantes).forEach((k) => {
+      delete cantidadesVariantes[k];
+    });
+    Object.keys(cantidades).forEach((k) => {
+      cantidades[k] = 0;
+    });
+  }
+
+  function getVariantesActivas() {
+    const lista = [];
+    catalogo.forEach((item) => {
+      const code = item.codigo;
+      const slots = getFotoSlots(item);
+      const slotsByNum = {};
+      slots.forEach((s) => {
+        slotsByNum[s.slot] = s;
+      });
+      const prefix = `${code}::`;
+      const keys = Object.keys(cantidadesVariantes)
+        .filter((k) => k.indexOf(prefix) === 0 && (Number(cantidadesVariantes[k]) || 0) > 0)
+        .map((k) => ({
+          key: k,
+          slot: Math.max(0, Math.floor(Number(k.slice(prefix.length)) || 0)),
+          qty: Number(cantidadesVariantes[k]) || 0,
+        }))
+        .sort((a, b) => a.slot - b.slot);
+
+      keys.forEach((entry) => {
+        const slotInfo = slotsByNum[entry.slot] || slots[0] || null;
+        const modelo = entry.slot > 0 ? `${code}-${entry.slot}` : '';
+        const fotoUrl = slotInfo ? slotInfo.url : getItemThumbUrl(item);
+        lista.push({
+          item: item,
+          codigo: code,
+          slot: entry.slot,
+          modelo: modelo,
+          fotoUrl: fotoUrl,
+          cantidad: entry.qty,
+        });
+      });
+    });
+    return lista;
+  }
+
   function setLoading(activo) {
     const overlay = document.getElementById('loadingOverlay');
     const btnM = document.getElementById('submitBtn');
@@ -359,6 +473,7 @@
   }
 
   function calcularTotales() {
+    syncCantidadesDesdeVariantes();
     let totalConDescuento = 0;
     let totalSinDescuento = 0;
 
@@ -380,6 +495,7 @@
     const itemsConDemora = [];
     let tieneDemora = false;
     let tieneProductosConDescuento = false;
+    const variantesActivas = getVariantesActivas();
 
     catalogo.forEach((item) => {
       if (item.aplicaDescuento) tieneProductosConDescuento = true;
@@ -401,7 +517,6 @@
       else if (tamano === 'GG') cantGG += c;
       else {
         montoAdicional += sub;
-        adicionalesLista.push(`${c}x ${nombreCompleto}`);
       }
 
       const sinStockInmediato = item.stock === null || item.stock === undefined || c > Number(item.stock);
@@ -412,6 +527,15 @@
             ? `${nombreCompleto} (pedís ${c} u., hay ${Number(item.stock)} en stock)`
             : `${nombreCompleto} (a pedido)`
         );
+      }
+    });
+
+    variantesActivas.forEach((v) => {
+      const tamano = clasificarTamanoEstandar(v.codigo, v.item);
+      if (!tamano) {
+        const nombreCompleto = formatearNombreCompletoProducto(v.codigo, v.item);
+        const modTag = v.slot > 0 ? ` [${v.modelo} · Foto ${v.slot}]` : '';
+        adicionalesLista.push(`${v.cantidad}x ${nombreCompleto}${modTag}`);
       }
     });
 
@@ -463,6 +587,28 @@
     });
   }
 
+  function renderQuickSwitchChips(items, activeCode) {
+    return items.map((it) => {
+      const c = it.codigo;
+      const cEsc = escapeHtml(c);
+      const slots = getFotoSlots(it);
+      const thumb = escapeHtml(slots.length ? slots[0].url : getFallbackImg(c));
+      const fallback = escapeHtml(getFallbackImg(c));
+      const isSelected = c === activeCode;
+      const qty = Number(cantidades[c]) || 0;
+      const label = it.etiqueta || it.producto;
+
+      return `
+        <button type="button" class="size-quick-chip js-select-size${isSelected ? ' is-active' : ''}"
+          data-select-code="${cEsc}" aria-pressed="${isSelected ? 'true' : 'false'}">
+          <img src="${thumb}" data-fallback="${fallback}" alt="${escapeHtml(it.producto)}" class="size-quick-thumb">
+          <span>${escapeHtml(label)}</span>
+          ${qty > 0 ? `<span class="size-quick-qty">${qty}</span>` : ''}
+        </button>
+      `;
+    }).join('');
+  }
+
   function renderCatalogo() {
     const container = document.getElementById('catalogoDinamico');
     const filtersBar = document.getElementById('catalogFilters');
@@ -480,106 +626,122 @@
 
     if (filtersBar) filtersBar.hidden = false;
     const items = ordenarCatalogo(disponibles);
-
-    // Nombre de sección único (tomar la primera categoría no vacía, o genérico)
+    if (!selectedProductCode || !items.some((it) => it.codigo === selectedProductCode)) {
+      selectedProductCode = items[0].codigo;
+    }
+    const activeItem = items.find((it) => it.codigo === selectedProductCode) || items[0];
+    const activeCode = activeItem.codigo;
+    const activeCodeEsc = escapeHtml(activeCode);
     const nombreSeccion = items[0].categoria || 'Catálogo';
 
-    const cardsHtml = items.map((item) => {
+    const sizeCardsHtml = items.map((item) => {
       const code = item.codigo;
       const codeEsc = escapeHtml(code);
+      const isSelected = code === activeCode;
+      const slots = getFotoSlots(item);
+      const thumbSrc = escapeHtml(slots.length ? slots[0].url : getFallbackImg(code));
+      const fallbackSrc = escapeHtml(getFallbackImg(code));
       const etqHtml = item.etiqueta
         ? `<span class="product-size-legend">${escapeHtml(item.etiqueta)}</span>`
         : '';
-      const fallbackSrc = escapeHtml(getFallbackImg(code));
-
-      // Construir array de fotos (fotoUrls del servidor o solo fotoUrl)
-      const fotos = Array.isArray(item.fotoUrls) && item.fotoUrls.length
-        ? item.fotoUrls
-        : [String(item.fotoUrl || '').trim()];
-
-      // Filtrar y optimizar URLs válidas
-      const fotosValidas = fotos
-        .map((f) => String(f || '').trim())
-        .filter((f) => f && (/^(https?:|img\/|assets\/)/i).test(f))
-        .map((f) => optimizarUrlFoto(f));
-
-      const primarySrc = escapeHtml(fotosValidas.length ? fotosValidas[0] : `assets/img/mascotas/${imgSlug(code)}.jpg`);
-
-      // Carrusel: si hay más de 1 foto, renderizar slides, flechas y puntos (sin style= inline)
-      let imgHtml;
-      if (fotosValidas.length > 1) {
-        const slides = fotosValidas.map((src, idx) => `
-          <img src="${escapeHtml(src)}"
-            data-fallback="${fallbackSrc}"
-            alt="${escapeHtml(item.producto)} foto ${idx + 1}"
-            class="product-thumb carousel-slide js-lightbox-img${idx === 0 ? ' is-active' : ''}">
-        `).join('');
-
-        const dots = fotosValidas.map((_, idx) => `
-          <button type="button" class="carousel-dot${idx === 0 ? ' is-active' : ''}"
-            data-idx="${idx}" aria-label="Foto ${idx + 1}"></button>
-        `).join('');
-
-        imgHtml = `
-          <div class="carousel-wrapper js-carousel" data-code="${codeEsc}">
-            ${slides}
-            <button type="button" class="carousel-nav carousel-prev" data-dir="-1" aria-label="Foto anterior">‹</button>
-            <button type="button" class="carousel-nav carousel-next" data-dir="1" aria-label="Foto siguiente">›</button>
-            <div class="carousel-dots">${dots}</div>
-          </div>
-        `;
-      } else {
-        imgHtml = `
-          <img id="img-${codeEsc}"
-            src="${primarySrc}"
-            data-fallback="${fallbackSrc}"
-            alt="${escapeHtml(item.producto)} (imagen ilustrativa)"
-            class="product-thumb js-lightbox-img">
-        `;
-      }
+      const qtyTotal = Number(cantidades[code]) || 0;
 
       return `
-        <article id="card-${codeEsc}" class="product-card" data-code="${codeEsc}">
-          <div class="product-img-wrapper">
-            ${imgHtml}
+        <article id="card-${codeEsc}" class="size-selector-card js-select-size${isSelected ? ' is-selected' : ''}${qtyTotal > 0 ? ' has-cart-qty' : ''}"
+          data-select-code="${codeEsc}" role="button" tabindex="0" aria-pressed="${isSelected ? 'true' : 'false'}">
+          <div class="size-card-img-wrap">
+            <img src="${thumbSrc}" data-fallback="${fallbackSrc}" alt="${escapeHtml(item.producto)}" class="size-card-thumb">
             <span id="stock-${codeEsc}" class="badge-weight" hidden></span>
+            <span id="sizeCartBadge-${codeEsc}" class="size-card-cart-badge"${qtyTotal > 0 ? '' : ' hidden'}>${qtyTotal} en carrito</span>
           </div>
-          <div class="product-content">
+          <div class="size-card-body">
             ${etqHtml}
-            <h3 class="product-title">${escapeHtml(item.producto)}</h3>
-            <p class="product-desc">${escapeHtml(item.descripcion || '')}</p>
-            <p class="img-footnote">* Foto y tono ilustrativos según stock.</p>
-            <div class="product-pricing">
-              <div class="price-group">
-                <span id="price-${codeEsc}" class="price-value">${formatARS(item.base)}</span>
-                <span id="oldPrice-${codeEsc}" class="price-old" hidden>${formatARS(item.base)}</span>
-              </div>
+            <h3 class="size-card-title">${escapeHtml(item.producto)}</h3>
+            <div class="size-card-pricing">
+              <span id="price-${codeEsc}" class="price-value">${formatARS(item.base)}</span>
+              <span id="oldPrice-${codeEsc}" class="price-old" hidden>${formatARS(item.base)}</span>
             </div>
-            <div class="qty-controls">
-              <button type="button" class="qty-btn js-qty-item"
-                data-code="${codeEsc}" data-delta="-1"
-                aria-label="Restar ${escapeHtml(item.producto)}">−</button>
-              <span id="val-${codeEsc}" class="qty-val">0</span>
-              <button type="button" class="qty-btn js-qty-item"
-                data-code="${codeEsc}" data-delta="1"
-                aria-label="Sumar ${escapeHtml(item.producto)}">+</button>
+            <div class="size-card-footer">
+              <span class="size-card-models-pill">🎨 ${slots.length} ${slots.length === 1 ? 'modelo' : 'modelos'}</span>
+              <span class="size-card-cta">${isSelected ? 'Viendo modelos ▾' : 'Ver modelos →'}</span>
             </div>
           </div>
         </article>
       `;
     }).join('');
 
+    const activeSlots = getFotoSlots(activeItem);
+    const activeFallback = escapeHtml(getFallbackImg(activeCode));
+    const modelCardsHtml = activeSlots.map((slotObj) => {
+      const slotNum = slotObj.slot;
+      const qtyVar = getCantidadVariante(activeCode, slotNum);
+      return `
+        <article class="model-card${qtyVar > 0 ? ' product-has-qty' : ''}" data-code="${activeCodeEsc}" data-slot="${slotNum}">
+          <div class="model-img-wrap">
+            <img src="${escapeHtml(slotObj.url)}"
+              data-fallback="${activeFallback}"
+              data-code="${activeCodeEsc}"
+              data-slot="${slotNum}"
+              alt="${escapeHtml(activeItem.producto)} — Modelo ${escapeHtml(slotObj.id)} (Foto ${slotNum})"
+              class="model-thumb js-lightbox-img">
+            <span class="model-code-badge">${escapeHtml(slotObj.id)} · Foto ${slotNum}</span>
+          </div>
+          <div class="model-card-body">
+            <div class="model-card-meta">
+              <span class="model-card-label">Modelo <strong>${escapeHtml(slotObj.id)}</strong></span>
+              <div class="price-group">
+                <span class="price-value js-model-price" data-code="${activeCodeEsc}">${formatARS(activeItem.base)}</span>
+                <span class="price-old js-model-old-price" data-code="${activeCodeEsc}" hidden>${formatARS(activeItem.base)}</span>
+              </div>
+            </div>
+            <div class="qty-controls model-qty-controls">
+              <button type="button" class="qty-btn js-qty-variant"
+                data-code="${activeCodeEsc}" data-slot="${slotNum}" data-delta="-1"
+                aria-label="Restar Modelo ${escapeHtml(slotObj.id)}">−</button>
+              <span id="val-var-${activeCodeEsc}-${slotNum}" class="qty-val">${qtyVar}</span>
+              <button type="button" class="qty-btn js-qty-variant"
+                data-code="${activeCodeEsc}" data-slot="${slotNum}" data-delta="1"
+                aria-label="Sumar Modelo ${escapeHtml(slotObj.id)}">+</button>
+            </div>
+          </div>
+        </article>
+      `;
+    }).join('');
+
+    const quickChipsHtml = renderQuickSwitchChips(items, activeCode);
+
     container.innerHTML = `
       <section class="catalog-category-block">
         <div class="section-title">
           <h2><i data-lucide="grid" class="icon-rose"></i> ${escapeHtml(nombreSeccion)}</h2>
-          <span>Tocá cualquier foto para ampliarla</span>
+          <span>1. Elegí el tamaño · 2. Sumá tus modelos favoritos abajo</span>
         </div>
-        <div class="products-grid">${cardsHtml}</div>
+        <div id="sizeSelectorGrid" class="size-selector-grid">${sizeCardsHtml}</div>
+      </section>
+
+      <section id="selectedModelsPanel" class="models-panel" aria-live="polite">
+        <div class="models-panel-head">
+          <div class="models-panel-title-wrap">
+            <div class="models-panel-title-row">
+              <h3>Modelos disponibles: ${escapeHtml(activeItem.producto)}</h3>
+              <span id="panelStock-${activeCodeEsc}" class="badge-weight models-panel-stock" hidden></span>
+            </div>
+            ${activeItem.descripcion ? `<p class="models-panel-desc">${escapeHtml(activeItem.descripcion)}</p>` : ''}
+            <p class="img-footnote">* Tocá una foto para verla en grande o sumá unidades directo con <strong>+</strong>. Cada modelo se identifica con su código (ej. ${escapeHtml(activeCode)}-1, ${escapeHtml(activeCode)}-2).</p>
+          </div>
+          <div class="size-quick-wrap">
+            <span class="size-quick-label">Ver otros tamaños con fotos:</span>
+            <div class="size-quick-bar">${quickChipsHtml}</div>
+          </div>
+        </div>
+        <div class="models-grid">${modelCardsHtml}</div>
+        <div class="models-panel-bottom-nav">
+          <span class="size-quick-label">Seguí viendo otros tamaños:</span>
+          <div class="size-quick-bar">${quickChipsHtml}</div>
+        </div>
       </section>
     `;
 
-    // Fallback de imagen para slides individuales
     container.querySelectorAll('img[data-fallback]').forEach((imgEl) => {
       imgEl.addEventListener('error', function onImgErr() {
         const fb = imgEl.getAttribute('data-fallback');
@@ -587,34 +749,20 @@
       }, { once: true });
     });
 
-    // Lógica de carrusel: click en puntos o flechas (sin abrir lightbox ni usar style inline)
-    container.querySelectorAll('.js-carousel').forEach((carousel) => {
-      carousel.addEventListener('click', (e) => {
-        const dot = e.target.closest('.carousel-dot');
-        const nav = e.target.closest('.carousel-nav');
-        if (!dot && !nav) return;
-        e.stopPropagation();
-
-        const slides = Array.from(carousel.querySelectorAll('.carousel-slide'));
-        const dots = Array.from(carousel.querySelectorAll('.carousel-dot'));
-        if (!slides.length) return;
-
-        let idx = slides.findIndex((s) => s.classList.contains('is-active'));
-        if (idx < 0) idx = 0;
-
-        if (dot) {
-          idx = Number(dot.getAttribute('data-idx')) || 0;
-        } else if (nav) {
-          const dir = Number(nav.getAttribute('data-dir')) || 0;
-          idx = (idx + dir + slides.length) % slides.length;
-        }
-
-        slides.forEach((s, i) => s.classList.toggle('is-active', i === idx));
-        dots.forEach((d, i) => d.classList.toggle('is-active', i === idx));
-      });
-    });
-
     refreshIcons();
+  }
+
+  function seleccionarTamano(code, shouldScroll) {
+    if (!code || !catalogoByCode[code]) return;
+    selectedProductCode = code;
+    renderCatalogo();
+    actualizarUI();
+    if (shouldScroll) {
+      const panel = document.getElementById('selectedModelsPanel');
+      if (panel && typeof panel.scrollIntoView === 'function') {
+        panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    }
   }
 
   function calcularPackUnidades(pack) {
@@ -773,37 +921,39 @@
   function actualizarStockCard(item) {
     const code = item.codigo;
     const stockEl = document.getElementById('stock-' + code);
+    const panelStockEl = document.getElementById('panelStock-' + code);
     const cardEl = document.getElementById('card-' + code);
     const s = item.stock;
     const activo = item.activo !== false;
     const qty = Number(cantidades[code]) || 0;
     const dias = Math.max(7, Number(configTienda.demoraDiasHabiles) || 7);
 
-    if (stockEl) {
-      stockEl.classList.remove('is-low', 'is-out', 'is-stock-ok', 'is-delay');
+    const targets = [stockEl, panelStockEl].filter(Boolean);
+    targets.forEach((el) => {
+      el.classList.remove('is-low', 'is-out', 'is-stock-ok', 'is-delay');
       if (!activo) {
-        stockEl.textContent = 'No disponible';
-        stockEl.classList.add('is-out');
-        stockEl.hidden = false;
+        el.textContent = 'No disponible';
+        el.classList.add('is-out');
+        el.hidden = false;
       } else if (s !== null && s !== undefined && Number(s) > 0) {
         const stockNum = Number(s);
         if (qty > stockNum) {
-          stockEl.textContent = `⏳ Supera stock (${stockNum} disp.) · Demora ${dias} días hábiles`;
-          stockEl.classList.add('is-delay');
+          el.textContent = `⏳ Supera stock (${stockNum} disp.) · Demora ${dias} días hábiles`;
+          el.classList.add('is-delay');
         } else if (stockNum <= 5) {
-          stockEl.textContent = `✅ En stock (${stockNum} disp.) · Sin demora`;
-          stockEl.classList.add('is-stock-ok');
+          el.textContent = `✅ En stock (${stockNum} disp.) · Sin demora`;
+          el.classList.add('is-stock-ok');
         } else {
-          stockEl.textContent = '✅ En stock · Sin demora';
-          stockEl.classList.add('is-stock-ok');
+          el.textContent = '✅ En stock · Sin demora';
+          el.classList.add('is-stock-ok');
         }
-        stockEl.hidden = false;
+        el.hidden = false;
       } else {
-        stockEl.textContent = `⏳ A pedido · Demora ${dias} días hábiles`;
-        stockEl.classList.add('is-delay');
-        stockEl.hidden = false;
+        el.textContent = `⏳ A pedido · Demora ${dias} días hábiles`;
+        el.classList.add('is-delay');
+        el.hidden = false;
       }
-    }
+    });
     if (cardEl) {
       cardEl.classList.toggle('is-out-of-stock', !activo);
     }
@@ -859,12 +1009,20 @@
       const c = Number(cantidades[k]) || 0;
       const valEl = document.getElementById('val-' + k);
       const cardEl = document.getElementById('card-' + k);
+      const sizeBadgeEl = document.getElementById('sizeCartBadge-' + k);
       const priceEl = document.getElementById('price-' + k);
       const oldEl = document.getElementById('oldPrice-' + k);
 
       const unitPrice = precioTramoItem(item, tier);
       if (valEl) valEl.textContent = String(c);
-      if (cardEl) cardEl.classList.toggle('product-has-qty', c > 0);
+      if (cardEl) {
+        cardEl.classList.toggle('product-has-qty', c > 0);
+        cardEl.classList.toggle('has-cart-qty', c > 0);
+      }
+      if (sizeBadgeEl) {
+        sizeBadgeEl.textContent = `${c} en carrito`;
+        sizeBadgeEl.hidden = c <= 0;
+      }
       if (priceEl) priceEl.textContent = formatARS(unitPrice);
       if (oldEl) {
         oldEl.textContent = formatARS(item.base);
@@ -877,6 +1035,53 @@
       const plusBtn = document.querySelector(`.js-qty-item[data-code="${CSS.escape(k)}"][data-delta="1"]`);
       if (minusBtn) minusBtn.disabled = c <= 0;
       if (plusBtn) plusBtn.disabled = c >= maxK || topeAlcanzado;
+    });
+
+    // Actualizar chips rápidos con la cantidad en carrito de cada tamaño
+    document.querySelectorAll('.size-quick-chip[data-select-code]').forEach((chip) => {
+      const code = chip.getAttribute('data-select-code');
+      const qty = Number(cantidades[code]) || 0;
+      let qBadge = chip.querySelector('.size-quick-qty');
+      if (qty > 0) {
+        if (!qBadge) {
+          qBadge = document.createElement('span');
+          qBadge.className = 'size-quick-qty';
+          chip.appendChild(qBadge);
+        }
+        qBadge.textContent = String(qty);
+      } else if (qBadge) {
+        qBadge.remove();
+      }
+    });
+
+    // Actualizar tarjetas de modelos del panel desplegado
+    document.querySelectorAll('.model-card[data-code][data-slot]').forEach((mCard) => {
+      const code = mCard.getAttribute('data-code');
+      const slot = Number(mCard.getAttribute('data-slot')) || 0;
+      const item = catalogoByCode[code];
+      if (!item) return;
+
+      const qtyVar = getCantidadVariante(code, slot);
+      const totalCode = Number(cantidades[code]) || 0;
+      const maxK = maxPermitidoPara(code);
+      const unitPrice = precioTramoItem(item, tier);
+
+      mCard.classList.toggle('product-has-qty', qtyVar > 0);
+      const valVarEl = document.getElementById(`val-var-${code}-${slot}`);
+      if (valVarEl) valVarEl.textContent = String(qtyVar);
+
+      const pEl = mCard.querySelector('.js-model-price');
+      if (pEl) pEl.textContent = formatARS(unitPrice);
+      const oEl = mCard.querySelector('.js-model-old-price');
+      if (oEl) {
+        oEl.textContent = formatARS(item.base);
+        oEl.hidden = !item.aplicaDescuento || tier.pct === 0;
+      }
+
+      const mBtn = mCard.querySelector('.js-qty-variant[data-delta="-1"]');
+      const pBtn = mCard.querySelector('.js-qty-variant[data-delta="1"]');
+      if (mBtn) mBtn.disabled = qtyVar <= 0;
+      if (pBtn) pBtn.disabled = totalCode >= maxK || topeAlcanzado;
     });
 
     const cartBar = document.getElementById('cartBar');
@@ -1068,39 +1273,47 @@
 
     if (!itemsBox) return;
     const topeAlcanzado = info.totalItems >= LIMITES.MAX_TOTAL_ORDER;
-    const activos = catalogo.filter((item) => (Number(cantidades[item.codigo]) || 0) > 0);
+    const activos = getVariantesActivas();
 
     if (!activos.length) {
-      itemsBox.innerHTML = '<div class="sidebar-empty">Todavía no agregaste productos. Elegí del catálogo o girá la ruleta sorpresa para armar tu pedido.</div>';
+      itemsBox.innerHTML = '<div class="sidebar-empty">Todavía no agregaste productos. Elegí un tamaño del catálogo y sumá tus modelos favoritos con <strong>+</strong>.</div>';
       return;
     }
 
     itemsBox.innerHTML = activos
-      .map((item) => {
-        const codeEsc = escapeHtml(item.codigo);
-        const qty = Number(cantidades[item.codigo]) || 0;
-        const maxK = maxPermitidoPara(item.codigo);
+      .map((v) => {
+        const item = v.item;
+        const codeEsc = escapeHtml(v.codigo);
+        const qty = v.cantidad;
+        const totalCode = Number(cantidades[v.codigo]) || 0;
+        const maxK = maxPermitidoPara(v.codigo);
         const unit = precioTramoItem(item, info.tier);
         const sub = qty * unit;
-        const thumb = escapeHtml(getItemThumbUrl(item));
-        const fallback = escapeHtml(getFallbackImg(item.codigo));
+        const thumb = escapeHtml(v.fotoUrl);
+        const fallback = escapeHtml(getFallbackImg(v.codigo));
+        const modelTag = v.slot > 0
+          ? `<span class="sidebar-item-model-tag">Modelo ${escapeHtml(v.modelo)} · Foto ${v.slot}</span>`
+          : `<span class="sidebar-item-model-tag">Surtido / A elección</span>`;
 
         return `
           <div class="sidebar-item">
-            <img src="${thumb}" data-fallback="${fallback}" alt="${escapeHtml(item.producto)}" class="sidebar-item-thumb">
+            <img src="${thumb}" data-fallback="${fallback}" alt="${escapeHtml(item.producto)}${v.modelo ? ` (${escapeHtml(v.modelo)})` : ''}" class="sidebar-item-thumb">
             <div class="sidebar-item-body">
               <div class="sidebar-item-top">
-                <span class="sidebar-item-title">${escapeHtml(item.producto)}</span>
+                <div>
+                  <span class="sidebar-item-title">${escapeHtml(item.producto)}</span>
+                  ${modelTag}
+                </div>
                 <button type="button" class="sidebar-item-remove js-sidebar-remove"
-                  data-code="${codeEsc}" aria-label="Quitar ${escapeHtml(item.producto)}">×</button>
+                  data-code="${codeEsc}" data-slot="${v.slot}" aria-label="Quitar ${escapeHtml(item.producto)}">×</button>
               </div>
               <div class="sidebar-item-bottom">
                 <div class="sidebar-item-qty">
                   <button type="button" class="sidebar-qty-btn js-sidebar-qty"
-                    data-code="${codeEsc}" data-delta="-1" aria-label="Restar ${escapeHtml(item.producto)}">−</button>
+                    data-code="${codeEsc}" data-slot="${v.slot}" data-delta="-1" aria-label="Restar ${escapeHtml(item.producto)}">−</button>
                   <span class="sidebar-item-count">${qty}</span>
                   <button type="button" class="sidebar-qty-btn js-sidebar-qty"
-                    data-code="${codeEsc}" data-delta="1" ${qty >= maxK || topeAlcanzado ? 'disabled' : ''}
+                    data-code="${codeEsc}" data-slot="${v.slot}" data-delta="1" ${totalCode >= maxK || topeAlcanzado ? 'disabled' : ''}
                     aria-label="Sumar ${escapeHtml(item.producto)}">+</button>
                 </div>
                 <div class="sidebar-item-price">
@@ -1122,29 +1335,51 @@
     });
   }
 
-  function ajustarCantidadProducto(code, delta) {
+  function ajustarCantidadVariante(code, slot, delta) {
     if (!code || !catalogoByCode[code]) return;
     limpiarErrorFormulario();
-    const actual = Number(cantidades[code]) || 0;
+    const slotNum = Math.max(0, Math.floor(Number(slot) || 0));
+    const vKey = variantKey(code, slotNum);
+    const actualVar = Number(cantidadesVariantes[vKey]) || 0;
+    const totalActualCode = Number(cantidades[code]) || 0;
     const infoActual = calcularTotales();
+
     if (delta > 0) {
       if (infoActual.totalItems >= LIMITES.MAX_TOTAL_ORDER) {
         showPackToast(`Máximo ${LIMITES.MAX_TOTAL_ORDER} u. por pedido web.`);
         return;
       }
       const maxK = maxPermitidoPara(code);
-      if (actual >= maxK) {
-        showPackToast(maxK === 0 ? 'Sin stock disponible.' : `Máximo disponible: ${maxK} u.`);
+      if (totalActualCode >= maxK) {
+        showPackToast(maxK === 0 ? 'Producto no disponible.' : `Máximo por producto: ${maxK} u.`);
         return;
       }
     }
+
     packSeleccionado = '';
-    cantidades[code] = Math.max(0, Math.min(maxPermitidoPara(code), actual + delta));
+    const maxDeltaPos = Math.max(0, maxPermitidoPara(code) - totalActualCode);
+    const nextVar = delta > 0
+      ? actualVar + Math.min(delta, maxDeltaPos)
+      : Math.max(0, actualVar + delta);
+
+    if (nextVar > 0) {
+      cantidadesVariantes[vKey] = nextVar;
+    } else {
+      delete cantidadesVariantes[vKey];
+    }
+    syncCantidadesDesdeVariantes();
     actualizarUI();
 
     if (delta > 0 && infoActual.totalItems === 0 && window.innerWidth >= 1100 && !sidebarDismissedByUser) {
       openCartSidebar();
     }
+  }
+
+  function ajustarCantidadProducto(code, delta) {
+    const item = catalogoByCode[code];
+    const slots = getFotoSlots(item);
+    const firstSlot = slots.length ? slots[0].slot : 0;
+    ajustarCantidadVariante(code, firstSlot, delta);
   }
 
   function renderModalSummary() {
@@ -1153,13 +1388,12 @@
 
     const info = calcularTotales();
     const lines = [];
-    catalogo.forEach((item) => {
-      const c = Number(cantidades[item.codigo]) || 0;
-      if (c <= 0) return;
-      const unit = precioTramoItem(item, info.tier);
-      const sub = c * unit;
+    getVariantesActivas().forEach((v) => {
+      const unit = precioTramoItem(v.item, info.tier);
+      const sub = v.cantidad * unit;
+      const modTxt = v.slot > 0 ? ` — Modelo ${escapeHtml(v.modelo)} (Foto ${v.slot})` : '';
       lines.push(
-        `<li class="summary-item-line"><span>${c}x ${escapeHtml(item.producto)}</span><strong>${formatARS(sub)}</strong></li>`
+        `<li class="summary-item-line"><span>${v.cantidad}x ${escapeHtml(v.item.producto)}${modTxt}</span><strong>${formatARS(sub)}</strong></li>`
       );
     });
 
@@ -1236,12 +1470,16 @@
       const sumaReal = Math.min(req, dispItem, cupoGlobal);
       if (sumaReal < req) limitado = true;
       if (sumaReal > 0) {
-        cantidades[code] = prev + sumaReal;
+        const slots = getFotoSlots(catalogoByCode[code]);
+        const targetSlot = slots.length === 1 ? slots[0].slot : 0;
+        const vKey = variantKey(code, targetSlot);
+        cantidadesVariantes[vKey] = (Number(cantidadesVariantes[vKey]) || 0) + sumaReal;
         totalActual += sumaReal;
         agregadas += sumaReal;
       }
     });
 
+    syncCantidadesDesdeVariantes();
     actualizarUI();
     openCartSidebar();
 
@@ -1299,12 +1537,10 @@
       `• *Modalidad:* ${payload.tipoCombo}`,
     ].filter(Boolean);
 
-    catalogo.forEach((item) => {
-      const c = Number(cantidades[item.codigo]) || 0;
-      if (c > 0) {
-        const nombreCompleto = formatearNombreCompletoProducto(item.codigo, item);
-        lineas.push(`• *${nombreCompleto}:* ${c} u.`);
-      }
+    getVariantesActivas().forEach((v) => {
+      const nombreCompleto = formatearNombreCompletoProducto(v.codigo, v.item);
+      const modTxt = v.slot > 0 ? ` — Modelo ${v.modelo} (Foto ${v.slot})` : '';
+      lineas.push(`• *${nombreCompleto}${modTxt}:* ${v.cantidad} u.`);
     });
 
     if (payload.notaUsuario) {
@@ -1492,6 +1728,7 @@
       if (!img) return;
 
       const carousel = img.closest('.js-carousel');
+      const modelsGrid = img.closest('.models-grid');
       const communityGrid = img.closest('#comunidadGaleria');
 
       if (carousel) {
@@ -1504,6 +1741,14 @@
         const activeIdx = slidesEl.findIndex((s) => s.classList.contains('is-active'));
         lbIndex = clickedIdx >= 0 ? clickedIdx : (activeIdx >= 0 ? activeIdx : 0);
         lbSourceCarousel = carousel;
+      } else if (modelsGrid) {
+        const imgsEl = Array.from(modelsGrid.querySelectorAll('.js-lightbox-img'));
+        lbSlides = imgsEl.map((s) => ({
+          src: s.getAttribute('src') || '',
+          alt: s.getAttribute('alt') || '',
+        }));
+        lbIndex = Math.max(0, imgsEl.indexOf(img));
+        lbSourceCarousel = null;
       } else if (communityGrid) {
         const imgsEl = Array.from(communityGrid.querySelectorAll('.js-lightbox-img'));
         lbSlides = imgsEl.map((s) => ({
@@ -2056,11 +2301,34 @@
     const catContainer = document.getElementById('catalogoDinamico');
     if (catContainer) {
       catContainer.addEventListener('click', (e) => {
+        const varBtn = e.target.closest('.js-qty-variant');
+        if (varBtn) {
+          const code = varBtn.getAttribute('data-code');
+          const slot = Number(varBtn.getAttribute('data-slot') || 0);
+          const delta = Number(varBtn.getAttribute('data-delta') || 0);
+          ajustarCantidadVariante(code, slot, delta);
+          return;
+        }
         const btn = e.target.closest('.js-qty-item');
-        if (!btn) return;
-        const code = btn.getAttribute('data-code');
-        const delta = Number(btn.getAttribute('data-delta') || 0);
-        ajustarCantidadProducto(code, delta);
+        if (btn) {
+          const code = btn.getAttribute('data-code');
+          const delta = Number(btn.getAttribute('data-delta') || 0);
+          ajustarCantidadProducto(code, delta);
+          return;
+        }
+        const selBtn = e.target.closest('.js-select-size');
+        if (selBtn) {
+          const code = selBtn.getAttribute('data-select-code');
+          if (code) seleccionarTamano(code, true);
+        }
+      });
+      catContainer.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        const selCard = e.target.closest('.size-selector-card.js-select-size');
+        if (!selCard) return;
+        e.preventDefault();
+        const code = selCard.getAttribute('data-select-code');
+        if (code) seleccionarTamano(code, true);
       });
     }
 
@@ -2080,9 +2348,7 @@
     if (clearCartBtn) {
       clearCartBtn.addEventListener('click', () => {
         packSeleccionado = '';
-        Object.keys(cantidades).forEach((k) => {
-          cantidades[k] = 0;
-        });
+        limpiarCarritoState();
         actualizarUI();
       });
     }
@@ -2100,8 +2366,9 @@
       sidebarItemsList.addEventListener('click', (e) => {
         const qtyBtn = e.target.closest('.js-sidebar-qty');
         if (qtyBtn) {
-          ajustarCantidadProducto(
+          ajustarCantidadVariante(
             qtyBtn.getAttribute('data-code'),
+            Number(qtyBtn.getAttribute('data-slot') || 0),
             Number(qtyBtn.getAttribute('data-delta') || 0)
           );
           return;
@@ -2109,9 +2376,11 @@
         const remBtn = e.target.closest('.js-sidebar-remove');
         if (remBtn) {
           const cod = remBtn.getAttribute('data-code');
+          const slot = Number(remBtn.getAttribute('data-slot') || 0);
           if (!cod || !catalogoByCode[cod]) return;
           packSeleccionado = '';
-          cantidades[cod] = 0;
+          delete cantidadesVariantes[variantKey(cod, slot)];
+          syncCantidadesDesdeVariantes();
           actualizarUI();
         }
       });
@@ -2235,9 +2504,7 @@
     if (newOrderBtn) {
       newOrderBtn.addEventListener('click', () => {
         packSeleccionado = '';
-        Object.keys(cantidades).forEach((k) => {
-          cantidades[k] = 0;
-        });
+        limpiarCarritoState();
         const form = document.getElementById('orderForm');
         const successEl = document.getElementById('successScreen');
         if (form) {
@@ -2309,19 +2576,16 @@
           // Sin localStorage
         }
 
-        const itemsPedidos = [];
-        catalogo.forEach((item) => {
-          const c = Number(cantidades[item.codigo]) || 0;
-          if (c > 0) {
-            itemsPedidos.push({
-              codigo: item.codigo,
-              producto: item.producto,
-              etiqueta: item.etiqueta || '',
-              categoria: item.categoria || '',
-              cantidad: c,
-            });
-          }
-        });
+        const itemsPedidos = getVariantesActivas().map((v) => ({
+          codigo: v.codigo,
+          modelo: v.modelo,
+          fotoSlot: v.slot,
+          fotoUrl: v.fotoUrl,
+          producto: v.item.producto,
+          etiqueta: v.item.etiqueta || '',
+          categoria: v.item.categoria || '',
+          cantidad: v.cantidad,
+        }));
 
         const otroTxt = (document.getElementById('otrosProductos')?.value || '').trim();
         const adicionalesPartes = info.adicionalesLista ? info.adicionalesLista.slice() : [];
@@ -2375,9 +2639,7 @@
           // Vaciar el carrito automáticamente apenas se registra el pedido para evitar envíos repetidos
           packSeleccionado = '';
           lastCelebratedTierPct = 0;
-          Object.keys(cantidades).forEach((k) => {
-            cantidades[k] = 0;
-          });
+          limpiarCarritoState();
           orderForm.reset();
           closeCartSidebar(false);
           actualizarUI();
@@ -2489,9 +2751,33 @@
     catalogoByCode = {};
     catalogo.forEach((item) => {
       catalogoByCode[item.codigo] = item;
-      const actual = Number(cantidades[item.codigo]) || 0;
-      cantidades[item.codigo] = Math.min(actual, maxPermitidoPara(item.codigo));
     });
+    Object.keys(cantidadesVariantes).forEach((vKey) => {
+      const sepIdx = vKey.lastIndexOf('::');
+      const cod = sepIdx !== -1 ? vKey.slice(0, sepIdx) : vKey;
+      const item = catalogoByCode[cod];
+      if (!item || item.activo === false) {
+        delete cantidadesVariantes[vKey];
+      }
+    });
+    syncCantidadesDesdeVariantes();
+    catalogo.forEach((item) => {
+      const total = Number(cantidades[item.codigo]) || 0;
+      const maxK = maxPermitidoPara(item.codigo);
+      if (total > maxK) {
+        const prefix = `${item.codigo}::`;
+        let rem = total - maxK;
+        Object.keys(cantidadesVariantes).forEach((vKey) => {
+          if (rem <= 0 || vKey.indexOf(prefix) !== 0) return;
+          const q = Number(cantidadesVariantes[vKey]) || 0;
+          const take = Math.min(q, rem);
+          if (q - take > 0) cantidadesVariantes[vKey] = q - take;
+          else delete cantidadesVariantes[vKey];
+          rem -= take;
+        });
+      }
+    });
+    syncCantidadesDesdeVariantes();
     if (Array.isArray(nuevosPacks)) {
       packs = nuevosPacks;
     }

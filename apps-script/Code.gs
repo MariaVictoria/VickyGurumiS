@@ -420,8 +420,13 @@ function enviarEmailsPedido_(registro, detalleItems, configTienda) {
       ? configTienda.mensajeDemora
       : 'Cuentan desde la imputación del pago. Si tu pedido está listo antes, ¡te avisamos!';
     const datosPago = construirDatosPagoPublicos_(configTienda);
+    const etiquetaItem = function (it) {
+      const base = it.nombreCompleto || it.nombre || it.codigo;
+      if (!it.modelo) return base;
+      return base + ' — Modelo ' + it.modelo + (it.fotoSlot ? (' (Foto ' + it.fotoSlot + ')') : '');
+    };
     const lineasProd = (detalleItems || []).map(function (it) {
-      return '• ' + it.cantidad + 'x ' + (it.nombreCompleto || it.nombre) + ': $' + Math.round(it.subtotal).toLocaleString('es-AR');
+      return '• ' + it.cantidad + 'x ' + etiquetaItem(it) + ': $' + Math.round(it.subtotal).toLocaleString('es-AR');
     });
     const sinDemora = registro.tieneDemora === false;
     const demoraTxt = sinDemora
@@ -437,7 +442,7 @@ function enviarEmailsPedido_(registro, detalleItems, configTienda) {
       '• *Modalidad:* ' + registro.tipoCombo,
     ].concat(
       (detalleItems || []).map(function (it) {
-        return '• *' + (it.nombreCompleto || it.nombre) + ':* ' + it.cantidad + ' u. ($' + Math.round(it.subtotal).toLocaleString('es-AR') + ')';
+        return '• *' + etiquetaItem(it) + ':* ' + it.cantidad + ' u. ($' + Math.round(it.subtotal).toLocaleString('es-AR') + ')';
       })
     ).concat([
       registro.adicionalesTexto && registro.adicionalesTexto !== 'Ninguno' ? ('• *Notas / Adicionales:* ' + registro.adicionalesTexto) : '',
@@ -506,7 +511,11 @@ function enviarEmailsPedido_(registro, detalleItems, configTienda) {
         .replace(/>/g, '&gt;');
     };
     const itemsHtml = (detalleItems || []).map(function (it) {
-      return '<li><strong>' + it.cantidad + 'x ' + esc(it.nombreCompleto || it.nombre) + '</strong> — $' + Math.round(it.subtotal).toLocaleString('es-AR') + '</li>';
+      const hasUrl = /^https?:\/\//i.test(String(it.fotoUrl || '').trim());
+      const thumbHtml = hasUrl
+        ? '<img src="' + esc(it.fotoUrl) + '" alt="' + esc(etiquetaItem(it)) + '" width="48" height="48" style="width:48px;height:48px;object-fit:cover;border-radius:8px;vertical-align:middle;margin-right:10px;border:1px solid #EADBCE;">'
+        : '';
+      return '<li style="margin-bottom:8px;list-style:none;">' + thumbHtml + '<strong>' + it.cantidad + 'x ' + esc(etiquetaItem(it)) + '</strong> — $' + Math.round(it.subtotal).toLocaleString('es-AR') + '</li>';
     }).join('');
     let pagoHtml = '';
     if (datosPago) {
@@ -594,11 +603,43 @@ function enviarEmailsPedido_(registro, detalleItems, configTienda) {
           : ('• Demora informada al cliente: ' + demora + ' días hábiles (mínimo 7 días hábiles tras impacto del pago).'),
       ].filter(function (l) { return l !== ''; }).join('\n');
 
+      const itemsTiendaHtml = (detalleItems || []).map(function (it) {
+        const rawUrl = String(it.fotoUrl || '').trim();
+        const hasUrl = /^https?:\/\//i.test(rawUrl);
+        const thumbHtml = hasUrl
+          ? '<img src="' + esc(rawUrl) + '" alt="' + esc(etiquetaItem(it)) + '" width="56" height="56" style="width:56px;height:56px;object-fit:cover;border-radius:8px;vertical-align:middle;margin-right:10px;border:1px solid #EADBCE;">'
+          : '';
+        const verFotoLink = hasUrl
+          ? ' · <a href="' + esc(rawUrl) + '" target="_blank" style="color:#D05F74;">Ver foto</a>'
+          : '';
+        return '<li style="margin-bottom:10px;list-style:none;">' + thumbHtml + '<strong>' + it.cantidad + 'x ' + esc(etiquetaItem(it)) + '</strong> — $' + Math.round(it.subtotal).toLocaleString('es-AR') + verFotoLink + '</li>';
+      }).join('');
+      const htmlTienda =
+        '<div style="font-family:Arial,sans-serif;color:#27211E;max-width:600px;line-height:1.5;">' +
+          '<h2 style="color:#D05F74;margin-bottom:6px;">🛒 Nuevo pedido web #' + esc(registro.pedidoId) + '</h2>' +
+          '<div style="background:#FAF7F2;border:1px solid #EADBCE;border-radius:10px;padding:10px 14px;margin:10px 0;">' +
+            '<p style="margin:0 0 4px;"><strong>Cliente:</strong> ' + esc(registro.cliente) + '</p>' +
+            (registro.dni ? '<p style="margin:0 0 4px;"><strong>DNI:</strong> ' + esc(registro.dni) + '</p>' : '') +
+            '<p style="margin:0 0 4px;"><strong>WhatsApp / Tel:</strong> ' + esc(registro.contacto) + (waClientLink ? (' (<a href="' + esc(waClientLink) + '">Abrir WhatsApp</a>)') : '') + '</p>' +
+            '<p style="margin:0 0 4px;"><strong>Email cliente:</strong> ' + esc(registro.email || 'No informado') + '</p>' +
+            '<p style="margin:0 0 4px;"><strong>Modalidad:</strong> ' + esc(registro.tipoCombo) + '</p>' +
+            (registro.modelosTexto ? '<p style="margin:0 0 4px;"><strong>Modelos / Fotos:</strong> ' + esc(registro.modelosTexto) + '</p>' : '') +
+            notasHtml +
+          '</div>' +
+          '<h3 style="margin:12px 0 6px;">Detalle de modelos pedidos:</h3>' +
+          '<ul style="padding-left:0;">' + (itemsTiendaHtml || ('<li>' + esc(registro.tipoCombo) + '</li>')) + '</ul>' +
+          '<p style="font-size:15px;"><strong>TOTAL ESTIMADO:</strong> ' + esc(totalFmt) + '</p>' +
+          '<p style="color:#6B625B;">' + (sinDemora
+            ? '✅ Disponibilidad informada al cliente: <strong>Stock disponible (sin demora de elaboración)</strong>.'
+            : ('⏳ Demora informada al cliente: <strong>' + demora + ' días hábiles</strong> tras impacto del pago.')) + '</p>' +
+        '</div>';
+
       try {
         MailApp.sendEmail({
           to: emailTienda,
           subject: '🛒 Nuevo pedido #' + registro.pedidoId + ' — ' + registro.cliente + ' (' + totalFmt + ')',
           body: textoTienda,
+          htmlBody: htmlTienda,
           replyTo: registro.email || undefined,
         });
         resultado.tiendaEnviado = true;
@@ -779,7 +820,8 @@ function enviarEmailCambioEstadoPedido_(ss, filaNum, nuevoEstado, soloFactura) {
   );
   const resumenLineas = (Array.isArray(logInfo.items) && logInfo.items.length > 0)
     ? logInfo.items.map(function (it) {
-        return '• ' + (it.nombreCompleto || it.nombre || it.codigo) + ': ' + it.cantidad + ' u.';
+        const modTxt = it.modelo ? (' — Modelo ' + it.modelo + (it.fotoSlot ? ' (Foto ' + it.fotoSlot + ')' : '')) : '';
+        return '• ' + (it.nombreCompleto || it.nombre || it.codigo) + modTxt + ': ' + it.cantidad + ' u.';
       }).concat(
         adicionales && adicionales !== 'Ninguno' && adicionales.indexOf('Nota:') !== -1
           ? ['• Notas: ' + adicionales]
@@ -1180,8 +1222,10 @@ function guardarPedido(datos) {
     const MAX_PER_ITEM = 50;
     const MAX_TOTAL_ORDER = 100;
 
-    // Arma mapa de cantidades dinámico (desde datos.items o respaldo legacy cantP..cantPelotaGrande)
+    // Arma mapa de cantidades por código y lista de variantes (modelo/fotoSlot)
     const cantidadesPorCodigo = {};
+    const variantesPedidas = [];
+    const variantesIdx = {};
     if (Array.isArray(datos.items) && datos.items.length > 0) {
       for (let i = 0; i < datos.items.length; i++) {
         const it = datos.items[i];
@@ -1190,6 +1234,22 @@ function guardarPedido(datos) {
         const cant = Math.max(0, Math.floor(Number(it.cantidad) || 0));
         if (cod && cant > 0) {
           cantidadesPorCodigo[cod] = (cantidadesPorCodigo[cod] || 0) + cant;
+          const slot = Math.max(0, Math.floor(Number(it.fotoSlot) || 0));
+          const mod = String(it.modelo || '').trim();
+          const fUrl = String(it.fotoUrl || '').trim();
+          const vKey = cod + '::' + slot;
+          if (variantesIdx[vKey] !== undefined) {
+            variantesPedidas[variantesIdx[vKey]].cantidad += cant;
+          } else {
+            variantesIdx[vKey] = variantesPedidas.length;
+            variantesPedidas.push({
+              codigo: cod,
+              modelo: mod,
+              fotoSlot: slot,
+              fotoUrl: fUrl,
+              cantidad: cant,
+            });
+          }
         }
       }
     } else {
@@ -1204,7 +1264,16 @@ function guardarPedido(datos) {
       const keys = Object.keys(legacy);
       for (let i = 0; i < keys.length; i++) {
         const cant = Math.max(0, Math.floor(Number(legacy[keys[i]]) || 0));
-        if (cant > 0) cantidadesPorCodigo[keys[i]] = cant;
+        if (cant > 0) {
+          cantidadesPorCodigo[keys[i]] = cant;
+          variantesPedidas.push({
+            codigo: keys[i],
+            modelo: '',
+            fotoSlot: 0,
+            fotoUrl: '',
+            cantidad: cant,
+          });
+        }
       }
     }
 
@@ -1214,6 +1283,7 @@ function guardarPedido(datos) {
     let cantG = cantidadesPorCodigo.G || 0;
     let cantGG = cantidadesPorCodigo.GG || 0;
     let adicionalesTexto = adicionalesNota || 'Ninguno';
+    let modelosTexto = '';
     let montoAdicional = Number(datos.montoAdicional) || 0;
     let totalEstimado = Number(datos.totalEstimado) || 0;
 
@@ -1303,6 +1373,8 @@ function guardarPedido(datos) {
       let totalRecalculado = 0;
       let montoAdicionalReal = 0;
       const listaExtrasReales = [];
+      const modelosLista = [];
+      const metaPorCodigo = {};
       cantP = 0;
       cantM = 0;
       cantG = 0;
@@ -1335,24 +1407,73 @@ function guardarPedido(datos) {
           cantG += cant;
         } else if (tamano === 'GG') {
           cantGG += cant;
+        }
+        metaPorCodigo[cod] = {
+          unit: unit,
+          nombreCompleto: nombreCompleto,
+          tamano: tamano,
+          sinStockInmediato: sinStockInmediato,
+        };
+      }
+
+      for (let i = 0; i < variantesPedidas.length; i++) {
+        const v = variantesPedidas[i];
+        const cod = v.codigo;
+        const item = detallePrecios.mapa[cod];
+        const meta = metaPorCodigo[cod];
+        if (!item || !meta) continue;
+        const subtotalVar = v.cantidad * meta.unit;
+
+        let fotoUrlResuelta = '';
+        if (Array.isArray(item.fotoSlots) && item.fotoSlots.length > 0) {
+          for (let sIdx = 0; sIdx < item.fotoSlots.length; sIdx++) {
+            if (item.fotoSlots[sIdx].slot === v.fotoSlot) {
+              fotoUrlResuelta = item.fotoSlots[sIdx].url;
+              break;
+            }
+          }
+          if (!fotoUrlResuelta && /^https?:\/\//i.test(v.fotoUrl)) {
+            fotoUrlResuelta = v.fotoUrl;
+          }
+          if (!fotoUrlResuelta) {
+            fotoUrlResuelta = item.fotoSlots[0].url;
+          }
+        } else if (/^https?:\/\//i.test(v.fotoUrl)) {
+          fotoUrlResuelta = v.fotoUrl;
+        }
+
+        const modeloLabel = v.fotoSlot > 0 ? (v.modelo || (cod + '-' + v.fotoSlot)) : '';
+        if (v.fotoSlot > 0) {
+          modelosLista.push(v.cantidad + 'x ' + modeloLabel + ' (Foto ' + v.fotoSlot + ')');
         } else {
-          montoAdicionalReal += subtotal;
-          listaExtrasReales.push(cant + 'x ' + nombreCompleto);
+          modelosLista.push(v.cantidad + 'x ' + cod + ' (Surtido)');
+        }
+
+        if (!meta.tamano) {
+          montoAdicionalReal += subtotalVar;
+          listaExtrasReales.push(
+            v.cantidad + 'x ' + meta.nombreCompleto + (modeloLabel ? (' [' + modeloLabel + ' · Foto ' + v.fotoSlot + ']') : '')
+          );
         }
 
         detalleItemsEmail.push({
           codigo: cod,
+          modelo: modeloLabel,
+          fotoSlot: v.fotoSlot,
+          fotoUrl: fotoUrlResuelta,
           nombre: item.nombre,
-          nombreCompleto: nombreCompleto,
-          tamano: tamano || '',
-          cantidad: cant,
-          precioUnitario: unit,
-          subtotal: subtotal,
-          conDemora: sinStockInmediato,
+          nombreCompleto: meta.nombreCompleto,
+          tamano: meta.tamano || '',
+          cantidad: v.cantidad,
+          precioUnitario: meta.unit,
+          subtotal: subtotalVar,
+          conDemora: meta.sinStockInmediato,
         });
       }
+
       totalEstimado = totalRecalculado;
       montoAdicional = montoAdicionalReal;
+      modelosTexto = modelosLista.length > 0 ? modelosLista.join(' | ') : '';
       if (adicionalesNota && adicionalesNota !== 'Ninguno' && adicionalesNota.indexOf('Nota:') !== -1) {
         listaExtrasReales.push(adicionalesNota);
       } else if (adicionalesNota && adicionalesNota !== 'Ninguno' && listaExtrasReales.length === 0) {
@@ -1440,6 +1561,14 @@ function guardarPedido(datos) {
           // No bloquear guardado si la hoja mock tiene restricciones de columna
         }
       }
+      if (modelosTexto) {
+        try {
+          const colModelos = asegurarColumnaPorEncabezado_(hojaDestino, 'Modelos / Fotos');
+          hojaDestino.getRange(filaDestino, colModelos).setValue(modelosTexto);
+        } catch (_) {
+          // No bloquear guardado si la hoja mock tiene restricciones de columna
+        }
+      }
 
       // Descontar stock en Precios Web solo en celdas con número manual (nunca pisar fórmulas como ='Stock e Inventario'!G8)
       if (detallePrecios && detallePrecios.colStock > 0) {
@@ -1478,6 +1607,7 @@ function guardarPedido(datos) {
       cantM: cantM,
       cantG: cantG,
       cantGG: cantGG,
+      modelosTexto: modelosTexto,
       adicionalesTexto: adicionalesTexto,
       montoAdicional: montoAdicional,
       totalEstimado: totalEstimado,
@@ -1741,12 +1871,18 @@ function leerPreciosDetalle_(ss) {
     if (base > 0) {
       const rawFotosLista = [rawFoto, rawFoto2, rawFoto3, rawFoto4, rawFoto5, rawFoto6];
       const fotoUrls = [];
+      const fotoSlots = [];
       const fotoSeen = {};
       for (let fIdx = 0; fIdx < rawFotosLista.length; fIdx++) {
         const cand = String(rawFotosLista[fIdx] || '').trim();
         if (cand && /^(https?:|img\/|assets\/)/i.test(cand) && !fotoSeen[cand]) {
           fotoSeen[cand] = true;
           fotoUrls.push(cand);
+          fotoSlots.push({
+            slot: fIdx + 1,
+            id: codigo + '-' + (fIdx + 1),
+            url: cand,
+          });
         }
       }
       const fotoPrincipal = fotoUrls.length > 0 ? fotoUrls[0] : '';
@@ -1768,6 +1904,7 @@ function leerPreciosDetalle_(ss) {
         stock: stock,
         fotoUrl: fotoPrincipal,
         fotoUrls: fotoUrls,
+        fotoSlots: fotoSlots,
         fechaAlta: fechaAlta,
         vendidos: vendidos,
         ordenOriginal: i,
@@ -1790,6 +1927,7 @@ function leerPreciosDetalle_(ss) {
         off30: off30,
         aplicaDescuento: aplicaDescuento,
         stock: stock,
+        fotoSlots: fotoSlots,
         activo: activo,
       };
       if (activo) {
