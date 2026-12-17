@@ -652,6 +652,7 @@
             </div>
             <div class="size-card-body">
               <h3 class="size-card-title">${escapeHtml(item.producto)}</h3>
+              <p class="img-footnote img-footnote-card">* Foto ilustrativa · Los colores pueden variar.</p>
               <div class="size-card-pricing">
                 <span id="price-${uidEsc}" class="price-value">${formatARS(item.base)}</span>
                 <span id="oldPrice-${uidEsc}" class="price-old" hidden>${formatARS(item.base)}</span>
@@ -702,6 +703,7 @@
                   <span class="price-old js-model-old-price" data-code="${activeCodeEsc}" hidden>${formatARS(activeItem.base)}</span>
                 </div>
               </div>
+              <p class="img-footnote img-footnote-card">* Foto ilustrativa · Los colores pueden variar.</p>
               <div class="qty-controls model-qty-controls">
                 <button type="button" class="qty-btn js-qty-variant"
                   data-code="${activeCodeEsc}" data-slot="${slotNum}" data-delta="-1"
@@ -729,7 +731,7 @@
                 <h3>${escapeHtml(activeItem.producto)} · ${activeSlots.length} ${activeSlots.length === 1 ? 'modelo' : 'modelos'}</h3>
               </div>
               ${activeItem.descripcion ? `<p class="models-panel-desc">${escapeHtml(activeItem.descripcion)}</p>` : ''}
-              <p class="img-footnote">* Tocá una foto para ampliarla o sumá unidades directo con <strong>+</strong>.</p>
+              <p class="img-footnote">* Fotos ilustrativas: los colores pueden variar según disponibilidad. Tocá una foto para ampliarla o sumá unidades directo con <strong>+</strong>.</p>
             </div>
             <div class="size-quick-wrap">
               <span class="size-quick-label">Cambiar a otro tamaño con fotos:</span>

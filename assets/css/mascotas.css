@@ -3240,6 +3240,13 @@ body.theme-navidad .festive-audio-ctrl[hidden] {
   font-size: 17px;
 }
 
+.img-footnote-card {
+  font-size: 10.5px;
+  line-height: 1.25;
+  margin: 0;
+  color: var(--text-light);
+}
+
 .models-panel-bottom-nav {
   margin-top: 18px;
   padding-top: 14px;
