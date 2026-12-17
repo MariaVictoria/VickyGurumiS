@@ -2489,6 +2489,15 @@
           toggleVerTodosLosModelos();
           return;
         }
+        const jumpBtn = e.target.closest('.quick-jump-btn[data-jump]');
+        if (jumpBtn) {
+          const targetId = jumpBtn.getAttribute('data-jump');
+          const targetEl = targetId ? document.getElementById(targetId) : null;
+          if (targetEl && typeof targetEl.scrollIntoView === 'function') {
+            targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
+          return;
+        }
         const btn = e.target.closest('.filter-pill');
         if (!btn) return;
         const sortMode = btn.getAttribute('data-sort') || 'az';
@@ -2928,6 +2937,7 @@
           cantG: info.cantG,
           cantGG: info.cantGG,
           adicionalesTexto: adicionalesPartes.length ? adicionalesPartes.join(' | ') : 'Ninguno',
+          notaUsuario: otroTxt,
           montoAdicional: info.montoAdicional,
           tieneDemora: info.tieneDemora,
           totalEstimado: info.totalGeneral,
@@ -3468,7 +3478,7 @@
         const ease = 1 - Math.pow(1 - t, 3);
         rotActual = ease * totalAngulo;
         svgEl.style.transform = `rotate(${rotActual * 180 / Math.PI}deg)`;
-        svgEl.style.transformOrigin = '60px 60px';
+        svgEl.style.transformOrigin = '50% 50%';
         if (t < 1) {
           requestAnimationFrame(step);
         } else {
@@ -3540,8 +3550,8 @@
           }
           angAcum += slice;
         }
-        // El puntero apunta a -PI/2 (arriba), compensar
-        const anguloFinal = (2 * Math.PI - angSector) - (-Math.PI / 2);
+        // El puntero apunta a -PI/2 (donde empieza el primer sector): rotar (2*PI - angSector) alinea el centro ganador bajo el puntero
+        const anguloFinal = (2 * Math.PI - angSector) % (2 * Math.PI);
 
         animarRueda(svgEl, 3200, 5, anguloFinal, () => {
           const info = describirPremio(resultado, totalGeneral, pedidoId);

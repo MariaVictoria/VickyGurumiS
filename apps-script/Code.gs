@@ -1349,6 +1349,7 @@ function guardarPedido(datos) {
     let tierPedido = { pct: 0, key: 'base' };
     let tieneDemora = false;
     const itemsConDemora = [];
+    let notaExtraTexto = '';
 
     if (origen !== 'vicky_gurumis') {
       if (cliente.length < 3 || !(/[a-zA-ZáéíóúÁÉÍÓÚñÑ]{2,}/.test(cliente))) {
@@ -1430,11 +1431,18 @@ function guardarPedido(datos) {
       const ordenCodigosDetalle = [];
       const modelosLista = [];
       const metaPorCodigo = {};
-      let notaExtraTexto = '';
-      if (adicionalesNota && adicionalesNota !== 'Ninguno') {
-        notaExtraTexto = adicionalesNota.indexOf('Nota:') === 0
-          ? adicionalesNota.slice(5).trim()
-          : adicionalesNota;
+      const notaDirecta = String(datos.notaUsuario || '').trim();
+      if (notaDirecta) {
+        notaExtraTexto = notaDirecta;
+      } else if (adicionalesNota && adicionalesNota !== 'Ninguno') {
+        const partesNota = adicionalesNota.split('|')
+          .map(function (p) { return p.trim(); })
+          .filter(function (p) { return /^nota:/i.test(p); })
+          .map(function (p) { return p.replace(/^nota:\s*/i, '').trim(); })
+          .filter(Boolean);
+        if (partesNota.length > 0) {
+          notaExtraTexto = partesNota.join(' | ');
+        }
       }
       cantP = 0;
       cantM = 0;
@@ -1573,6 +1581,24 @@ function guardarPedido(datos) {
     let filaDestino = null;
 
     if (origen === 'vicky_gurumis') {
+      if (cliente.length < 3 || !(/[a-zA-ZáéíóúÁÉÍÓÚñÑ]{2,}/.test(cliente))) {
+        return { result: 'error', error: 'Ingresá un nombre válido (mínimo 3 caracteres).' };
+      }
+      const digitosCons = contacto.replace(/\D/g, '');
+      if (digitosCons.length < 8 || digitosCons.length > 15) {
+        return { result: 'error', error: 'Ingresá un número de contacto válido (8 a 15 dígitos).' };
+      }
+      const cacheCons = CacheService.getScriptCache();
+      const keyCons = 'vg_rl_cons_' + contacto.toLowerCase().replace(/[^a-z0-9]/g, '');
+      const cntCons = Number(cacheCons.get(keyCons) || '0');
+      if (cntCons >= 2) {
+        return { result: 'error', error: 'Ya recibimos consultas recientes con ese contacto. Esperá unos minutos.' };
+      }
+      cacheCons.put(keyCons, String(cntCons + 1), 600);
+      if (adicionalesNota && adicionalesNota !== 'Ninguno') {
+        notaExtraTexto = adicionalesNota;
+      }
+
       hojaDestino = obtenerOCrearHoja_(ss, CONSULTAS_SHEET_NAME, [
         'ID',
         'Fecha',
@@ -1696,7 +1722,7 @@ function guardarPedido(datos) {
       cantGG: cantGG,
       modelosTexto: modelosTexto,
       adicionalesTexto: adicionalesTexto,
-      notasCliente: typeof notaExtraTexto !== 'undefined' ? notaExtraTexto : '',
+      notasCliente: notaExtraTexto,
       montoAdicional: montoAdicional,
       totalEstimado: totalEstimado,
       items: detalleItemsEmail,
@@ -2919,14 +2945,23 @@ function despacharEmailsPedidosSinRuleta_(ss) {
       salida.revisados++;
       const filaPed = Number(parsed.filaDestino || r[8]) || 0;
       let yaEnviadoPorNotif = false;
+      let estadoPedActual = normalizarTokenEstado_(r[9] || parsed.estado || '');
       if (hojaPed && filaPed >= 8) {
         const notifAct = String(hojaPed.getRange(filaPed, 18).getValue() || '').trim();
+        const estadoCeldaPed = normalizarTokenEstado_(hojaPed.getRange(filaPed, 15).getValue());
+        if (estadoCeldaPed) estadoPedActual = estadoCeldaPed;
         if (notifAct.indexOf('Pedido') !== -1) {
           yaEnviadoPorNotif = true;
         }
       }
-      if (!yaEnviadoPorNotif) {
-        enviarEmailsPedido_(parsed, parsed.items || [], cfg, null);
+      const yaCerrado = estadoPedActual === 'Pagado' || estadoPedActual === 'Entregado' || estadoPedActual === 'Cancelado';
+      if (yaEnviadoPorNotif || yaCerrado) {
+        parsed.emailPedidoEnviado = true;
+        logSheet.getRange(i + 2, 11).setValue(JSON.stringify(parsed));
+        continue;
+      }
+      const emailResFb = enviarEmailsPedido_(parsed, parsed.items || [], cfg, null);
+      if (emailResFb && (emailResFb.clienteEnviado || emailResFb.tiendaEnviado)) {
         if (hojaPed && filaPed >= 8) {
           const notifPrev = String(hojaPed.getRange(filaPed, 18).getValue() || '').trim();
           const baseTok = notifPrev && notifPrev !== 'Esperando ruleta' && notifPrev !== 'Pendiente'
@@ -2935,9 +2970,9 @@ function despacharEmailsPedidosSinRuleta_(ss) {
           hojaPed.getRange(filaPed, 18).setValue(baseTok);
         }
         salida.enviados++;
+        parsed.emailPedidoEnviado = true;
+        logSheet.getRange(i + 2, 11).setValue(JSON.stringify(parsed));
       }
-      parsed.emailPedidoEnviado = true;
-      logSheet.getRange(i + 2, 11).setValue(JSON.stringify(parsed));
     }
   } catch (_) {
     // No interrumpir sincronización programada
@@ -3602,6 +3637,13 @@ function guardarPackRandom_(datos) {
   if (datos.website && String(datos.website).trim() !== '') {
     return { result: 'error', error: 'Solicitud inválida.' };
   }
+  const cachePr = CacheService.getScriptCache();
+  const prKey = 'vg_pr_rl_global';
+  const prCount = Number(cachePr.get(prKey) || '0');
+  if (prCount >= 10) {
+    return { result: 'error', error: 'Demasiados packs sorpresa creados recientemente. Probá en unos minutos.' };
+  }
+  cachePr.put(prKey, String(prCount + 1), 600);
   const titulo = String(datos.titulo || '').trim().slice(0, 60) || 'Pack Sorpresa 🎲';
   const itemsIn = datos.items && typeof datos.items === 'object' ? datos.items : {};
 
@@ -3725,6 +3767,20 @@ function subirFotoCliente_(datos) {
   if (!nombre || !base64) {
     return { result: 'error', error: 'Completá tu nombre y elegí una foto o video de tu mascota.' };
   }
+  const cacheFc = CacheService.getScriptCache();
+  const normNomFc = nombre.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 32) || 'anon';
+  const fcUserKey = 'vg_fc_rl_' + normNomFc;
+  const fcGlobalKey = 'vg_fc_rl_global';
+  const fcUserCnt = Number(cacheFc.get(fcUserKey) || '0');
+  const fcGlobalCnt = Number(cacheFc.get(fcGlobalKey) || '0');
+  if (fcUserCnt >= 3) {
+    return { result: 'error', error: 'Ya subiste varias fotos recientemente. Esperá 15 minutos.' };
+  }
+  if (fcGlobalCnt >= 15) {
+    return { result: 'error', error: 'Demasiadas subidas en este momento. Probá más tarde.' };
+  }
+  cacheFc.put(fcUserKey, String(fcUserCnt + 1), 900);
+  cacheFc.put(fcGlobalKey, String(fcGlobalCnt + 1), 3600);
   const extMap = {
     'image/jpeg': '.jpg',
     'image/jpg': '.jpg',
@@ -3924,14 +3980,9 @@ function doGet() {
    ========================================================================== */
 function registrarPremioRuleta_(datos) {
   const pedidoId     = String(datos.pedidoId     || '').trim();
-  const premioLabel  = String(datos.premioLabel  || '').trim();
-  const premioTipo   = String(datos.premioTipo   || '').trim();
-  const codigoCupon  = String(datos.codigoCupon  || '').trim();
-  const totalOrig    = Number(datos.totalEstimado) || 0;
-  const descuento    = Number(datos.descuentoAplicado) || 0;
-  const cliente      = String(datos.cliente      || '').trim();
-  const contacto     = String(datos.contacto     || '').trim();
-  const emailCliente = String(datos.email        || '').trim();
+  const premioLabel  = String(datos.premioLabel  || '').trim().slice(0, 80);
+  const premioTipo   = String(datos.premioTipo   || '').trim().slice(0, 30);
+  const codigoCupon  = String(datos.codigoCupon  || '').trim().slice(0, 40);
 
   if (!pedidoId || !premioLabel) {
     return { result: 'error', error: 'Faltan pedidoId o premioLabel.' };
@@ -3968,11 +4019,16 @@ function registrarPremioRuleta_(datos) {
       }
     }
 
+    // Seguridad: impedir uso como open email relay con pedidoId inexistente o ajeno
+    if (!registroFull || filaLog < 2) {
+      return { result: 'error', error: 'Pedido no encontrado.' };
+    }
+
     const hojaPed = ss.getSheetByName(FALLBACK_SHEET_NAME);
     let yaEnviadoNotif = false;
+    let colPremio = -1;
     if (hojaPed && hojaPed.getLastRow() >= 8) {
       const headerRow = hojaPed.getRange(7, 1, 1, hojaPed.getLastColumn()).getValues()[0];
-      let colPremio = -1;
       for (let c = 0; c < headerRow.length; c++) {
         if (String(headerRow[c] || '').trim().toLowerCase() === 'premio ruleta') {
           colPremio = c + 1;
@@ -3984,8 +4040,6 @@ function registrarPremioRuleta_(datos) {
         hojaPed.getRange(7, colPremio).setValue('Premio Ruleta');
       }
       if (filaEncontrada >= 8) {
-        const premioTexto = premioLabel + (codigoCupon ? (' | Código: ' + codigoCupon) : '');
-        hojaPed.getRange(filaEncontrada, colPremio).setValue(premioTexto);
         const notifAct = String(hojaPed.getRange(filaEncontrada, 18).getValue() || '').trim();
         if (notifAct.indexOf('Pedido') !== -1) {
           yaEnviadoNotif = true;
@@ -3993,54 +4047,69 @@ function registrarPremioRuleta_(datos) {
       }
     }
 
-    if ((registroFull && registroFull.emailPedidoEnviado === true) || yaEnviadoNotif) {
-      return { result: 'success', yaEnviado: true, emailClienteEnviado: true, emailTiendaEnviado: true, sheetActualizado: true };
+    // Verificar duplicado ANTES de modificar la planilla
+    if ((registroFull.emailPedidoEnviado === true) || Boolean(registroFull.premioRuleta && registroFull.premioRuleta.premioLabel) || yaEnviadoNotif) {
+      return { result: 'success', yaEnviado: true, emailClienteEnviado: true, emailTiendaEnviado: true, sheetActualizado: false };
+    }
+
+    // Validar premio y recalcular descuento exclusivamente en servidor según el total real guardado
+    const totalServer = Math.max(0, Number(registroFull.totalEstimado) || 0);
+    const esMayoristaAlto = totalServer >= 25000 && String(registroFull.tipoCombo || '').indexOf('% OFF') !== -1;
+    let descuentoValidado = 0;
+    let tipoValido = true;
+    if (premioTipo === 'off5_hoy') {
+      if (esMayoristaAlto) tipoValido = false;
+      else descuentoValidado = Math.min(Math.round(totalServer * 0.05), totalServer < 8000 ? 400 : 1500);
+    } else if (premioTipo === 'off7_hoy') {
+      if (totalServer < 8000 || esMayoristaAlto) tipoValido = false;
+      else descuentoValidado = Math.min(Math.round(totalServer * 0.07), 2000);
+    } else if (premioTipo === 'off10_hoy') {
+      if (totalServer < 25000 || esMayoristaAlto) tipoValido = false;
+      else descuentoValidado = Math.min(Math.round(totalServer * 0.10), 2500);
+    } else if (premioTipo === 'toyP') {
+      if (totalServer < 25000) tipoValido = false;
+      else descuentoValidado = 0;
+    } else if (premioTipo === 'cup5' || premioTipo === 'cup8' || premioTipo === 'cup10ref' || premioTipo === 'nada') {
+      descuentoValidado = 0;
+    } else {
+      tipoValido = false;
+    }
+    if (!tipoValido) {
+      return { result: 'error', error: 'Premio inválido para este pedido.' };
     }
 
     const premioInfo = {
       premioLabel: premioLabel,
       premioTipo: premioTipo,
       codigoCupon: codigoCupon,
-      descuentoAplicado: descuento,
+      descuentoAplicado: descuentoValidado,
     };
 
-    if (!registroFull) {
-      registroFull = {
-        pedidoId: pedidoId,
-        fechaIso: new Date().toISOString(),
-        origen: 'mascotas_trapillo',
-        cliente: cliente,
-        dni: '',
-        contacto: contacto,
-        email: emailCliente,
-        tieneDemora: true,
-        demoraDiasHabiles: cfg.demoraDiasHabiles,
-        tipoCombo: 'Pedido web',
-        adicionalesTexto: 'Ninguno',
-        notasCliente: '',
-        totalEstimado: totalOrig,
-        items: [],
-        hojaDestino: FALLBACK_SHEET_NAME,
-        filaDestino: filaEncontrada,
-        estado: 'Pendiente',
-      };
-    } else {
-      if (!registroFull.email && emailCliente) registroFull.email = emailCliente;
-      if (!registroFull.cliente && cliente) registroFull.cliente = cliente;
-      if (!registroFull.contacto && contacto) registroFull.contacto = contacto;
+    if (hojaPed && filaEncontrada >= 8) {
+      if (colPremio > 0) {
+        const premioTexto = premioLabel + (codigoCupon ? (' | Código: ' + codigoCupon) : '');
+        hojaPed.getRange(filaEncontrada, colPremio).setValue(premioTexto);
+      }
+      if (descuentoValidado > 0) {
+        const totalConRuleta = Math.max(0, totalServer - descuentoValidado);
+        hojaPed.getRange(filaEncontrada, 14).setValue(totalConRuleta);
+        registroFull.totalFinal = totalConRuleta;
+      }
     }
 
     registroFull.premioRuleta = premioInfo;
-    registroFull.emailPedidoEnviado = true;
-
     const emailRes = enviarEmailsPedido_(registroFull, registroFull.items || [], cfg, premioInfo);
+    const algunMailEnviado = Boolean(emailRes && (emailRes.clienteEnviado || emailRes.tiendaEnviado));
+    if (algunMailEnviado) {
+      registroFull.emailPedidoEnviado = true;
+    }
 
     if (filaLog >= 2 && logSheet) {
       try {
         logSheet.getRange(filaLog, 11).setValue(JSON.stringify(registroFull));
       } catch (_) {}
     }
-    if (hojaPed && filaEncontrada >= 8) {
+    if (algunMailEnviado && hojaPed && filaEncontrada >= 8) {
       try {
         const notifPrev = String(hojaPed.getRange(filaEncontrada, 18).getValue() || '').trim();
         const extraTokens = notifPrev && notifPrev !== 'Esperando ruleta' && notifPrev !== 'Pendiente'
@@ -4053,6 +4122,7 @@ function registrarPremioRuleta_(datos) {
 
     return {
       result: 'success',
+      descuentoAplicado: descuentoValidado,
       emailClienteEnviado: Boolean(emailRes && emailRes.clienteEnviado),
       emailTiendaEnviado: Boolean(emailRes && emailRes.tiendaEnviado),
       sheetActualizado: true,

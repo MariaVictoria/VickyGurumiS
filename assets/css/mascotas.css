@@ -962,7 +962,7 @@ body.theme-navidad .header-audio-slot {
   inset: 0;
   background: rgba(39, 33, 30, 0.62);
   backdrop-filter: blur(4px);
-  z-index: 60;
+  z-index: 75;
   display: none;
   align-items: start;
   justify-items: center;
@@ -2767,7 +2767,8 @@ body.theme-navidad .festive-audio-ctrl[hidden] {
 .prize-roulette-wheel-svg {
   width: 120px;
   height: 120px;
-  transition: transform 0.05s linear;
+  transform-origin: 50% 50%;
+  will-change: transform;
 }
 
 .prize-roulette-wheel-svg.is-spinning {
