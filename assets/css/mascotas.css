@@ -63,16 +63,61 @@ body {
 
 /* Top Promo Banner */
 .top-promo {
-  background: linear-gradient(90deg, #F9D9DF 0%, #E8EFE9 100%);
+  background: linear-gradient(90deg, #F8CFD8 0%, #FDF2F4 48%, #E4F0E8 100%);
+  border-bottom: 1px solid rgba(226, 115, 135, 0.28);
   text-align: center;
-  padding: 9px 16px;
-  font-size: 13px;
+  padding: 13px 20px;
+  min-height: 54px;
+  font-size: 14px;
   font-weight: 600;
+  line-height: 1.35;
   color: var(--text-dark);
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   align-items: center;
-  gap: 8px;
+  gap: 8px 14px;
+}
+
+.top-promo-discount {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+
+.top-promo-prize {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 6px 15px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #D95F76 0%, #C64860 100%);
+  color: #FDFBF7;
+  font-size: 14.5px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  box-shadow: 0 3px 10px rgba(198, 72, 96, 0.28);
+  border: 1px solid rgba(253, 251, 247, 0.45);
+}
+
+.top-promo-prize-icon {
+  font-size: 16px;
+  line-height: 1;
+}
+
+@media (max-width: 640px) {
+  .top-promo {
+    padding: 12px 14px;
+    font-size: 13px;
+    gap: 7px;
+  }
+
+  .top-promo-prize {
+    font-size: 13.5px;
+    padding: 6px 13px;
+  }
 }
 
 /* Header */

@@ -49,14 +49,20 @@
     rel="stylesheet">
   <script src="https://unpkg.com/lucide@latest"></script>
   
-  <link rel="stylesheet" href="assets/css/mascotas.css?v=30">
+  <link rel="stylesheet" href="assets/css/mascotas.css?v=31">
 </head>
 
 <body class="theme-navidad">
 
-  <div class="top-promo">
-    <i data-lucide="sparkles" class="icon-rose-sm"></i>
-    <span id="topPromoText">¡Super Descuentos automáticos por cantidad!</span>
+  <div class="top-promo" role="region" aria-label="Promociones y premios vigentes">
+    <span class="top-promo-discount">
+      <i data-lucide="sparkles" class="icon-rose-sm" aria-hidden="true"></i>
+      <span id="topPromoText">¡Super Descuentos automáticos por cantidad!</span>
+    </span>
+    <span class="top-promo-prize">
+      <span class="top-promo-prize-icon" aria-hidden="true">🎁</span>
+      <span>¡Premios Sorpresa en tu carrito en cada compra!</span>
+    </span>
   </div>
 
   <header class="store-header">
@@ -578,7 +584,7 @@
 
   <canvas id="snowCanvas" class="snow-canvas" aria-hidden="true"></canvas>
 
-  <script src="assets/js/app.js?v=36"></script>
+  <script src="assets/js/app.js?v=37"></script>
   <script src="assets/js/navidad.js?v=11"></script>
 </body>
 
