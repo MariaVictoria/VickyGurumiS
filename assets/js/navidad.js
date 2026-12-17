@@ -156,7 +156,7 @@
 
     let trackIdx = 0;
     let consecutiveErrors = 0;
-    let savedVol = 0.25;
+    let savedVol = 0.15;
     const audioEl = new Audio(trackUrl(trackIdx));
     audioEl.loop = false;
     audioEl.volume = savedVol;
