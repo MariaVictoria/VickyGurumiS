@@ -45,6 +45,7 @@
   let currentSort = 'az';
   let currentPackSort = 'recientes';
   let selectedProductCode = '';
+  let viewAllModels = false;
   let randomTargetUnits = 10;
   let pendingRandomPack = null;
   let rouletteTimer = null;
@@ -611,6 +612,52 @@
     }).join('');
   }
 
+  function syncViewAllButtonState() {
+    const btn = document.getElementById('viewAllModelsBtn');
+    if (!btn) return;
+    btn.classList.toggle('is-active', viewAllModels);
+    btn.setAttribute('aria-pressed', viewAllModels ? 'true' : 'false');
+  }
+
+  function renderModelCard(item, slotObj) {
+    const code = item.codigo;
+    const codeEsc = escapeHtml(code);
+    const fallback = escapeHtml(getFallbackImg(code));
+    const slotNum = slotObj.slot;
+    const qtyVar = getCantidadVariante(code, slotNum);
+    return `
+      <article class="model-card${qtyVar > 0 ? ' product-has-qty' : ''}" data-code="${codeEsc}" data-slot="${slotNum}">
+        <div class="model-img-wrap">
+          <img src="${escapeHtml(slotObj.url)}"
+            data-fallback="${fallback}"
+            data-code="${codeEsc}"
+            data-slot="${slotNum}"
+            alt="${escapeHtml(item.producto)}"
+            class="model-thumb js-lightbox-img">
+        </div>
+        <div class="model-card-body">
+          <div class="model-card-meta">
+            <span class="model-card-label"><strong>${escapeHtml(item.producto)}</strong></span>
+            <div class="price-group">
+              <span class="price-value js-model-price" data-code="${codeEsc}">${formatARS(item.base)}</span>
+              <span class="price-old js-model-old-price" data-code="${codeEsc}" hidden>${formatARS(item.base)}</span>
+            </div>
+          </div>
+          <p class="img-footnote img-footnote-card">* Foto ilustrativa · Los colores pueden variar.</p>
+          <div class="qty-controls model-qty-controls">
+            <button type="button" class="qty-btn js-qty-variant"
+              data-code="${codeEsc}" data-slot="${slotNum}" data-delta="-1"
+              aria-label="Restar Modelo ${escapeHtml(slotObj.id)}">−</button>
+            <span id="val-var-${codeEsc}-${slotNum}" class="qty-val">${qtyVar}</span>
+            <button type="button" class="qty-btn js-qty-variant"
+              data-code="${codeEsc}" data-slot="${slotNum}" data-delta="1"
+              aria-label="Sumar Modelo ${escapeHtml(slotObj.id)}">+</button>
+          </div>
+        </div>
+      </article>
+    `;
+  }
+
   function renderCatalogo() {
     const container = document.getElementById('catalogoDinamico');
     const filtersBar = document.getElementById('catalogFilters');
@@ -627,13 +674,50 @@
     }
 
     if (filtersBar) filtersBar.hidden = false;
+    syncViewAllButtonState();
     const items = ordenarCatalogo(disponibles);
     if (selectedProductCode && !items.some((it) => (it._uid || it.codigo) === selectedProductCode)) {
       selectedProductCode = '';
     }
     const nombreSeccion = items[0].categoria || 'Catálogo';
 
-    if (!selectedProductCode) {
+    if (viewAllModels) {
+      let totalModelos = 0;
+      const allModelCardsHtml = items.map((item) => {
+        const slots = getFotoSlots(item);
+        totalModelos += slots.length;
+        return slots.map((slotObj) => renderModelCard(item, slotObj)).join('');
+      }).join('');
+      const quickChipsHtml = renderQuickSwitchChips(items, '');
+
+      container.innerHTML = `
+        <section id="selectedModelsPanel" class="models-panel models-panel-all" aria-live="polite">
+          <div class="models-panel-head">
+            <div class="models-panel-nav-top">
+              <button type="button" class="btn-back-sizes js-back-sizes">← Ver agrupados por tamaño</button>
+            </div>
+            <div class="models-panel-title-wrap">
+              <div class="models-panel-title-row">
+                <h3>Todos los modelos · ${totalModelos} ${totalModelos === 1 ? 'modelo' : 'modelos'}</h3>
+              </div>
+              <p class="img-footnote">* Fotos ilustrativas: los colores pueden variar según disponibilidad. Tocá una foto para ampliarla o sumá unidades directo con <strong>+</strong>.</p>
+            </div>
+            <div class="size-quick-wrap">
+              <span class="size-quick-label">Filtrar por un tamaño:</span>
+              <div class="size-quick-bar">${quickChipsHtml}</div>
+            </div>
+          </div>
+          <div class="models-grid">${allModelCardsHtml}</div>
+          <div class="models-panel-bottom-nav">
+            <div class="models-panel-bottom-head">
+              <span class="size-quick-label">¿Querés filtrar por un tamaño?</span>
+              <button type="button" class="btn-back-sizes js-back-sizes">← Ver agrupados por tamaño</button>
+            </div>
+            <div class="size-quick-bar">${quickChipsHtml}</div>
+          </div>
+        </section>
+      `;
+    } else if (!selectedProductCode) {
       const sizeCardsHtml = items.map((item) => {
         const code = item.codigo;
         const uid = item._uid || code;
@@ -678,45 +762,8 @@
     } else {
       const activeItem = items.find((it) => (it._uid || it.codigo) === selectedProductCode) || items[0];
       const activeUid = activeItem._uid || activeItem.codigo;
-      const activeCode = activeItem.codigo;
-      const activeCodeEsc = escapeHtml(activeCode);
       const activeSlots = getFotoSlots(activeItem);
-      const activeFallback = escapeHtml(getFallbackImg(activeCode));
-      const modelCardsHtml = activeSlots.map((slotObj) => {
-        const slotNum = slotObj.slot;
-        const qtyVar = getCantidadVariante(activeCode, slotNum);
-        return `
-          <article class="model-card${qtyVar > 0 ? ' product-has-qty' : ''}" data-code="${activeCodeEsc}" data-slot="${slotNum}">
-            <div class="model-img-wrap">
-              <img src="${escapeHtml(slotObj.url)}"
-                data-fallback="${activeFallback}"
-                data-code="${activeCodeEsc}"
-                data-slot="${slotNum}"
-                alt="${escapeHtml(activeItem.producto)}"
-                class="model-thumb js-lightbox-img">
-            </div>
-            <div class="model-card-body">
-              <div class="model-card-meta">
-                <span class="model-card-label"><strong>${escapeHtml(activeItem.producto)}</strong></span>
-                <div class="price-group">
-                  <span class="price-value js-model-price" data-code="${activeCodeEsc}">${formatARS(activeItem.base)}</span>
-                  <span class="price-old js-model-old-price" data-code="${activeCodeEsc}" hidden>${formatARS(activeItem.base)}</span>
-                </div>
-              </div>
-              <p class="img-footnote img-footnote-card">* Foto ilustrativa · Los colores pueden variar.</p>
-              <div class="qty-controls model-qty-controls">
-                <button type="button" class="qty-btn js-qty-variant"
-                  data-code="${activeCodeEsc}" data-slot="${slotNum}" data-delta="-1"
-                  aria-label="Restar Modelo ${escapeHtml(slotObj.id)}">−</button>
-                <span id="val-var-${activeCodeEsc}-${slotNum}" class="qty-val">${qtyVar}</span>
-                <button type="button" class="qty-btn js-qty-variant"
-                  data-code="${activeCodeEsc}" data-slot="${slotNum}" data-delta="1"
-                  aria-label="Sumar Modelo ${escapeHtml(slotObj.id)}">+</button>
-              </div>
-            </div>
-          </article>
-        `;
-      }).join('');
+      const modelCardsHtml = activeSlots.map((slotObj) => renderModelCard(activeItem, slotObj)).join('');
 
       const quickChipsHtml = renderQuickSwitchChips(items, activeUid);
 
@@ -763,7 +810,9 @@
   function seleccionarTamano(uid, shouldScroll) {
     const item = catalogoByUid[uid] || catalogoByCode[uid];
     if (!item) return;
+    viewAllModels = false;
     selectedProductCode = item._uid || item.codigo;
+    syncViewAllButtonState();
     renderCatalogo();
     actualizarUI();
     if (shouldScroll) {
@@ -775,7 +824,22 @@
   }
 
   function volverATodosLosTamanos() {
+    viewAllModels = false;
     selectedProductCode = '';
+    syncViewAllButtonState();
+    renderCatalogo();
+    actualizarUI();
+    const catEl = document.getElementById('catalogoDinamico');
+    if (catEl && typeof catEl.scrollIntoView === 'function') {
+      catEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
+  function toggleVerTodosLosModelos(forceState) {
+    const nextState = typeof forceState === 'boolean' ? forceState : !viewAllModels;
+    viewAllModels = nextState;
+    if (viewAllModels) selectedProductCode = '';
+    syncViewAllButtonState();
     renderCatalogo();
     actualizarUI();
     const catEl = document.getElementById('catalogoDinamico');
@@ -1062,7 +1126,7 @@
       const unitPrice = precioTramoItem(item, tier);
 
       mCard.classList.toggle('product-has-qty', qtyVar > 0);
-      const valVarEl = document.getElementById(`val-var-${code}-${slot}`);
+      const valVarEl = mCard.querySelector('.qty-val') || document.getElementById(`val-var-${code}-${slot}`);
       if (valVarEl) valVarEl.textContent = String(qtyVar);
 
       const pEl = mCard.querySelector('.js-model-price');
@@ -2208,10 +2272,15 @@
     const filtersBar = document.getElementById('catalogFilters');
     if (filtersBar) {
       filtersBar.addEventListener('click', (e) => {
+        const viewAllBtn = e.target.closest('#viewAllModelsBtn');
+        if (viewAllBtn) {
+          toggleVerTodosLosModelos();
+          return;
+        }
         const btn = e.target.closest('.filter-pill');
         if (!btn) return;
         const sortMode = btn.getAttribute('data-sort') || 'az';
-        if (sortMode === currentSort) return;
+        if (sortMode === currentSort && !selectedProductCode) return;
         currentSort = sortMode;
         selectedProductCode = '';
         filtersBar.querySelectorAll('.filter-pill').forEach((p) => {

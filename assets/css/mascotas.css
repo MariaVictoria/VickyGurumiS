@@ -1540,6 +1540,13 @@ body.theme-navidad .header-audio-slot {
   background: var(--brand-rose-light);
 }
 
+.view-all-btn.is-active {
+  background: var(--brand-rose-light);
+  border-color: var(--brand-rose);
+  color: var(--brand-rose-hover);
+  font-weight: 800;
+}
+
 .quick-jump-roulette {
   background: var(--brand-rose-light);
   border-color: var(--brand-rose);
